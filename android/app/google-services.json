@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "771852042578",
+    "project_id": "test-connect-flutter-6723e",
+    "storage_bucket": "test-connect-flutter-6723e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:771852042578:android:2ac56df45b7d1b5a127a8b",
+        "android_client_info": {
+          "package_name": "com.example.smart_dashboard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAum8eHsbLFx-nz41Sjv-vtILXV4TYa-P4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
