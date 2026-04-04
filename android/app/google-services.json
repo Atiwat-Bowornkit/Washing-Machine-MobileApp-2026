@@ -1,26 +1,36 @@
 {
   "project_info": {
-    "project_number": "771852042578",
-    "project_id": "test-connect-flutter-6723e",
-    "storage_bucket": "test-connect-flutter-6723e.firebasestorage.app"
+    "project_number": "460283264347",
+    "project_id": "washing-machine-web",
+    "storage_bucket": "washing-machine-web.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:771852042578:android:2ac56df45b7d1b5a127a8b",
+        "mobilesdk_app_id": "1:460283264347:android:b2ecb2b36ba867a0eb2e7e",
         "android_client_info": {
-          "package_name": "com.example.smart_dashboard"
+          "package_name": "mobile.app.washer"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "460283264347-d8th5b9e49adelna36tte7ep2fdqrprk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyAum8eHsbLFx-nz41Sjv-vtILXV4TYa-P4"
+          "current_key": "AIzaSyDqYJPedZguAKoUwxl7KOXIUWiliQ67TlU"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "460283264347-d8th5b9e49adelna36tte7ep2fdqrprk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

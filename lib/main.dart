@@ -1,103 +1,190 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'firebase_options.dart'; // ไฟล์นี้ระบบสร้างให้อัตโนมัติจากตอนทำ flutterfire configure
+import 'firebase_options.dart'; // ดึงกุญแจ Firebase ของคุณมาใช้
 
 void main() async {
-  // ต้องมี 2 บรรทัดนี้เสมอเมื่อใช้ Firebase
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  
-  runApp(const MyApp());
+  print("🚀 กำลังเริ่มต้น Firebase...");
+
+  try {
+    // เช็คว่ามี App อยู่หรือยัง ถ้าไม่มีให้เริ่มใหม่
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      ).timeout(const Duration(seconds: 10)); // ถ้าเกิน 10 วินาทีให้เลิกคอย
+    }
+    print("✅ Firebase เชื่อมต่อสำเร็จ!");
+  } catch (e) {
+    print("❌ เกิดข้อผิดพลาดตอนเริ่ม Firebase: $e");
+    // ถึงจะ Error ก็ให้รันแอปต่อไปก่อนเพื่อดูหน้าจอ
+  }
+
+  runApp(const SmartWasherApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class SmartWasherApp extends StatelessWidget {
+  const SmartWasherApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'IoT Dashboard',
-      debugShowCheckedModeBanner: false,
+      title: 'Smart Dashboard',
+      debugShowCheckedModeBanner: false, // เอาป้าย Debug มุมขวาบนออก
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const SensorDashboard(),
+      home: const WasherControlScreen(),
     );
   }
 }
-
-class SensorDashboard extends StatelessWidget {
-  const SensorDashboard({super.key});
+class WasherControlScreen extends StatelessWidget {
+  const WasherControlScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sensor Data (Real-time)', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        title: const Text('Smart Laundry Dashboard', style: TextStyle(color: Colors.white)),
+        backgroundColor: Colors.blueAccent,
         centerTitle: true,
       ),
-      // StreamBuilder จะคอยเฝ้าดูข้อมูล ถ้ายอดใน Firebase เปลี่ยน หน้าแอปจะเปลี่ยนตามทันที
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance.collection('sensers').snapshots(),
-        builder: (context, snapshot) {
-          // 1. ระหว่างรอโหลดข้อมูล
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          // 2. ถ้ามี Error
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-          // 3. ถ้าไม่มีข้อมูลเลย
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return const Center(child: Text('ยังไม่มีข้อมูลจากเซ็นเซอร์'));
-          }
-
-          // 4. มีข้อมูล นำมาสร้างเป็น List หน้าจอ
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: snapshot.data!.docs.map((DocumentSnapshot document) {
-              // ดึงข้อมูลแต่ละ Document แปลงเป็น Map
-              Map<String, dynamic> data = document.data()! as Map<String, dynamic>;
+      body: SingleChildScrollView( // ป้องกันหน้าจอเกินในมือถือเครื่องเล็ก
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(height: 30),
               
-              // เช็คว่ามี field ชื่อ temperature และ humidity หรือไม่ (ป้องกันแอปเด้งถ้าพิมพ์ชื่อผิด)
-              String temp = data.containsKey('temperature') ? data['temperature'].toString() : '--';
-              String humid = data.containsKey('humidity') ? data['humidity'].toString() : '--';
+              // ==========================================
+              // ส่วนที่ 1: หน้าจอแสดงสถานะแบบ Real-time
+              // ==========================================
+              StreamBuilder<DocumentSnapshot>(
+                stream: FirebaseFirestore.instance.collection('washer').doc('W001').snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                      print("Firebase Error: ${snapshot.error}"); 
+                    }
+                    
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const CircularProgressIndicator();
+                    }
 
-              return Card(
-                elevation: 4,
-                child: Padding(
-                  padding: const EdgeInsets.all(20.0),
-                  child: Column(
+                    if (!snapshot.hasData || !snapshot.data!.exists) {
+                      // ถ้ามันมาตกที่ตรงนี้ แปลว่าหา Document "washer/W001" ไม่เจอจริงๆ
+                      return const Text('ไม่พบ Document ชื่อ W001 ใน Collection washer');
+                    }
+
+                  var data = snapshot.data!.data() as Map<String, dynamic>;
+                  
+                  // ดึงข้อมูลใหม่ที่เพิ่งเพิ่มใน Firebase
+                  
+                  // ลบของเก่าที่มี 2 ชุดออก แล้ววางแทนด้วยชุดนี้ชุดเดียวครับ:
+                      String name = data['washer_name'] ?? 'ไม่ระบุชื่อ'; 
+                      String brand = data['brand'] ?? 'ไม่ระบุยี่ห้อ';   
+                      String status = data['status'] ?? 'offline';
+                      String command = data['command'] ?? 'none';
+
+                  return Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Icon(Icons.thermostat, color: Colors.orange, size: 40),
-                          Text('อุณหภูมิ: $temp °C', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                        ],
+                      Text(
+                        '$name ($brand)',
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                       ),
-                      const Divider(height: 30),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Icon(Icons.water_drop, color: Colors.blue, size: 40),
-                          Text('ความชื้น: $humid %', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-                        ],
+                      const SizedBox(height: 15),
+                      Container(
+                        padding: const EdgeInsets.all(25),
+                        margin: const EdgeInsets.symmetric(horizontal: 20),
+                        decoration: BoxDecoration(
+                          color: status == 'in_use' ? Colors.green.shade50 : Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: status == 'in_use' ? Colors.green : Colors.blueAccent, 
+                            width: 2
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            const Text('สถานะการทำงาน', style: TextStyle(fontSize: 16)),
+                            Text(
+                              status.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 32, 
+                                fontWeight: FontWeight.w900, 
+                                color: status == 'in_use' ? Colors.green : Colors.blueAccent
+                              ),
+                            ),
+                            const Divider(height: 30),
+                            Text('คำสั่งล่าสุดจากแอป: $command', style: const TextStyle(fontSize: 16)),
+                          ],
+                        ),
                       ),
                     ],
-                  ),
+                  );
+                },
+              ),
+              
+              const SizedBox(height: 50),
+              
+              // ==========================================
+              // ส่วนที่ 2: แผงควบคุม (Control Panel)
+              // ==========================================
+              const Text('ควบคุมเครื่องซักผ้า', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 20),
+              
+              // 🟢 ปุ่ม ON
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  minimumSize: const Size(250, 60),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                 ),
-              );
-            }).toList(),
-          );
-        },
+                icon: const Icon(Icons.play_arrow, color: Colors.white, size: 30),
+                label: const Text('สั่งเริ่มทำงาน (ON)', style: TextStyle(color: Colors.white, fontSize: 20)),
+                onPressed: () => _sendCommand(context, 'ON'),
+              ),
+              
+              const SizedBox(height: 20),
+
+              // 🔴 ปุ่ม OFF
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.redAccent,
+                  minimumSize: const Size(250, 60),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                ),
+                icon: const Icon(Icons.stop, color: Colors.white, size: 30),
+                label: const Text('สั่งหยุดทำงาน (OFF)', style: TextStyle(color: Colors.white, fontSize: 20)),
+                onPressed: () => _sendCommand(context, 'OFF'),
+              ),
+              const SizedBox(height: 30),
+            ],
+          ),
+        ),
       ),
     );
+  }
+
+  // ฟังก์ชันแยกสำหรับส่งคำสั่ง เพื่อให้โค้ดดูสะอาดขึ้น
+  void _sendCommand(BuildContext context, String cmd) async {
+    try {
+      // ใช้ .update เพื่อไม่ให้ไปทับข้อมูล brand, history หรือ dorm_id
+      await FirebaseFirestore.instance.collection('washer').doc('W001').update({
+        'command': cmd,
+      });
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('ส่งคำสั่ง $cmd สำเร็จ!'),
+          backgroundColor: cmd == 'ON' ? Colors.green : Colors.red,
+          duration: const Duration(seconds: 1),
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.orange),
+      );
+    }
   }
 }
