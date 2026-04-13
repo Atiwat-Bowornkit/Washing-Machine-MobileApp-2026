@@ -1,0 +1,258 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class WashScreen extends StatefulWidget {
+  final String washerId;
+  final String washerName;
+  final String location;
+  final int price;
+  final String initialStatus;
+  final Timestamp? initialFinishTime; 
+
+  const WashScreen({
+    super.key, 
+    required this.washerId, 
+    required this.washerName, 
+    required this.location, 
+    required this.price,
+    required this.initialStatus,
+    this.initialFinishTime,
+  });
+
+  @override
+  State<WashScreen> createState() => _WashScreenState();
+}
+
+class _WashScreenState extends State<WashScreen> {
+  bool _isWashing = false;
+  Timer? _timer;
+  
+  // 🌟 1. กำหนดเวลาเป็น 10 วินาที
+  final int _totalSeconds = 10; 
+  int _remainingSeconds = 10; 
+  final User? currentUser = FirebaseAuth.instance.currentUser;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialStatus == 'busy' && widget.initialFinishTime != null) {
+      _startTicking(widget.initialFinishTime!.toDate());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  // 🌟 2. แก้สมการแปลงเวลาให้ถูกต้อง (หาร 60 หา นาที, เศษ 60 หา วินาที)
+  String _formatTime(int seconds) {
+    if (seconds <= 0) return "00:00";
+    int minutes = seconds ~/ 60; 
+    int secs = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _processPaymentAndStart() async {
+    if (currentUser == null) return;
+    try {
+      DateTime finishTime = DateTime.now().add(const Duration(minutes: 1)); // ตั้งเวลา 45 นาที
+      Timestamp finishTimestamp = Timestamp.fromDate(finishTime);
+
+      DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
+      DocumentReference washerRef = FirebaseFirestore.instance.collection('WASHER').doc(widget.washerId);
+
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        DocumentSnapshot userSnap = await transaction.get(userRef);
+        var balanceData = (userSnap.data() as Map<String, dynamic>)['User_balance'] ?? 0;
+        int currentBalance = (balanceData is num) ? balanceData.toInt() : (int.tryParse(balanceData.toString()) ?? 0);
+
+        if (currentBalance < widget.price) throw Exception('INSUFFICIENT_FUNDS');
+        
+        transaction.update(userRef, {'User_balance': currentBalance - widget.price});
+        
+        // 🌟 อัปเดตข้อมูลไปยังเครื่องซักผ้า (เพิ่ม Washer_command)
+        transaction.update(washerRef, {
+          'Washer_status': 'busy',               // ให้แอปโชว์ว่าไม่ว่าง
+          'Washer_command': 1,                   // สั่งให้ ESP32 เปิด Relay!
+          'Washer_finish_time': finishTimestamp, // ส่งเวลาจบไปให้ ESP32 คำนวณ
+        });
+
+        // บันทึกประวัติ
+        DocumentReference historyRef = FirebaseFirestore.instance.collection('USAGE_HISTORY').doc();
+        transaction.set(historyRef, {
+          'User_ID': currentUser!.uid,
+          'Washer_ID': widget.washerId,
+          'UsageHistory_price': widget.price,
+          'UsageHistory_timestamp': Timestamp.now(),
+        });
+      });
+
+      _startTicking(finishTime);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('เงินไม่พอ หรือ เกิดข้อผิดพลาด'), backgroundColor: Colors.red));
+    }
+  }
+
+
+  Future<void> _stopWashing() async {
+    await FirebaseFirestore.instance.collection('WASHER').doc(widget.washerId).update({
+      'Washer_status': 'ready', 
+      'Washer_command': 0, // 🌟 สั่งให้ฮาร์ดแวร์ปิดแน่ๆ
+      'Washer_finish_time': FieldValue.delete(), 
+    });
+  }
+
+  void _startTicking(DateTime finishAt) {
+    _timer?.cancel();
+    setState(() => _isWashing = true);
+    
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {
+        Duration diff = finishAt.difference(DateTime.now());
+        _remainingSeconds = diff.inSeconds;
+        
+        if (_remainingSeconds <= 0) {
+          _isWashing = false;
+          timer.cancel();
+          _stopWashing(); 
+        }
+      });
+    });
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(icon: const Icon(Icons.close, color: Colors.black87), onPressed: () => Navigator.pop(context)),
+        title: const Text('เครื่องซักผ้า', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const SizedBox(height: 30),
+            _buildTimerDisplay(),
+            const SizedBox(height: 40),
+            Text(widget.washerName, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black87)),
+            const SizedBox(height: 8),
+            Text(widget.location, style: const TextStyle(fontSize: 16, color: Colors.grey)),
+            const SizedBox(height: 20),
+            _buildStatusBadge(),
+            const Spacer(),
+            _buildActionButton(),
+            const SizedBox(height: 40),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTimerDisplay() {
+    double progress = _remainingSeconds / _totalSeconds;
+    if (progress < 0) progress = 0;
+    if (progress > 1) progress = 1;
+
+    return Center(
+      child: Container(
+        width: 280, height: 280,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle, color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: _isWashing ? Colors.blueAccent.withOpacity(0.3) : Colors.black.withOpacity(0.05),
+              blurRadius: _isWashing ? 40 : 20, spreadRadius: _isWashing ? 10 : 0,
+            )
+          ],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox(
+              width: 250, height: 250,
+              child: CircularProgressIndicator(
+                value: _isWashing ? progress : 1.0, strokeWidth: 12,
+                backgroundColor: Colors.grey.shade100, color: _isWashing ? Colors.blueAccent : Colors.grey.shade300, strokeCap: StrokeCap.round,
+              ),
+            ),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  _formatTime(_remainingSeconds),
+                  style: TextStyle(fontSize: 64, fontWeight: FontWeight.bold, color: _isWashing ? Colors.blueAccent.shade700 : Colors.grey.shade400, letterSpacing: -2),
+                ),
+                if (_isWashing) const Text('เหลือเวลา', style: TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      decoration: BoxDecoration(color: _isWashing ? Colors.orange.shade50 : Colors.green.shade50, borderRadius: BorderRadius.circular(30)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_isWashing ? Icons.sync : Icons.check_circle, color: _isWashing ? Colors.orange : Colors.green, size: 20),
+          const SizedBox(width: 8),
+          Text(_isWashing ? 'เครื่องกำลังทำงาน' : 'เครื่องว่าง พร้อมใช้งาน', style: TextStyle(color: _isWashing ? Colors.orange : Colors.green, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButton() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 30),
+      child: SizedBox(
+        width: double.infinity, height: 65,
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _isWashing ? Colors.grey.shade300 : Colors.blueAccent.shade700,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            elevation: _isWashing ? 0 : 10, shadowColor: Colors.blueAccent.withOpacity(0.5),
+          ),
+          onPressed: _isWashing ? null : () {
+            showDialog(
+              context: context,
+              builder: (context) => AlertDialog(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                title: const Text('ชำระเงิน', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+                content: Text('เริ่มซักผ้าในราคา ${widget.price} บาท?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
+                actionsAlignment: MainAxisAlignment.spaceEvenly,
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('ยกเลิก', style: TextStyle(color: Colors.grey))),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent.shade700, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _processPaymentAndStart();
+                    },
+                    child: const Text('ยืนยัน', style: TextStyle(color: Colors.white)),
+                  )
+                ],
+              ),
+            );
+          },
+          child: Text(
+            _isWashing ? 'กำลังซัก...' : 'เริ่มซักผ้า (฿${widget.price})',
+            style: TextStyle(color: _isWashing ? Colors.grey.shade600 : Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ),
+    );
+  }
+}

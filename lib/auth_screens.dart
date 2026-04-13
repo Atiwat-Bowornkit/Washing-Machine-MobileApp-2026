@@ -29,7 +29,7 @@ class _LoginScreenState extends State<LoginScreen> {
         
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('เข้าสู่ระบบสำเร็จ!'), backgroundColor: Colors.green),
+            const SnackBar(content: Text('Login Success'), backgroundColor: Colors.green),
           );
           Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomeScreen()));
           // TODO: เปลี่ยนหน้าไปยังหน้า Dashboard ของคุณ
@@ -37,7 +37,7 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       } on FirebaseAuthException catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('เกิดข้อผิดพลาด: ${e.message}'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Error: ${e.message}'), backgroundColor: Colors.red),
         );
       } finally {
         if (mounted) setState(() => _isLoading = false);
@@ -59,7 +59,7 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 const Icon(Icons.local_laundry_service, size: 100, color: Colors.blueAccent),
                 const SizedBox(height: 20),
-                const Text('Smart Laundry', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
+                const Text('SakPhaJaw', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
                 const SizedBox(height: 40),
                 
                 // ช่องกรอก Email
@@ -67,13 +67,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
-                    labelText: 'อีเมล (User_email)',
+                    labelText: 'email',
                     prefixIcon: const Icon(Icons.email),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
                     fillColor: Colors.white,
                   ),
-                  validator: (value) => value!.isEmpty ? 'กรุณากรอกอีเมล' : null,
+                  validator: (value) => value!.isEmpty ? 'Enter your email address' : null,
                 ),
                 const SizedBox(height: 15),
 
@@ -82,13 +82,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _passwordController,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: 'รหัสผ่าน (User_password)',
+                    labelText: 'Password',
                     prefixIcon: const Icon(Icons.lock),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
                     fillColor: Colors.white,
                   ),
-                  validator: (value) => value!.isEmpty ? 'กรุณากรอกรหัสผ่าน' : null,
+                  validator: (value) => value!.isEmpty ? 'Enter your password' : null,
                 ),
                 const SizedBox(height: 30),
 
@@ -102,7 +102,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                       ),
                       onPressed: _login,
-                      child: const Text('เข้าสู่ระบบ', style: TextStyle(fontSize: 18, color: Colors.white)),
+                      child: const Text('login', style: TextStyle(fontSize: 18, color: Colors.white)),
                     ),
                 
                 const SizedBox(height: 20),
@@ -110,7 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: () {
                     Navigator.push(context, MaterialPageRoute(builder: (context) => const RegisterScreen()));
                   },
-                  child: const Text('ยังไม่มีบัญชี? สมัครสมาชิกที่นี่'),
+                  child: const Text('Register'),
                 )
               ],
             ),
@@ -159,13 +159,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('สมัครสมาชิกสำเร็จ!'), backgroundColor: Colors.green),
+            const SnackBar(content: Text('Register Success!'), backgroundColor: Colors.green),
           );
           Navigator.pop(context); // กลับไปหน้า Login
         }
       } on FirebaseAuthException catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('เกิดข้อผิดพลาด: ${e.message}'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Error: ${e.message}'), backgroundColor: Colors.red),
         );
       } finally {
         if (mounted) setState(() => _isLoading = false);
@@ -177,7 +177,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.blue.shade50,
-      appBar: AppBar(title: const Text('สมัครสมาชิก'), backgroundColor: Colors.transparent, elevation: 0),
+      appBar: AppBar(title: const Text('Register'), backgroundColor: Colors.transparent, elevation: 0),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(30.0),
@@ -190,13 +190,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 TextFormField(
                   controller: _nameController,
                   decoration: InputDecoration(
-                    labelText: 'ชื่อ-นามสกุล (User_name)',
+                    labelText: 'Username',
                     prefixIcon: const Icon(Icons.person),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
                     fillColor: Colors.white,
                   ),
-                  validator: (value) => value!.isEmpty ? 'กรุณากรอกชื่อ' : null,
+                  validator: (value) => value!.isEmpty ? 'Enter your username' : null,
                 ),
                 const SizedBox(height: 15),
 
@@ -205,13 +205,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
-                    labelText: 'อีเมล (User_email)',
+                    labelText: 'Email',
                     prefixIcon: const Icon(Icons.email),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
                     fillColor: Colors.white,
                   ),
-                  validator: (value) => value!.isEmpty ? 'กรุณากรอกอีเมล' : null,
+                  validator: (value) => value!.isEmpty ? 'Enter your email' : null,
                 ),
                 const SizedBox(height: 15),
 
@@ -220,13 +220,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _passwordController,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: 'รหัสผ่าน (User_password)',
+                    labelText: 'password',
                     prefixIcon: const Icon(Icons.lock),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
                     fillColor: Colors.white,
                   ),
-                  validator: (value) => value!.length < 6 ? 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' : null,
+                  validator: (value) => value!.length < 6 ? 'The password must be at least 6 characters long' : null,
                 ),
                 const SizedBox(height: 30),
 
@@ -240,7 +240,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                       ),
                       onPressed: _register,
-                      child: const Text('ยืนยันการสมัคร', style: TextStyle(fontSize: 18, color: Colors.white)),
+                      child: const Text('Confirm registration', style: TextStyle(fontSize: 18, color: Colors.white)),
                     ),
               ],
             ),
