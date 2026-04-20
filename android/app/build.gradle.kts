@@ -16,12 +16,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // 🌟 1. แก้เป็น Kotlin Syntax (มีคำว่า is และใส่เครื่องหมาย =)
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
-
+    
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "mobile.app.washer"
@@ -34,7 +36,7 @@ android {
     }
 
     buildTypes {
-        release {
+        getByName("release") {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
@@ -44,4 +46,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 🌟 2. แก้เป็น Kotlin Syntax (ใส่วงเล็บและฟันหนูคู่)
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
 }

@@ -1,0 +1,85 @@
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:timezone/data/latest_all.dart' as tz; 
+
+class NotificationService {
+  static final NotificationService _instance = NotificationService._internal();
+  factory NotificationService() => _instance;
+  NotificationService._internal();
+
+  final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
+
+  Future<void> init() async {
+    tz.initializeTimeZones();
+    tz.setLocalLocation(tz.getLocation('Asia/Bangkok')); 
+
+    const AndroidInitializationSettings androidSettings = AndroidInitializationSettings('app_icon');
+    const InitializationSettings initSettings = InitializationSettings(android: androidSettings);
+    await _notifications.initialize(initSettings);
+
+    const AndroidNotificationChannel channel = AndroidNotificationChannel(
+      'high_importance_channel',
+      'High Importance Notifications',
+      importance: Importance.max,
+      playSound: true,
+      enableVibration: true,
+    );
+
+    await _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(channel);
+
+    await _notifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission();
+  }
+
+  // ฟังก์ชันตัวตั้งเวลา
+  // ฟังก์ชันตัวตั้งเวลา (เวอร์ชันทะลวงบั๊ก tz.local)
+  Future<void> scheduleNotification(int id, String title, String body, DateTime scheduledTime) async {
+    // 🌟 1. ดึงโซนเวลาเก็บไว้ในตัวแปรของเราเองเลย (ไม่ง้อ tz.local)
+    final bangkokLocation = tz.getLocation('Asia/Bangkok');
+    
+    // 🌟 2. ใช้ bangkokLocation แทน tz.local ทั้งหมด
+    var now = tz.TZDateTime.now(bangkokLocation);
+    var scheduledDate = tz.TZDateTime.from(scheduledTime, bangkokLocation);
+    
+    // ถ้าเวลาที่ส่งมามันผ่านไปแล้ว (เช่น โค้ดหน่วง) ให้บวกเพิ่มไป 5 วินาที
+    if (scheduledDate.isBefore(now)) {
+      scheduledDate = now.add(const Duration(seconds: 5)); 
+    }
+
+    print("🕒 ตั้งเวลาแจ้งเตือนที่: ${scheduledDate.toString()} (เวลาปัจจุบัน: ${now.toString()})");
+
+    await _notifications.zonedSchedule(
+      id,
+      title,
+      body,
+      scheduledDate,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'high_importance_channel',
+          'High Importance Notifications',
+          importance: Importance.max,
+          priority: Priority.max,
+          icon: 'app_icon',
+          category: AndroidNotificationCategory.alarm, // ให้ดังเหมือนนาฬิกาปลุก
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle, 
+      uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+    );
+  }
+
+  // ฟังก์ชันทดสอบ
+  Future<void> showImmediateNotification() async {
+    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'high_importance_channel',
+      'High Importance Notifications',
+      importance: Importance.max,
+      priority: Priority.max,
+      icon: 'app_icon',
+    );
+    await _notifications.show(999, 'ทดสอบด่วน 👕', 'ระบบพร้อมแล้ว!', const NotificationDetails(android: androidDetails));
+  }
+}

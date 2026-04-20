@@ -32,6 +32,8 @@ class _TopupScreenState extends State<TopupScreen> {
 
     try {
       DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
+      // 🌟 สร้าง Reference สำหรับประวัติการเติมเงิน (สร้าง ID ใหม่ให้อัตโนมัติ)
+      DocumentReference historyRef = FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc();
 
       // ใช้ Transaction เพื่อความปลอดภัย ดึงยอดเก่ามาบวกยอดใหม่
       await FirebaseFirestore.instance.runTransaction((transaction) async {
@@ -44,9 +46,17 @@ class _TopupScreenState extends State<TopupScreen> {
         var balanceData = (userSnap.data() as Map<String, dynamic>)['User_balance'] ?? 0;
         int currentBalance = (balanceData is num) ? balanceData.toInt() : (int.tryParse(balanceData.toString()) ?? 0);
 
-        // 🌟 บวกเงินเพิ่มเข้าไป
+        // บวกเงินเพิ่มเข้าไป
         int newBalance = currentBalance + _selectedAmount;
         transaction.update(userRef, {'User_balance': newBalance});
+
+        // 🌟 บันทึกประวัติการเติมเงินลงใน TOPUP_HISTORY
+        transaction.set(historyRef, {
+          'User_ID': currentUser!.uid,
+          'Topup_amount': _selectedAmount,
+          'Topup_timestamp': Timestamp.now(),
+          'Topup_status': 'success', // อาจจะเก็บสถานะไว้เผื่ออนาคต
+        });
       });
 
       // แจ้งเตือนสำเร็จและเด้งกลับหน้าโฮม

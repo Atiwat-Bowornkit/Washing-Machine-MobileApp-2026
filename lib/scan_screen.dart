@@ -1,0 +1,183 @@
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'wash_screen.dart';
+import 'navbar.dart'; // 🌟 เพิ่มบรรทัดนี้ เพื่อให้ใช้ Navbar ได้
+
+class ScanScreen extends StatefulWidget {
+  const ScanScreen({super.key});
+
+  @override
+  State<ScanScreen> createState() => _ScanScreenState();
+}
+
+class _ScanScreenState extends State<ScanScreen> {
+  bool _isProcessing = false; // ป้องกันการสแกนซ้ำรัวๆ
+  MobileScannerController cameraController = MobileScannerController();
+
+  // ==========================================
+  // ฟังก์ชันเมื่อสแกนเจอ QR Code
+  // ==========================================
+  Future<void> _processScannedData(String scannedId) async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      // 1. ค้นหาเครื่องซักผ้าจาก ID ที่สแกนได้
+      DocumentSnapshot washerDoc = await FirebaseFirestore.instance.collection('WASHER').doc(scannedId).get();
+
+      if (!washerDoc.exists) {
+        _showError('ไม่พบเครื่องซักผ้านี้ในระบบ (รหัส: $scannedId)');
+        return;
+      }
+
+      var washerData = washerDoc.data() as Map<String, dynamic>;
+      String status = washerData['Washer_status'] ?? 'ready';
+      
+      if (status != 'ready') {
+        _showError('เครื่องนี้กำลังทำงานอยู่ครับ ไม่สามารถใช้งานได้');
+        return;
+      }
+
+      // 2. ดึงชื่อหอพักมาประกอบเป็น Location
+      String dormId = washerData['Dormitory_ID'] ?? '';
+      String dormName = 'ไม่ระบุหอพัก';
+      if (dormId.isNotEmpty) {
+        DocumentSnapshot dormDoc = await FirebaseFirestore.instance.collection('DORMITORY').doc(dormId).get();
+        if (dormDoc.exists) {
+          dormName = (dormDoc.data() as Map<String, dynamic>)['Dormitory_name'] ?? dormName;
+        }
+      }
+
+      String washerName = washerData['Washer_name'] ?? 'Machine';
+      String location = washerData['Washer_location'] ?? 'N/A';
+      int price = int.tryParse(washerData['Washer_price']?.toString() ?? '40') ?? 40;
+
+      // 3. ปิดกล้องแล้วเด้งไปหน้าซักผ้า
+      if (mounted) {
+        cameraController.stop();
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => WashScreen(
+              washerId: scannedId,
+              washerName: washerName,
+              location: '$dormName $location',
+              price: price,
+              initialStatus: 'ready',
+              initialFinishTime: null,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      _showError('เกิดข้อผิดพลาดในการดึงข้อมูล');
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.redAccent));
+    // รอ 3 วินาทีแล้วเปิดให้สแกนใหม่
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _isProcessing = false);
+    });
+  }
+@override
+  void dispose() {
+    cameraController.dispose(); // คืนหน่วยความจำ (RAM) ให้มือถือ
+    super.dispose();
+  }
+  // 🌟 ลบ @override ที่ซ้ำกันออกไป 1 อันแล้ว
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          // 📷 1. พื้นหลัง: กล้องสแกนเต็มจอ
+          MobileScanner(
+            controller: cameraController,
+            onDetect: (capture) {
+              final List<Barcode> barcodes = capture.barcodes;
+              for (final barcode in barcodes) {
+                if (barcode.rawValue != null) {
+                  _processScannedData(barcode.rawValue!.trim());
+                  break; 
+                }
+              }
+            },
+          ),
+          
+          // 🎨 2. เลเยอร์บังแสงรอบๆ ให้ตรงกลางสว่าง (เจาะรูตรงกลาง)
+          ColorFiltered(
+            colorFilter: ColorFilter.mode(
+              Colors.black.withOpacity(0.6), // ความมืดของกรอบรอบนอก
+              BlendMode.srcOut,
+            ),
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.transparent,
+              ),
+              child: Center(
+                // พื้นที่เจาะทะลุให้เห็นกล้องชัดๆ
+                child: Container(
+                  width: 250,
+                  height: 250,
+                  decoration: BoxDecoration(
+                    color: Colors.black, // สีนี้จะเป็นตัวเจาะทะลุเลเยอร์มืด
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // 🔳 3. เลเยอร์เส้นขอบ และ ข้อความ (อยู่บนสุด)
+          SafeArea(
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(20.0),
+                  child: Text('สแกน QR Code หน้าตู้ซักผ้า', 
+                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)
+                  ),
+                ),
+                
+                const Spacer(), // ดันลงมาตรงกลาง
+                
+                // เส้นขอบสีฟ้าที่อยู่ตรงกลางเป๊ะๆ
+                Center(
+                  child: Container(
+                    width: 250,
+                    height: 250,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.blueAccent, width: 4),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                ),
+
+                const Spacer(), // ดันขึ้นจากข้างล่าง
+
+                // โชว์จุดโหลดตอนกำลังดึงข้อมูล
+                if (_isProcessing)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 20),
+                    child: CircularProgressIndicator(color: Colors.blueAccent),
+                  ),
+                  
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 40),
+                  child: Text('นำกรอบให้ตรงกับ QR Code', style: TextStyle(color: Colors.white70)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      // 🌟 ใช้ CustomNavbar ให้ตรงกับหน้าอื่นๆ (Index 1 = สแกน)
+      bottomNavigationBar: const CustomNavbar(selectedIndex: 1), 
+    );
+  }
+}

@@ -1,18 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart'; 
 import 'wash_screen.dart';
 
 class DormitoryDetailScreen extends StatefulWidget {
   final String dormName; 
   final String dormId; 
+  final double lat; 
+  final double lng; 
 
-  const DormitoryDetailScreen({super.key, required this.dormName, required this.dormId});
+  const DormitoryDetailScreen({
+    super.key, 
+    required this.dormName, 
+    required this.dormId,
+    required this.lat,
+    required this.lng,
+  });
 
   @override
   State<DormitoryDetailScreen> createState() => _DormitoryDetailScreenState();
 }
 
 class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
+
+  Future<void> _openGoogleMaps() async {
+    final String urlString = 'https://www.google.com/maps/search/?api=1&query=${widget.lat},${widget.lng}';
+    final Uri googleMapsUrl = Uri.parse(urlString);
+    
+    try {
+      if (await canLaunchUrl(googleMapsUrl)) {
+        await launchUrl(googleMapsUrl, mode: LaunchMode.externalApplication);
+      } else {
+        throw 'Could not launch maps';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ไม่สามารถเปิดแผนที่ได้ กรุณาติดตั้ง Google Maps'), backgroundColor: Colors.redAccent)
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -52,7 +81,29 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 15),
-            child: Text(widget.dormName, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black87)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.dormName, 
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black87),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue.shade50,
+                    foregroundColor: Colors.blueAccent.shade700,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  ),
+                  icon: const Icon(Icons.directions, size: 20),
+                  label: const Text('แผนที่', style: TextStyle(fontWeight: FontWeight.bold)),
+                  onPressed: _openGoogleMaps,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -78,6 +129,21 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
             String location = data['Washer_location'] ?? 'N/A';
             String status = data['Washer_status'] ?? 'ready';
             int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
+            Timestamp? finishTime = data['Washer_finish_time'];
+            if (status == 'busy' && finishTime != null) {
+              if (DateTime.now().isAfter(finishTime.toDate())) {
+                // ถ้าเลยเวลาแล้ว แต่สถานะยังเป็น busy อยู่ ให้ตีตกเป็น ready ทันทีบนหน้าจอ (และส่งคำสั่งล้างข้อมูล)
+                status = 'ready';
+                
+                // สั่งล้างข้อมูลเบื้องหลังแบบเงียบๆ (ไม่ต้องรอ)
+                FirebaseFirestore.instance.collection('WASHER').doc(washerId).update({
+                  'Washer_status': 'ready',
+                  'Washer_command': 0,
+                  'Washer_finish_time': FieldValue.delete(),
+                });
+              }
+            }
+
             
             bool isReady = (status == 'ready');
 
@@ -116,23 +182,20 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                   ),
                 ),
                 onTap: () {
-                  if (isReady) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => WashScreen(
-                          washerId: washerId, 
-                          washerName: washerName, 
-                          location: '${widget.dormName} $location', 
-                          price: price,
-                          initialStatus: 'ready', // ส่งสถานะว่าเครื่องว่าง
-                          initialFinishTime: null, // ยังไม่มีเวลาเสร็จ
-                        )
-                      ),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('เครื่องนี้ไม่ว่างครับ'), backgroundColor: Colors.redAccent));
-                  }
+                  // 🌟 ไม่ต้องเช็ค isReady แล้ว ปล่อยให้กดเข้าไปได้ทุกเครื่อง
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => WashScreen(
+                        washerId: washerId, 
+                        washerName: washerName, 
+                        location: '${widget.dormName} $location', 
+                        price: price,
+                        initialStatus: status, // 🌟 ส่งสถานะจริงไป (ready หรือ busy)
+                        initialFinishTime: finishTime, // 🌟 ส่งเวลาที่ซักเสร็จไปให้หน้า WashScreen นับถอยหลังต่อ
+                      )
+                    ),
+                  );
                 },
               ),
             );

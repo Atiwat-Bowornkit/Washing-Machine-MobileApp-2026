@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'notification_service.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -59,7 +60,7 @@ class _WashScreenState extends State<WashScreen> {
   Future<void> _processPaymentAndStart() async {
     if (currentUser == null) return;
     try {
-      DateTime finishTime = DateTime.now().add(const Duration(minutes: 1)); // ตั้งเวลา 45 นาที
+      DateTime finishTime = DateTime.now().add(const Duration(seconds: 10)); // ตั้งเวลา 10 วินาที
       Timestamp finishTimestamp = Timestamp.fromDate(finishTime);
 
       DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
@@ -70,18 +71,16 @@ class _WashScreenState extends State<WashScreen> {
         var balanceData = (userSnap.data() as Map<String, dynamic>)['User_balance'] ?? 0;
         int currentBalance = (balanceData is num) ? balanceData.toInt() : (int.tryParse(balanceData.toString()) ?? 0);
 
-        if (currentBalance < widget.price) throw Exception('INSUFFICIENT_FUNDS');
+        if (currentBalance < widget.price) throw Exception('เงินในวอลเล็ตไม่เพียงพอ');
         
         transaction.update(userRef, {'User_balance': currentBalance - widget.price});
         
-        // 🌟 อัปเดตข้อมูลไปยังเครื่องซักผ้า (เพิ่ม Washer_command)
         transaction.update(washerRef, {
-          'Washer_status': 'busy',               // ให้แอปโชว์ว่าไม่ว่าง
-          'Washer_command': 1,                   // สั่งให้ ESP32 เปิด Relay!
-          'Washer_finish_time': finishTimestamp, // ส่งเวลาจบไปให้ ESP32 คำนวณ
+          'Washer_status': 'busy',               
+          'Washer_command': 1,                   
+          'Washer_finish_time': finishTimestamp, 
         });
 
-        // บันทึกประวัติ
         DocumentReference historyRef = FirebaseFirestore.instance.collection('USAGE_HISTORY').doc();
         transaction.set(historyRef, {
           'User_ID': currentUser!.uid,
@@ -91,9 +90,35 @@ class _WashScreenState extends State<WashScreen> {
         });
       });
 
+      // ถ้าจ่ายเงินสำเร็จ ให้เวลาเริ่มเดิน
       _startTicking(finishTime);
+
+      print("✅ จ่ายเงินสำเร็จ กำลังสั่งตั้งเวลาแจ้งเตือน...");
+
+      // 🌟 สั่งแจ้งเตือน (เปลี่ยน ID เป็นตัวเลขบวกที่แน่นอน เช่น 888)
+      await NotificationService().scheduleNotification(
+        888, 
+        'ซักผ้าเสร็จแล้ว! 👕',       
+        'เครื่อง ${widget.washerName} ทำงานเสร็จเรียบร้อยแล้ว อย่าลืมมารับผ้านะครับ', 
+        finishTime,               
+      );
+      
+      print("✅ ตั้งเวลาแจ้งเตือนสำเร็จแล้ว!");
+
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('เงินไม่พอ หรือ เกิดข้อผิดพลาด'), backgroundColor: Colors.red));
+      // 🌟 ให้มัน Print Error ตัวแดงๆ ออกมาใน Console
+      print("🚨🚨🚨 ERROR แจ้งเตือนล้มเหลว: $e");
+      
+      // 🌟 โชว์ Error จริงๆ บนหน้าจอมือถือ
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('ข้อผิดพลาด: $e'), 
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
+          )
+        );
+      }
     }
   }
 
@@ -101,19 +126,34 @@ class _WashScreenState extends State<WashScreen> {
   Future<void> _stopWashing() async {
     await FirebaseFirestore.instance.collection('WASHER').doc(widget.washerId).update({
       'Washer_status': 'ready', 
-      'Washer_command': 0, // 🌟 สั่งให้ฮาร์ดแวร์ปิดแน่ๆ
+      'Washer_command': 0, 
       'Washer_finish_time': FieldValue.delete(), 
     });
   }
 
   void _startTicking(DateTime finishAt) {
     _timer?.cancel();
-    setState(() => _isWashing = true);
+    
+    setState(() {
+      _isWashing = true;
+      
+      // คำนวณเวลาที่เหลือ ณ วินาทีแรก
+      int secondsLeft = finishAt.difference(DateTime.now()).inSeconds;
+      
+      // 🌟 ทริค: ถ้าเพิ่งกดสั่งซักสดๆ ร้อนๆ (เวลาเหลือ 8-10 วิ) 
+      // ให้บังคับเริ่มแสดงผลที่ 10 วินาทีเต็ม เพื่อความสวยงามของ UI
+      if (secondsLeft >= 8 && secondsLeft <= 10) {
+        _remainingSeconds = 10;
+      } else {
+        _remainingSeconds = secondsLeft;
+      }
+    });
     
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       setState(() {
-        Duration diff = finishAt.difference(DateTime.now());
-        _remainingSeconds = diff.inSeconds;
+        // 🌟 เปลี่ยนมาใช้การ "ลบเลขทีละ 1" ตรงๆ 
+        // รับประกันว่าตัวเลขจะลดลงแบบสมูท 10, 9, 8, 7 แน่นอน ไม่มีการกระโดดข้าม
+        _remainingSeconds--; 
         
         if (_remainingSeconds <= 0) {
           _isWashing = false;

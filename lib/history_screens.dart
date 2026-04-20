@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'wash_screen.dart'; 
+import 'map_screen.dart';
+import 'home_screens.dart';
+import 'history_screens.dart';
+import 'scan_screen.dart';
+import 'navbar.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -46,7 +51,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(context),
+      bottomNavigationBar: const CustomNavbar(selectedIndex: 2),
     );
   }
 
@@ -220,7 +225,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _buildBottomNavigationBar(BuildContext context) {
     return BottomNavigationBar(
-      currentIndex: _selectedIndex,
+      currentIndex: 2, // 🌟 ลำดับที่ 2 คือประวัติ
       type: BottomNavigationBarType.fixed,
       backgroundColor: Colors.white,
       selectedItemColor: Colors.blueAccent.shade700,
@@ -230,15 +235,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
       elevation: 20,
       onTap: (index) {
         if (index == 0) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        } else {
-          setState(() => _selectedIndex = index);
+          // 🌟 กดกลับหน้าแรก: ต้องใช้ pushAndRemoveUntil เพื่อล้างประวัติหน้าจอทิ้งให้หมด
+          Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const HomeScreen()), (route) => false);
+        } else if (index == 1) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const ScanScreen()));
+        } else if (index == 3) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const MapScreen()));
         }
       },
       items: const [
         BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'หน้าแรก'),
         BottomNavigationBarItem(icon: Icon(Icons.qr_code_scanner_rounded), label: 'สแกน'),
         BottomNavigationBarItem(icon: Icon(Icons.history_rounded), label: 'ประวัติ'),
+        BottomNavigationBarItem(icon: Icon(Icons.map_rounded), label: 'แผนที่'),
         BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'ฉัน'),
       ],
     );
