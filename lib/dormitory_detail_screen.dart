@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart'; 
 import 'wash_screen.dart';
+import 'constants.dart';
 
 class DormitoryDetailScreen extends StatefulWidget {
   final String dormName; 
@@ -24,7 +25,7 @@ class DormitoryDetailScreen extends StatefulWidget {
 class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
 
   Future<void> _openGoogleMaps() async {
-    final String urlString = 'https://www.google.com/maps/search/?api=1&query=${widget.lat},${widget.lng}';
+    final String urlString = 'https://www.google.com/maps/dir/?api=1&destination=${widget.lat},${widget.lng}&travelmode=walking';
     final Uri googleMapsUrl = Uri.parse(urlString);
     
     try {
@@ -45,7 +46,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppConstants.backgroundColor,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -94,7 +95,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.blue.shade50,
-                    foregroundColor: Colors.blueAccent.shade700,
+                    foregroundColor: AppConstants.primaryColor,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),
@@ -112,7 +113,10 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
 
   Widget _buildMachineList() {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('WASHER').where('Dormitory_ID', isEqualTo: widget.dormId).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection(AppConstants.colWasher)
+          .where('Dormitory_ID', isEqualTo: widget.dormId)
+          .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const Center(child: Text('ยังไม่มีข้อมูลเครื่องซักผ้า', style: TextStyle(color: Colors.grey)));
@@ -130,21 +134,37 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
             String status = data['Washer_status'] ?? 'ready';
             int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
             Timestamp? finishTime = data['Washer_finish_time'];
+            String? userId = data['Current_User_ID'];
+
             if (status == 'busy' && finishTime != null) {
               if (DateTime.now().isAfter(finishTime.toDate())) {
-                // ถ้าเลยเวลาแล้ว แต่สถานะยังเป็น busy อยู่ ให้ตีตกเป็น ready ทันทีบนหน้าจอ (และส่งคำสั่งล้างข้อมูล)
                 status = 'ready';
                 
-                // สั่งล้างข้อมูลเบื้องหลังแบบเงียบๆ (ไม่ต้องรอ)
-                FirebaseFirestore.instance.collection('WASHER').doc(washerId).update({
+                // 1. สั่งล้างข้อมูลเบื้องหลัง
+                FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(washerId).update({
                   'Washer_status': 'ready',
                   'Washer_command': 0,
                   'Washer_finish_time': FieldValue.delete(),
+                  'Current_User_ID': FieldValue.delete(),
                 });
+
+                // 2. บันทึกการแจ้งเตือน (ถ้ามีข้อมูลผู้ใช้)
+                if (userId != null) {
+                  FirebaseFirestore.instance
+                      .collection(AppConstants.colUser)
+                      .doc(userId)
+                      .collection(AppConstants.colNotification)
+                      .add({
+                    'title': 'ซักผ้าเสร็จแล้ว! 👕',
+                    'subtitle': 'เครื่อง $washerName ทำงานเสร็จเรียบร้อยแล้ว อย่าลืมมารับผ้านะครับ',
+                    'timestamp': Timestamp.now(),
+                    'type': 'wash',
+                    'is_unread': true,
+                  });
+                }
               }
             }
 
-            
             bool isReady = (status == 'ready');
 
             return Container(
@@ -182,7 +202,6 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                   ),
                 ),
                 onTap: () {
-                  // 🌟 ไม่ต้องเช็ค isReady แล้ว ปล่อยให้กดเข้าไปได้ทุกเครื่อง
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -191,8 +210,8 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                         washerName: washerName, 
                         location: '${widget.dormName} $location', 
                         price: price,
-                        initialStatus: status, // 🌟 ส่งสถานะจริงไป (ready หรือ busy)
-                        initialFinishTime: finishTime, // 🌟 ส่งเวลาที่ซักเสร็จไปให้หน้า WashScreen นับถอยหลังต่อ
+                        initialStatus: status,
+                        initialFinishTime: finishTime,
                       )
                     ),
                   );

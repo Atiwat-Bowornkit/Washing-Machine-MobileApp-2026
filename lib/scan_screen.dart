@@ -3,7 +3,8 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'wash_screen.dart';
-import 'navbar.dart'; // 🌟 เพิ่มบรรทัดนี้ เพื่อให้ใช้ Navbar ได้
+import 'navbar.dart';
+import 'manual_entry_screen.dart'; // 🌟 1. นำเข้าหน้ากรอกรหัสด้วยมือ
 
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
@@ -19,19 +20,24 @@ class _ScanScreenState extends State<ScanScreen> {
   // ==========================================
   // ฟังก์ชันเมื่อสแกนเจอ QR Code
   // ==========================================
-  Future<void> _processScannedData(String scannedId) async {
+  Future<void> _processScannedData(String scannedNumber) async {
     if (_isProcessing) return;
     setState(() => _isProcessing = true);
 
     try {
-      // 1. ค้นหาเครื่องซักผ้าจาก ID ที่สแกนได้
-      DocumentSnapshot washerDoc = await FirebaseFirestore.instance.collection('WASHER').doc(scannedId).get();
+      // 1. ค้นหาเครื่องซักผ้าจาก Washer_number ที่สแกนได้
+      QuerySnapshot query = await FirebaseFirestore.instance
+          .collection('WASHER')
+          .where('Washer_number', isEqualTo: scannedNumber)
+          .limit(1)
+          .get();
 
-      if (!washerDoc.exists) {
-        _showError('ไม่พบเครื่องซักผ้านี้ในระบบ (รหัส: $scannedId)');
+      if (query.docs.isEmpty) {
+        _showError('ไม่พบเครื่องซักผ้านี้ในระบบ (รหัส: $scannedNumber)');
         return;
       }
 
+      DocumentSnapshot washerDoc = query.docs.first;
       var washerData = washerDoc.data() as Map<String, dynamic>;
       String status = washerData['Washer_status'] ?? 'ready';
       
@@ -61,7 +67,7 @@ class _ScanScreenState extends State<ScanScreen> {
           context,
           MaterialPageRoute(
             builder: (context) => WashScreen(
-              washerId: scannedId,
+              washerId: washerDoc.id,
               washerName: washerName,
               location: '$dormName $location',
               price: price,
@@ -83,12 +89,13 @@ class _ScanScreenState extends State<ScanScreen> {
       if (mounted) setState(() => _isProcessing = false);
     });
   }
-@override
+
+  @override
   void dispose() {
     cameraController.dispose(); // คืนหน่วยความจำ (RAM) ให้มือถือ
     super.dispose();
   }
-  // 🌟 ลบ @override ที่ซ้ำกันออกไป 1 อันแล้ว
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -167,16 +174,46 @@ class _ScanScreenState extends State<ScanScreen> {
                     child: CircularProgressIndicator(color: Colors.blueAccent),
                   ),
                   
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 40),
-                  child: Text('นำกรอบให้ตรงกับ QR Code', style: TextStyle(color: Colors.white70)),
+                const Text('นำกรอบให้ตรงกับ QR Code', style: TextStyle(color: Colors.white70)),
+                const SizedBox(height: 25),
+
+                // 🌟 2. ปุ่มกดไปหน้ากรอกรหัสด้วยมือ
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 25, left: 30, right: 30),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 55,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white.withOpacity(0.9), // สีขาวขุ่นสวยๆ
+                        foregroundColor: Colors.blueAccent.shade700,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        elevation: 0,
+                      ),
+                      icon: const Icon(Icons.keyboard),
+                      label: const Text('กรอกรหัสเครื่องเอง', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      onPressed: () {
+                        // ปิดกล้องชั่วคราวเพื่อประหยัด RAM
+                        cameraController.stop(); 
+                        
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (context) => const ManualEntryScreen()),
+                        ).then((_) {
+                          // 🌟 เปิดกล้องใหม่เมื่อกดย้อนกลับมาจากหน้ากรอกรหัส
+                          if (mounted) {
+                            cameraController.start();
+                          }
+                        });
+                      },
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ],
       ),
-      // 🌟 ใช้ CustomNavbar ให้ตรงกับหน้าอื่นๆ (Index 1 = สแกน)
       bottomNavigationBar: const CustomNavbar(selectedIndex: 1), 
     );
   }

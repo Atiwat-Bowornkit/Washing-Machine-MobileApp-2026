@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'notification_service.dart';
+import 'constants.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -63,8 +64,8 @@ class _WashScreenState extends State<WashScreen> {
       DateTime finishTime = DateTime.now().add(const Duration(seconds: 10)); // ตั้งเวลา 10 วินาที
       Timestamp finishTimestamp = Timestamp.fromDate(finishTime);
 
-      DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
-      DocumentReference washerRef = FirebaseFirestore.instance.collection('WASHER').doc(widget.washerId);
+      DocumentReference userRef = FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser!.uid);
+      DocumentReference washerRef = FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(widget.washerId);
 
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         DocumentSnapshot userSnap = await transaction.get(userRef);
@@ -79,14 +80,29 @@ class _WashScreenState extends State<WashScreen> {
           'Washer_status': 'busy',               
           'Washer_command': 1,                   
           'Washer_finish_time': finishTimestamp, 
+          'Current_User_ID': currentUser!.uid, // 🌟 เพิ่มตรงนี้
         });
 
-        DocumentReference historyRef = FirebaseFirestore.instance.collection('USAGE_HISTORY').doc();
+        DocumentReference historyRef = FirebaseFirestore.instance.collection(AppConstants.colUsageHistory).doc();
         transaction.set(historyRef, {
           'User_ID': currentUser!.uid,
           'Washer_ID': widget.washerId,
           'UsageHistory_price': widget.price,
           'UsageHistory_timestamp': Timestamp.now(),
+        });
+
+        // 🌟 บันทึกการแจ้งเตือนลง Firestore
+        DocumentReference notifyRef = FirebaseFirestore.instance
+            .collection(AppConstants.colUser)
+            .doc(currentUser!.uid)
+            .collection(AppConstants.colNotification)
+            .doc();
+        transaction.set(notifyRef, {
+          'title': 'เริ่มการซักผ้า',
+          'subtitle': 'เครื่อง ${widget.washerName} เริ่มทำงานแล้ว (฿${widget.price})',
+          'timestamp': Timestamp.now(),
+          'type': 'wash',
+          'is_unread': true,
         });
       });
 
@@ -124,11 +140,28 @@ class _WashScreenState extends State<WashScreen> {
 
 
   Future<void> _stopWashing() async {
-    await FirebaseFirestore.instance.collection('WASHER').doc(widget.washerId).update({
+    // 1. อัปเดตสถานะเครื่องใน WASHER
+    await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(widget.washerId).update({
       'Washer_status': 'ready', 
       'Washer_command': 0, 
       'Washer_finish_time': FieldValue.delete(), 
+      'Current_User_ID': FieldValue.delete(), // 🌟 ล้างออกเมื่อเสร็จ
     });
+
+    // 2. เพิ่มการแจ้งเตือนลงในหน้า Notification List
+    if (currentUser != null) {
+      await FirebaseFirestore.instance
+          .collection(AppConstants.colUser)
+          .doc(currentUser!.uid)
+          .collection(AppConstants.colNotification)
+          .add({
+        'title': 'ซักผ้าเสร็จแล้ว! 👕',
+        'subtitle': 'เครื่อง ${widget.washerName} ทำงานเสร็จสิ้นแล้ว อย่าลืมมารับผ้านะครับ',
+        'timestamp': Timestamp.now(),
+        'type': 'wash',
+        'is_unread': true,
+      });
+    }
   }
 
   void _startTicking(DateTime finishAt) {

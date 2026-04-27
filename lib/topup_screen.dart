@@ -55,7 +55,21 @@ class _TopupScreenState extends State<TopupScreen> {
           'User_ID': currentUser!.uid,
           'Topup_amount': _selectedAmount,
           'Topup_timestamp': Timestamp.now(),
-          'Topup_status': 'success', // อาจจะเก็บสถานะไว้เผื่ออนาคต
+          'Topup_status': 'success', 
+        });
+
+        // 🌟 บันทึกการแจ้งเตือน
+        DocumentReference notifyRef = FirebaseFirestore.instance
+            .collection('USER')
+            .doc(currentUser!.uid)
+            .collection('NOTIFICATION')
+            .doc();
+        transaction.set(notifyRef, {
+          'title': 'เติมเงินสำเร็จ',
+          'subtitle': 'ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้าวอลเล็ตของคุณแล้ว',
+          'timestamp': Timestamp.now(),
+          'type': 'topup',
+          'is_unread': true,
         });
       });
 
@@ -151,17 +165,28 @@ class _TopupScreenState extends State<TopupScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(15)),
-                child: Icon(Icons.account_balance_wallet, color: Colors.blueAccent.shade700, size: 28),
-              ),
-              const SizedBox(width: 15),
-              const Text('ยอดเงินปัจจุบัน', style: TextStyle(fontSize: 16, color: Colors.black54)),
-            ],
+          // 🌟 ใช้ Expanded ครอบฝั่งซ้าย เพื่อให้มันกินพื้นที่ที่เหลือและไม่ดันฝั่งขวา
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(15)),
+                  child: Icon(Icons.account_balance_wallet, color: Colors.blueAccent.shade700, size: 28),
+                ),
+                const SizedBox(width: 15),
+                // 🌟 ใช้ Flexible ครอบ Text เพื่อให้ข้อความตัดบรรทัดหรือย่อตัวลงได้ถ้าพื้นที่ไม่พอ
+                const Flexible(
+                  child: Text(
+                    'ยอดเงินปัจจุบัน', 
+                    style: TextStyle(fontSize: 16, color: Colors.black54),
+                    overflow: TextOverflow.ellipsis, // ถ้าชื่อยาวเกินให้ขึ้น ...
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 10),
           StreamBuilder<DocumentSnapshot>(
             stream: FirebaseFirestore.instance.collection('USER').doc(currentUser?.uid).snapshots(),
             builder: (context, snapshot) {
@@ -170,7 +195,10 @@ class _TopupScreenState extends State<TopupScreen> {
                 var data = snapshot.data!.data() as Map<String, dynamic>;
                 balance = data['User_balance']?.toString() ?? '0';
               }
-              return Text('฿$balance', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87));
+              return Text(
+                '฿$balance', 
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
+              );
             },
           ),
         ],
