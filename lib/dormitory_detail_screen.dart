@@ -207,6 +207,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                     MaterialPageRoute(
                       builder: (context) => WashScreen(
                         washerId: washerId, 
+                        dormitoryId: widget.dormId, // 🌟 ส่ง DormId ไปด้วย
                         washerName: washerName, 
                         location: '${widget.dormName} $location', 
                         price: price,

@@ -4,9 +4,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'notification_service.dart';
 import 'constants.dart';
+import 'report_issue_screen.dart'; // 🌟 นำเข้าหน้าแจ้งปัญหา
 
 class WashScreen extends StatefulWidget {
   final String washerId;
+  final String dormitoryId; // 🌟 เพิ่ม Dormitory ID
   final String washerName;
   final String location;
   final int price;
@@ -16,6 +18,7 @@ class WashScreen extends StatefulWidget {
   const WashScreen({
     super.key, 
     required this.washerId, 
+    required this.dormitoryId, // 🌟 เพิ่ม Dormitory ID
     required this.washerName, 
     required this.location, 
     required this.price,
@@ -208,6 +211,25 @@ class _WashScreenState extends State<WashScreen> {
         leading: IconButton(icon: const Icon(Icons.close, color: Colors.black87), onPressed: () => Navigator.pop(context)),
         title: const Text('เครื่องซักผ้า', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
         centerTitle: true,
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.report_problem_outlined, color: Colors.redAccent, size: 18),
+            label: const Text('รายงานปัญหา', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 13)),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ReportIssueScreen(
+                    washerId: widget.washerId,
+                    washerName: widget.washerName,
+                    dormitoryId: widget.dormitoryId,
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 10),
+        ],
       ),
       body: SafeArea(
         child: Column(

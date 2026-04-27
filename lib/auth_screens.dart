@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-// import 'main.dart'; // อย่าลืม import หน้า SmartDashboard ของคุณมาเพื่อใช้หลัง Login เสร็จ
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'home_screens.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -32,8 +34,6 @@ class _LoginScreenState extends State<LoginScreen> {
             const SnackBar(content: Text('Login Success'), backgroundColor: Colors.green),
           );
           Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomeScreen()));
-          // TODO: เปลี่ยนหน้าไปยังหน้า Dashboard ของคุณ
-          
         }
       } on FirebaseAuthException catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -42,6 +42,75 @@ class _LoginScreenState extends State<LoginScreen> {
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
+    }
+  }
+
+  // ฟังก์ชัน Login ด้วย Google
+  Future<void> _signInWithGoogle() async {
+    setState(() => _isLoading = true);
+    try {
+      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      final GoogleSignInAuthentication? googleAuth = await googleUser?.authentication;
+      
+      if (googleAuth != null) {
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+        UserCredential userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+        await _ensureUserInFirestore(userCredential.user!);
+        
+        if (mounted) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomeScreen()));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Google Sign-In Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ฟังก์ชัน Login ด้วย Facebook
+  Future<void> _signInWithFacebook() async {
+    setState(() => _isLoading = true);
+    try {
+      final LoginResult result = await FacebookAuth.instance.login();
+      if (result.status == LoginStatus.success) {
+        final OAuthCredential credential = FacebookAuthProvider.credential(result.accessToken!.tokenString);
+        UserCredential userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+        await _ensureUserInFirestore(userCredential.user!);
+        
+        if (mounted) {
+          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomeScreen()));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Facebook Sign-In Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // ตรวจสอบและสร้างข้อมูลผู้ใช้ใน Firestore หากยังไม่มี
+  Future<void> _ensureUserInFirestore(User user) async {
+    final userDoc = await FirebaseFirestore.instance.collection('USER').doc(user.uid).get();
+    if (!userDoc.exists) {
+      await FirebaseFirestore.instance.collection('USER').doc(user.uid).set({
+        'User_ID': user.uid,
+        'User_name': user.displayName ?? 'New User',
+        'User_email': user.email ?? '',
+        'User_balance': 0,
+        'created_at': FieldValue.serverTimestamp(),
+      });
     }
   }
 
@@ -62,7 +131,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Text('SakPhaJaw', style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.blueAccent)),
                 const SizedBox(height: 40),
                 
-                // ช่องกรอก Email
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -77,7 +145,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 15),
 
-                // ช่องกรอก Password
                 TextFormField(
                   controller: _passwordController,
                   obscureText: true,
@@ -92,7 +159,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 30),
 
-                // ปุ่ม Login
                 _isLoading 
                   ? const CircularProgressIndicator()
                   : ElevatedButton(
@@ -106,6 +172,38 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                 
                 const SizedBox(height: 20),
+                
+                // หรือเชื่อมต่อด้วย
+                const Row(
+                  children: [
+                    Expanded(child: Divider()),
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 10),
+                      child: Text('OR', style: TextStyle(color: Colors.grey)),
+                    ),
+                    Expanded(child: Divider()),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                // Social Login Buttons
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _socialButton(
+                      icon: FontAwesomeIcons.google,
+                      color: Colors.red,
+                      onPressed: _signInWithGoogle,
+                    ),
+                    _socialButton(
+                      icon: FontAwesomeIcons.facebook,
+                      color: Colors.blue.shade800,
+                      onPressed: _signInWithFacebook,
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 20),
                 TextButton(
                   onPressed: () {
                     Navigator.push(context, MaterialPageRoute(builder: (context) => const RegisterScreen()));
@@ -116,6 +214,24 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _socialButton({required IconData icon, required Color color, required VoidCallback onPressed}) {
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(50),
+      child: Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(color: Colors.black12, blurRadius: 5, spreadRadius: 1),
+          ],
+        ),
+        child: Icon(icon, color: color, size: 25),
       ),
     );
   }

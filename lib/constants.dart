@@ -8,6 +8,7 @@ class AppConstants {
   static const String colUsageHistory = 'USAGE_HISTORY';
   static const String colTopupHistory = 'TOPUP_HISTORY';
   static const String colNotification = 'NOTIFICATION';
+  static const String colReport = 'REPORT';
 
   // App Colors
   static const Color primaryColor = Color(0xFF1D4ED8); // blue-700

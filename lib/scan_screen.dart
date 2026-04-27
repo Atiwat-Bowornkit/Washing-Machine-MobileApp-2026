@@ -68,6 +68,7 @@ class _ScanScreenState extends State<ScanScreen> {
           MaterialPageRoute(
             builder: (context) => WashScreen(
               washerId: washerDoc.id,
+              dormitoryId: dormId, // 🌟 ส่ง DormId ไปด้วย
               washerName: washerName,
               location: '$dormName $location',
               price: price,

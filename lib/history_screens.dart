@@ -88,6 +88,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               var data = activeMachines[index].data() as Map<String, dynamic>;
               
               String washerId = activeMachines[index].id;
+              String dormId = data['Dormitory_ID'] ?? ''; // 🌟 ดึง DormId มาด้วย
               String washerName = data['Washer_name'] ?? 'Machine';
               String location = data['Washer_location'] ?? 'ไม่ระบุตำแหน่ง';
               int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
@@ -112,6 +113,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     MaterialPageRoute(
                       builder: (context) => WashScreen(
                         washerId: washerId,
+                        dormitoryId: dormId, // 🌟 ส่ง DormId ไปด้วย
                         washerName: washerName,
                         location: location,
                         price: price,
