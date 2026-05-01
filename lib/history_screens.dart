@@ -2,12 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import 'wash_screen.dart'; 
-import 'map_screen.dart';
-import 'home_screens.dart';
-import 'history_screens.dart';
-import 'scan_screen.dart';
 import 'navbar.dart';
+import 'app_provider.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -17,37 +15,45 @@ class HistoryScreen extends StatefulWidget {
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
-  int _selectedIndex = 2; 
   final User? currentUser = FirebaseAuth.instance.currentUser;
-  
-
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
         automaticallyImplyLeading: false, 
-        title: const Text('ประวัติการใช้งาน', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        title: Text(
+          appProvider.translate('ประวัติการใช้งาน', 'Usage History'), 
+          style: const TextStyle(fontWeight: FontWeight.bold)
+        ),
         centerTitle: true,
       ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(25, 20, 25, 10),
-              child: Text('กำลังดำเนินการ', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(25, 20, 25, 10),
+              child: Text(
+                appProvider.translate('กำลังดำเนินการ', 'In Progress'), 
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
+              ),
             ),
-            _buildActiveWashers(),
+            _buildActiveWashers(appProvider),
 
-            const Padding(
-              padding: EdgeInsets.fromLTRB(25, 25, 25, 10),
-              child: Text('ประวัติที่ผ่านมา', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(25, 25, 25, 10),
+              child: Text(
+                appProvider.translate('ประวัติที่ผ่านมา', 'Past History'), 
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
+              ),
             ),
-            Expanded(child: _buildPastHistory()),
+            Expanded(child: _buildPastHistory(appProvider)),
           ],
         ),
       ),
@@ -55,7 +61,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildActiveWashers() {
+  Widget _buildActiveWashers(AppProvider appProvider) {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection('WASHER').where('Washer_status', isEqualTo: 'busy').snapshots(),
       builder: (context, snapshot) {
@@ -65,12 +71,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
           return Container(
             margin: const EdgeInsets.symmetric(horizontal: 25),
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.grey.shade200, width: 1)),
-            child: const Row(
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor, 
+              borderRadius: BorderRadius.circular(20), 
+              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1), width: 1)
+            ),
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.local_laundry_service_outlined, color: Colors.grey), SizedBox(width: 10),
-                Text('ไม่มีเครื่องซักผ้าที่กำลังทำงาน', style: TextStyle(color: Colors.grey)),
+                const Icon(Icons.local_laundry_service_outlined, color: Colors.grey), 
+                const SizedBox(width: 10),
+                Text(
+                  appProvider.translate('ไม่มีเครื่องซักผ้าที่กำลังทำงาน', 'No active machines'), 
+                  style: const TextStyle(color: Colors.grey)
+                ),
               ],
             ),
           );
@@ -88,23 +102,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
               var data = activeMachines[index].data() as Map<String, dynamic>;
               
               String washerId = activeMachines[index].id;
-              String dormId = data['Dormitory_ID'] ?? ''; // 🌟 ดึง DormId มาด้วย
+              String dormId = data['Dormitory_ID'] ?? ''; 
               String washerName = data['Washer_name'] ?? 'Machine';
-              String location = data['Washer_location'] ?? 'ไม่ระบุตำแหน่ง';
+              String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
               int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
               
-              // 🌟 ดึง Timestamp จาก Firebase มาคำนวณเวลาที่เหลือ
               Timestamp? finishTimestamp = data['Washer_finish_time'];
-              String displayTime = "00:00";
-              
-              if (finishTimestamp != null) {
-                Duration remaining = finishTimestamp.toDate().difference(DateTime.now());
-                if (remaining.isNegative) {
-                  displayTime = "เสร็จสิ้นแล้ว";
-                } else {
-                  displayTime = "${remaining.inMinutes.toString().padLeft(2, '0')}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}";
-                }
-              }
 
               return GestureDetector(
                 onTap: () {
@@ -113,12 +116,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     MaterialPageRoute(
                       builder: (context) => WashScreen(
                         washerId: washerId,
-                        dormitoryId: dormId, // 🌟 ส่ง DormId ไปด้วย
+                        dormitoryId: dormId, 
                         washerName: washerName,
                         location: location,
                         price: price,
                         initialStatus: 'busy',
-                        initialFinishTime: finishTimestamp, // 🌟 ส่ง Timestamp ตามไป
+                        initialFinishTime: finishTimestamp, 
                       ),
                     ),
                   );
@@ -147,10 +150,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           children: [
                             Text(washerName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
                             const SizedBox(height: 5),
-                            const Text('กำลังทำงาน • เหลือเวลา', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                            Text(
+                              appProvider.translate('กำลังทำงาน • เหลือเวลา', 'Working • Time left'), 
+                              style: const TextStyle(color: Colors.white70, fontSize: 12)
+                            ),
                     
                             if (finishTimestamp != null)
-                              LiveCountdownText(finishTimestamp: finishTimestamp)
+                              LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
                             else
                               const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 24)),
                           ],
@@ -167,12 +173,19 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildPastHistory() {
+  Widget _buildPastHistory(AppProvider appProvider) {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection('USAGE_HISTORY').where('User_ID', isEqualTo: currentUser?.uid).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) return const Center(child: Text('คุณยังไม่มีประวัติการซักผ้า', style: TextStyle(color: Colors.grey)));
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return Center(
+            child: Text(
+              appProvider.translate('คุณยังไม่มีประวัติการซักผ้า', 'No washing history yet'), 
+              style: const TextStyle(color: Colors.grey)
+            )
+          );
+        }
 
         var historyDocs = snapshot.data!.docs;
         historyDocs.sort((a, b) {
@@ -187,20 +200,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 25.0),
           itemBuilder: (context, index) {
             var data = historyDocs[index].data() as Map<String, dynamic>;
-            String washerId = data['Washer_ID'] ?? 'ไม่ระบุเครื่อง';
+            String washerId = data['Washer_ID'] ?? appProvider.translate('ไม่ระบุเครื่อง', 'Unknown machine');
             int price = data['UsageHistory_price'] ?? 0;
             Timestamp? timestamp = data['UsageHistory_timestamp'];
             
-            String dateString = 'ไม่ระบุเวลา';
+            String dateString = appProvider.translate('ไม่ระบุเวลา', 'Unknown time');
             if (timestamp != null) {
               DateTime dt = timestamp.toDate();
-              dateString = '${dt.day}/${dt.month}/${dt.year} เวลา ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} น.';
+              dateString = '${dt.day}/${dt.month}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
             }
 
             return Container(
               margin: const EdgeInsets.only(bottom: 15),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
               ),
@@ -208,10 +221,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 leading: Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.green.shade50, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: Colors.green.withOpacity(0.1), shape: BoxShape.circle),
                   child: const Icon(Icons.check_circle, color: Colors.green),
                 ),
-                title: Text('ซักผ้า ($washerId)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                title: Text(
+                  '${appProvider.translate('ซักผ้า', 'Washing')} ($washerId)', 
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)
+                ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 5),
                   child: Text(dateString, style: const TextStyle(color: Colors.grey, fontSize: 13)),
@@ -224,44 +240,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
       },
     );
   }
-
-  Widget _buildBottomNavigationBar(BuildContext context) {
-    return BottomNavigationBar(
-      currentIndex: 2, // 🌟 ลำดับที่ 2 คือประวัติ
-      type: BottomNavigationBarType.fixed,
-      backgroundColor: Colors.white,
-      selectedItemColor: Colors.blueAccent.shade700,
-      unselectedItemColor: Colors.grey.shade400,
-      showSelectedLabels: true,
-      showUnselectedLabels: true,
-      elevation: 20,
-      onTap: (index) {
-        if (index == 0) {
-          // 🌟 กดกลับหน้าแรก: ต้องใช้ pushAndRemoveUntil เพื่อล้างประวัติหน้าจอทิ้งให้หมด
-          Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const HomeScreen()), (route) => false);
-        } else if (index == 1) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const ScanScreen()));
-        } else if (index == 3) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const MapScreen()));
-        }
-      },
-      items: const [
-        BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'หน้าแรก'),
-        BottomNavigationBarItem(icon: Icon(Icons.qr_code_scanner_rounded), label: 'สแกน'),
-        BottomNavigationBarItem(icon: Icon(Icons.history_rounded), label: 'ประวัติ'),
-        BottomNavigationBarItem(icon: Icon(Icons.map_rounded), label: 'แผนที่'),
-        BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'ฉัน'),
-      ],
-    );
-  }
 }
-// ==========================================
-// Widget พิเศษสำหรับนับเวลาถอยหลังโดยเฉพาะ (ไม่กวนหน้าหลัก)
-// ==========================================
+
 class LiveCountdownText extends StatefulWidget {
   final Timestamp finishTimestamp;
+  final AppProvider appProvider;
 
-  const LiveCountdownText({super.key, required this.finishTimestamp});
+  const LiveCountdownText({super.key, required this.finishTimestamp, required this.appProvider});
 
   @override
   State<LiveCountdownText> createState() => _LiveCountdownTextState();
@@ -274,9 +259,8 @@ class _LiveCountdownTextState extends State<LiveCountdownText> {
   @override
   void initState() {
     super.initState();
-    _calculateTime(); // คำนวณครั้งแรกทันที
+    _calculateTime(); 
     
-    // ตั้งเวลาให้อัปเดตเฉพาะตัวเองทุก 1 วินาที
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       _calculateTime();
     });
@@ -286,14 +270,15 @@ class _LiveCountdownTextState extends State<LiveCountdownText> {
     Duration remaining = widget.finishTimestamp.toDate().difference(DateTime.now());
     
     if (remaining.isNegative) {
-      if (_displayTime != "เสร็จสิ้นแล้ว") {
-        if (mounted) setState(() => _displayTime = "เสร็จสิ้นแล้ว");
+      String finishedText = widget.appProvider.translate("เสร็จสิ้นแล้ว", "Finished");
+      if (_displayTime != finishedText) {
+        if (mounted) setState(() => _displayTime = finishedText);
       }
-      _timer?.cancel(); // หมดเวลาแล้วหยุดการทำงาน Timer
+      _timer?.cancel(); 
     } else {
       String newTime = "${remaining.inMinutes.toString().padLeft(2, '0')}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}";
       if (_displayTime != newTime && mounted) {
-        setState(() => _displayTime = newTime); // รีเฟรชแค่ข้อความตรงนี้!
+        setState(() => _displayTime = newTime); 
       }
     }
   }

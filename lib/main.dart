@@ -1,26 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // 🌟 เพิ่ม Supabase
+import 'package:supabase_flutter/supabase_flutter.dart'; 
+import 'package:provider/provider.dart';
 import 'firebase_options.dart'; 
 import 'auth_screens.dart';
 import 'auth_gate.dart';
 import 'notification_service.dart';
+import 'app_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // ==========================================
-  // 🌟 เริ่มต้น Supabase (นำ Key มาใส่ที่นี่)
-  // ==========================================
   await Supabase.initialize(
-    url: 'https://wiihkergvpvdjchiiklm.supabase.co',       // 👈 1. ใส่ Project URL จาก Supabase
-    anonKey: 'sb_publishable_EQ_OVkp43qqvimrXdgJuhA_jodUA1Jm', // 👈 2. ใส่ API Key (anon public) จาก Supabase
+    url: 'https://wiihkergvpvdjchiiklm.supabase.co',       
+    anonKey: 'sb_publishable_EQ_OVkp43qqvimrXdgJuhA_jodUA1Jm', 
   );
 
-  // ==========================================
-  // 1. ส่วนของ Firebase
-  // ==========================================
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(
@@ -32,9 +28,6 @@ void main() async {
     print("⚠️ ข้อความจาก Firebase (ไม่กระทบแอป): $e");
   }
 
-  // ==========================================
-  // 2. ส่วนระบบแจ้งเตือนและเวลา
-  // ==========================================
   try {
     await NotificationService().init(); 
     print("🔔 ระบบแจ้งเตือนและ Timezone พร้อมทำงาน 100%!");
@@ -42,7 +35,12 @@ void main() async {
     print("❌ เกิดข้อผิดพลาดตอนเริ่มระบบแจ้งเตือน: $e");
   }
 
-  runApp(const SmartWasherApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AppProvider(),
+      child: const SmartWasherApp(),
+    ),
+  );
 }
 
 class SmartWasherApp extends StatelessWidget {
@@ -50,14 +48,24 @@ class SmartWasherApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Smart Dashboard',
-      debugShowCheckedModeBanner: false, 
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const AuthGate(),
+    return Consumer<AppProvider>(
+      builder: (context, appProvider, child) {
+        return MaterialApp(
+          title: 'Smart Dashboard',
+          debugShowCheckedModeBanner: false, 
+          themeMode: appProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: Brightness.light),
+            useMaterial3: true,
+            scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+          ),
+          darkTheme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: Brightness.dark),
+            useMaterial3: true,
+          ),
+          home: const AuthGate(),
+        );
+      },
     );
   }
 }

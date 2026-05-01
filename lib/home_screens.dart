@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart'; 
-import 'package:cached_network_image/cached_network_image.dart'; // 🌟 เพิ่มบรรทัดนี้
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:provider/provider.dart';
 import 'dormitory_detail_screen.dart';
 import 'topup_screen.dart';
 import 'navbar.dart'; 
 import 'notification_list_screen.dart';
 import 'constants.dart';
+import 'app_provider.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -62,7 +64,6 @@ class _HomeScreenState extends State<HomeScreen> {
         String washerName = data['Washer_name'] ?? 'เครื่องซักผ้า';
 
         if (finishTime != null && DateTime.now().isAfter(finishTime.toDate())) {
-          // 1. ล้างสถานะเครื่อง
           await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(doc.id).update({
             'Washer_status': 'ready',
             'Washer_command': 0, 
@@ -70,7 +71,6 @@ class _HomeScreenState extends State<HomeScreen> {
             'Current_User_ID': FieldValue.delete(),
           });
 
-          // 2. ถ้ามี User ID ให้ส่งแจ้งเตือนเข้า List ด้วย
           if (userId != null) {
             await FirebaseFirestore.instance
                 .collection(AppConstants.colUser)
@@ -93,8 +93,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _onRefresh,
@@ -102,10 +103,10 @@ class _HomeScreenState extends State<HomeScreen> {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverToBoxAdapter(child: _buildHeader()),
-              SliverToBoxAdapter(child: _buildWalletCard()),
-              SliverToBoxAdapter(child: _buildDormListHeader()),
-              _buildDormList(),
+              SliverToBoxAdapter(child: _buildHeader(appProvider)),
+              SliverToBoxAdapter(child: _buildWalletCard(appProvider)),
+              SliverToBoxAdapter(child: _buildDormListHeader(appProvider)),
+              _buildDormList(appProvider),
             ],
           ),
         ),
@@ -114,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(AppProvider appProvider) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(25, 20, 25, 15),
       child: Row(
@@ -142,14 +143,14 @@ class _HomeScreenState extends State<HomeScreen> {
             child: StreamBuilder<DocumentSnapshot>(
               stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
               builder: (context, snapshot) {
-                String userName = 'กำลังโหลด...';
+                String userName = appProvider.translate('กำลังโหลด...', 'Loading...');
                 if (snapshot.hasData && snapshot.data!.exists) {
                   var data = snapshot.data!.data() as Map<String, dynamic>;
-                  userName = data['User_name'] ?? 'ผู้ใช้ทั่วไป';
+                  userName = data['User_name'] ?? appProvider.translate('ผู้ใช้ทั่วไป', 'General User');
                 }
                 return Text(
                   userName, 
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 );
@@ -158,14 +159,14 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).cardColor,
               shape: BoxShape.circle,
               boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
             ),
             child: Stack(
               children: [
                 IconButton(
-                  icon: const Icon(Icons.notifications_outlined, color: Colors.black87),
+                  icon: Icon(Icons.notifications_outlined, color: Theme.of(context).iconTheme.color),
                   onPressed: () {
                     Navigator.push(
                       context,
@@ -173,14 +174,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                 ),
-                // 🌟 จุดสีแจ้งเตือน (Badge)
                 StreamBuilder<QuerySnapshot>(
                   stream: FirebaseFirestore.instance
                       .collection(AppConstants.colUser)
                       .doc(currentUser?.uid)
                       .collection(AppConstants.colNotification)
                       .where('is_unread', isEqualTo: true)
-                      .limit(1) // เช็คแค่ว่ามีอย่างน้อย 1 อันไหม
+                      .limit(1)
                       .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
@@ -209,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildWalletCard() {
+  Widget _buildWalletCard(AppProvider appProvider) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 10),
       padding: const EdgeInsets.all(25.0),
@@ -228,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('ยอดเงินคงเหลือ', style: TextStyle(fontSize: 14, color: Colors.white70)),
+              Text(appProvider.translate('ยอดเงินคงเหลือ', 'Remaining Balance'), style: const TextStyle(fontSize: 14, color: Colors.white70)),
               const SizedBox(height: 5),
               StreamBuilder<DocumentSnapshot>(
                 stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
@@ -250,20 +250,20 @@ class _HomeScreenState extends State<HomeScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))
             ),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TopupScreen())),
-            child: const Text('+ เติมเงิน', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(appProvider.translate('+ เติมเงิน', '+ Top-up'), style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDormListHeader() {
+  Widget _buildDormListHeader(AppProvider appProvider) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(25, 25, 25, 15),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text('เลือกหอพัก', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(appProvider.translate('เลือกหอพัก', 'Select Dormitory'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           if (_currentPosition == null)
             const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
           else
@@ -273,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDormList() {
+  Widget _buildDormList(AppProvider appProvider) {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection(AppConstants.colDormitory).snapshots(),
       builder: (context, snapshot) {
@@ -290,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Icon(Icons.domain_disabled, size: 64, color: Colors.grey.shade400),
                   const SizedBox(height: 16),
-                  const Text('ไม่มีข้อมูลหอพักในขณะนี้', style: TextStyle(color: Colors.grey, fontSize: 16)),
+                  Text(appProvider.translate('ไม่มีข้อมูลหอพักในขณะนี้', 'No dormitory data at the moment'), style: const TextStyle(color: Colors.grey, fontSize: 16)),
                 ],
               ),
             ),
@@ -317,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 var dormData = dorms[index].data() as Map<String, dynamic>;
-                String dormName = dormData['Dormitory_name'] ?? 'ไม่ระบุ';
+                String dormName = dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
                 double lat = double.tryParse(dormData['Dormitory_lat']?.toString() ?? '0') ?? 0;
                 double lng = double.tryParse(dormData['Dormitory_lng']?.toString() ?? '0') ?? 0;
 
@@ -325,20 +325,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (_currentPosition != null && lat != 0 && lng != 0) {
                   double straightLineDistance = Geolocator.distanceBetween(_currentPosition!.latitude, _currentPosition!.longitude, lat, lng);
                   double estimatedTravelDistance = straightLineDistance * 1.3; 
-                  distanceText = 'ประมาณ ${(estimatedTravelDistance / 1000).toStringAsFixed(1)} กม.'; 
+                  distanceText = appProvider.translate(
+                    'ประมาณ ${(estimatedTravelDistance / 1000).toStringAsFixed(1)} กม.',
+                    'About ${(estimatedTravelDistance / 1000).toStringAsFixed(1)} km'
+                  ); 
                 }
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 15),
                   elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.grey.shade100)),
+                  color: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
                   child: ListTile(
                     contentPadding: const EdgeInsets.all(15),
                     leading: Container(
                       width: 55,
                       height: 55,
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50, 
+                        color: Colors.blue.withOpacity(0.1), 
                         borderRadius: BorderRadius.circular(15),
                         image: dormData['Dormitory_image_url'] != null
                             ? DecorationImage(

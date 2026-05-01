@@ -1,0 +1,136 @@
+#include <Arduino.h>
+#include <WiFi.h>
+#include <Firebase_ESP_Client.h>
+#include "addons/TokenHelper.h"
+
+// 🌟 ตรวจสอบ SSID และ Password ให้ถูกต้อง
+#define WIFI_SSID "Ruri"
+#define WIFI_PASSWORD "123456789"
+
+// 🌟 ตรวจสอบ PROJECT_ID และ API_KEY ให้ตรงกับ Firebase Console
+#define PROJECT_ID "washing-machine-web"
+#define API_KEY "AIzaSyAdnBsd17dr8ZzckKRkPZdBTjNOu9_dqTI"
+
+const int relayPower = 33; // คุมปุ่ม Power (ขา 33)
+const int relayStart = 32; // คุมปุ่ม Start (ขา 32)
+
+unsigned long dataMillis = 0;
+unsigned long startWorkingMillis = 0;
+bool isWorking = false;
+const unsigned long workDuration = 20000; // 20 วินาที
+
+FirebaseData fbdo;
+FirebaseAuth auth;
+FirebaseConfig config;
+
+void performStartSequence() {
+  Serial.println(">>> EXECUTE: POWER ON (33)");
+  digitalWrite(relayPower, HIGH); delay(600); digitalWrite(relayPower, LOW);  
+  delay(1200); // รอเครื่องบูต
+  Serial.println(">>> EXECUTE: START (32)");
+  digitalWrite(relayStart, HIGH); delay(600); digitalWrite(relayStart, LOW); 
+}
+
+void performStopSequence() {
+  Serial.println(">>> EXECUTE: STOP (32)");
+  digitalWrite(relayStart, HIGH); delay(600); digitalWrite(relayStart, LOW); 
+  delay(1000);
+  Serial.println(">>> EXECUTE: POWER OFF (33)");
+  digitalWrite(relayPower, HIGH); delay(600); digitalWrite(relayPower, LOW);  
+}
+
+void setup() {
+  Serial.begin(115200);
+  
+  pinMode(relayPower, OUTPUT);
+  pinMode(relayStart, OUTPUT);
+  digitalWrite(relayPower, LOW);
+  digitalWrite(relayStart, LOW);
+
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  Serial.print("Connecting WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    Serial.print(".");
+    delay(500);
+  }
+  Serial.println("\nWiFi Connected Success!");
+
+  config.api_key = API_KEY;
+  config.token_status_callback = tokenStatusCallback;
+
+  Serial.print("Firebase Authenticating... ");
+  if (Firebase.signUp(&config, &auth, "", "")) {
+    Serial.println("Success!");
+  } else {
+    Serial.printf("Failed: %s\n", config.signer.signupError.message.c_str());
+  }
+
+  Firebase.begin(&config, &auth);
+  Firebase.reconnectWiFi(true);
+}
+
+void loop() {
+  // 1. ระบบ Auto-stop ภายในบอร์ด
+  if (isWorking && (millis() - startWorkingMillis >= workDuration)) {
+    Serial.println("⏰ [Timer] Work Finished (20s) -> Stopping...");
+    performStopSequence();
+    isWorking = false;
+
+    String documentPath = "WASHER/9RQXPbPJWmp9GGpsFQUw";
+    FirebaseJson updateData;
+    updateData.set("fields/Washer_command/integerValue", 0);
+    updateData.set("fields/Washer_status/stringValue", "ready");
+    
+    if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), "Washer_command,Washer_status")) {
+      Serial.println("✅ Status updated to 'ready'");
+    }
+  }
+
+  // 2. ตรวจสอบคำสั่งจาก Firestore ทุกๆ 2 วินาที (เพื่อให้ไวขึ้น)
+  if (Firebase.ready() && (millis() - dataMillis > 2000 || dataMillis == 0)){
+    dataMillis = millis();
+
+    // 🌟 สำคัญ: ตรวจสอบว่า ID "9RQXPbPJWmp9GGpsFQUw" ตรงกับในระบบของคุณจริงหรือไม่
+    String documentPath = "WASHER/9RQXPbPJWmp9GGpsFQUw";
+    
+    if (Firebase.Firestore.getDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), "Washer_command")) {
+      FirebaseJson json;
+      json.setJsonData(fbdo.payload());
+      
+      FirebaseJsonData commandData;
+      json.get(commandData, "fields/Washer_command/integerValue"); 
+      int currentCommand = commandData.intValue;
+
+      if (currentCommand == 1) {
+        Serial.println("🔔 [Command] Received: START (1)");
+        
+        // เคลียร์คำสั่งทันทีเพื่อป้องกันการทำงานซ้ำ
+        FirebaseJson updateData;
+        updateData.set("fields/Washer_command/integerValue", 0);
+        updateData.set("fields/Washer_status/stringValue", "in_use");
+
+        if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), "Washer_command,Washer_status")) {
+          Serial.println("✅ Command acknowledged. Starting machine...");
+          performStartSequence();
+          isWorking = true;
+          startWorkingMillis = millis(); 
+        }
+      }
+      else if (currentCommand == 2) {
+        Serial.println("🔔 [Command] Received: STOP (2)");
+        
+        FirebaseJson updateData;
+        updateData.set("fields/Washer_command/integerValue", 0);
+        updateData.set("fields/Washer_status/stringValue", "ready");
+
+        if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), "Washer_command,Washer_status")) {
+          Serial.println("✅ Command acknowledged. Stopping machine...");
+          performStopSequence();
+          isWorking = false;
+        }
+      }
+    } else {
+      // Serial.println("Firestore Read Failed: " + fbdo.errorReason());
+    }
+  }
+}

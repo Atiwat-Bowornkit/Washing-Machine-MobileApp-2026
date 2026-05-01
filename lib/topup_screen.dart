@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+import 'app_provider.dart';
 
 class TopupScreen extends StatefulWidget {
   const TopupScreen({super.key});
@@ -11,18 +13,17 @@ class TopupScreen extends StatefulWidget {
 
 class _TopupScreenState extends State<TopupScreen> {
   final User? currentUser = FirebaseAuth.instance.currentUser;
-  int _selectedAmount = 0; // เก็บค่าจำนวนเงินที่ผู้ใช้เลือก
+  int _selectedAmount = 0; 
   bool _isLoading = false;
 
-  // รายการจำนวนเงินให้เลือกกดไวๆ
   final List<int> _amountOptions = [50, 100, 200, 500, 1000];
 
-  // ==========================================
-  // ฟังก์ชันเติมเงินเข้า Firebase
-  // ==========================================
-  Future<void> _processTopup() async {
+  Future<void> _processTopup(AppProvider appProvider) async {
     if (_selectedAmount == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('กรุณาเลือกจำนวนเงินที่ต้องการเติม'), backgroundColor: Colors.orange));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(appProvider.translate('กรุณาเลือกจำนวนเงินที่ต้องการเติม', 'Please select an amount to top up')), 
+        backgroundColor: Colors.orange
+      ));
       return;
     }
 
@@ -32,25 +33,21 @@ class _TopupScreenState extends State<TopupScreen> {
 
     try {
       DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
-      // 🌟 สร้าง Reference สำหรับประวัติการเติมเงิน (สร้าง ID ใหม่ให้อัตโนมัติ)
       DocumentReference historyRef = FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc();
 
-      // ใช้ Transaction เพื่อความปลอดภัย ดึงยอดเก่ามาบวกยอดใหม่
       await FirebaseFirestore.instance.runTransaction((transaction) async {
         DocumentSnapshot userSnap = await transaction.get(userRef);
         
         if (!userSnap.exists) {
-          throw Exception("ไม่พบข้อมูลผู้ใช้");
+          throw Exception(appProvider.translate("ไม่พบข้อมูลผู้ใช้", "User data not found"));
         }
 
         var balanceData = (userSnap.data() as Map<String, dynamic>)['User_balance'] ?? 0;
         int currentBalance = (balanceData is num) ? balanceData.toInt() : (int.tryParse(balanceData.toString()) ?? 0);
 
-        // บวกเงินเพิ่มเข้าไป
         int newBalance = currentBalance + _selectedAmount;
         transaction.update(userRef, {'User_balance': newBalance});
 
-        // 🌟 บันทึกประวัติการเติมเงินลงใน TOPUP_HISTORY
         transaction.set(historyRef, {
           'User_ID': currentUser!.uid,
           'Topup_amount': _selectedAmount,
@@ -58,33 +55,34 @@ class _TopupScreenState extends State<TopupScreen> {
           'Topup_status': 'success', 
         });
 
-        // 🌟 บันทึกการแจ้งเตือน
         DocumentReference notifyRef = FirebaseFirestore.instance
             .collection('USER')
             .doc(currentUser!.uid)
             .collection('NOTIFICATION')
             .doc();
         transaction.set(notifyRef, {
-          'title': 'เติมเงินสำเร็จ',
-          'subtitle': 'ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้าวอลเล็ตของคุณแล้ว',
+          'title': appProvider.translate('เติมเงินสำเร็จ', 'Top-up Successful'),
+          'subtitle': appProvider.translate('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้าวอลเล็ตของคุณแล้ว', 'Amount ฿$_selectedAmount has been added to your wallet'),
           'timestamp': Timestamp.now(),
           'type': 'topup',
           'is_unread': true,
         });
       });
 
-      // แจ้งเตือนสำเร็จและเด้งกลับหน้าโฮม
       if (mounted) {
         setState(() => _isLoading = false);
-        _showSuccessDialog();
+        _showSuccessDialog(appProvider);
       }
     } catch (e) {
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.red));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(appProvider.translate('เกิดข้อผิดพลาด: $e', 'An error occurred: $e')), 
+        backgroundColor: Colors.red
+      ));
     }
   }
 
-  void _showSuccessDialog() {
+  void _showSuccessDialog(AppProvider appProvider) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -95,9 +93,12 @@ class _TopupScreenState extends State<TopupScreen> {
           children: [
             const Icon(Icons.check_circle, color: Colors.green, size: 80),
             const SizedBox(height: 20),
-            const Text('เติมเงินสำเร็จ!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(appProvider.translate('เติมเงินสำเร็จ!', 'Top-up Successful!'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
-            Text('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าแล้ว', style: const TextStyle(color: Colors.black54)),
+            Text(
+              appProvider.translate('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าแล้ว', '฿$_selectedAmount has been added to your wallet'), 
+              style: const TextStyle(color: Colors.black54)
+            ),
             const SizedBox(height: 25),
             SizedBox(
               width: double.infinity,
@@ -108,10 +109,10 @@ class _TopupScreenState extends State<TopupScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
                 onPressed: () {
-                  Navigator.pop(context); // ปิด Dialog
-                  Navigator.pop(context); // กลับไปหน้า Home
+                  Navigator.pop(context); 
+                  Navigator.pop(context); 
                 },
-                child: const Text('กลับสู่หน้าหลัก', style: TextStyle(color: Colors.white, fontSize: 16)),
+                child: Text(appProvider.translate('กลับสู่หน้าหลัก', 'Back to Home'), style: const TextStyle(color: Colors.white, fontSize: 16)),
               ),
             )
           ],
@@ -122,29 +123,37 @@ class _TopupScreenState extends State<TopupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(icon: const Icon(Icons.arrow_back_ios, color: Colors.black87), onPressed: () => Navigator.pop(context)),
-        title: const Text('เติมเงิน', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        leading: IconButton(icon: Icon(Icons.arrow_back_ios, color: Theme.of(context).iconTheme.color), onPressed: () => Navigator.pop(context)),
+        title: Text(
+          appProvider.translate('เติมเงิน', 'Top-up'), 
+          style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color, fontWeight: FontWeight.bold)
+        ),
         centerTitle: true,
       ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildCurrentBalance(),
+            _buildCurrentBalance(appProvider),
             const SizedBox(height: 30),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 25),
-              child: Text('เลือกจำนวนเงิน', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 25),
+              child: Text(
+                appProvider.translate('เลือกจำนวนเงิน', 'Select Amount'), 
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
+              ),
             ),
             const SizedBox(height: 15),
             _buildAmountGrid(),
             const Spacer(),
-            _buildConfirmButton(),
+            _buildConfirmButton(appProvider),
             const SizedBox(height: 40),
           ],
         ),
@@ -152,35 +161,32 @@ class _TopupScreenState extends State<TopupScreen> {
     );
   }
 
-  // แถบโชว์ยอดเงินปัจจุบัน
-  Widget _buildCurrentBalance() {
+  Widget _buildCurrentBalance(AppProvider appProvider) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 25, vertical: 10),
       padding: const EdgeInsets.all(25),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 5))],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // 🌟 ใช้ Expanded ครอบฝั่งซ้าย เพื่อให้มันกินพื้นที่ที่เหลือและไม่ดันฝั่งขวา
           Expanded(
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(15)),
+                  decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(15)),
                   child: Icon(Icons.account_balance_wallet, color: Colors.blueAccent.shade700, size: 28),
                 ),
                 const SizedBox(width: 15),
-                // 🌟 ใช้ Flexible ครอบ Text เพื่อให้ข้อความตัดบรรทัดหรือย่อตัวลงได้ถ้าพื้นที่ไม่พอ
-                const Flexible(
+                Flexible(
                   child: Text(
-                    'ยอดเงินปัจจุบัน', 
-                    style: TextStyle(fontSize: 16, color: Colors.black54),
-                    overflow: TextOverflow.ellipsis, // ถ้าชื่อยาวเกินให้ขึ้น ...
+                    appProvider.translate('ยอดเงินปัจจุบัน', 'Current Balance'), 
+                    style: const TextStyle(fontSize: 16, color: Colors.black54),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
@@ -197,7 +203,7 @@ class _TopupScreenState extends State<TopupScreen> {
               }
               return Text(
                 '฿$balance', 
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               );
             },
           ),
@@ -206,7 +212,6 @@ class _TopupScreenState extends State<TopupScreen> {
     );
   }
 
-  // ตารางปุ่มเลือกเงิน
   Widget _buildAmountGrid() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 25),
@@ -219,12 +224,12 @@ class _TopupScreenState extends State<TopupScreen> {
             onTap: () => setState(() => _selectedAmount = amount),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: (MediaQuery.of(context).size.width - 65) / 2, // แบ่ง 2 คอลัมน์
+              width: (MediaQuery.of(context).size.width - 65) / 2, 
               padding: const EdgeInsets.symmetric(vertical: 20),
               decoration: BoxDecoration(
-                color: isSelected ? Colors.blueAccent.shade700 : Colors.white,
+                color: isSelected ? Colors.blueAccent.shade700 : Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isSelected ? Colors.blueAccent.shade700 : Colors.grey.shade200, width: 2),
+                border: Border.all(color: isSelected ? Colors.blueAccent.shade700 : Theme.of(context).dividerColor.withOpacity(0.1), width: 2),
                 boxShadow: isSelected ? [BoxShadow(color: Colors.blueAccent.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))] : [],
               ),
               child: Center(
@@ -233,7 +238,7 @@ class _TopupScreenState extends State<TopupScreen> {
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: isSelected ? Colors.white : Colors.black87,
+                    color: isSelected ? Colors.white : Theme.of(context).textTheme.bodyLarge?.color,
                   ),
                 ),
               ),
@@ -244,8 +249,7 @@ class _TopupScreenState extends State<TopupScreen> {
     );
   }
 
-  // ปุ่มกดยืนยันด้านล่าง
-  Widget _buildConfirmButton() {
+  Widget _buildConfirmButton(AppProvider appProvider) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 25),
       child: SizedBox(
@@ -257,11 +261,13 @@ class _TopupScreenState extends State<TopupScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             elevation: _selectedAmount > 0 ? 5 : 0,
           ),
-          onPressed: (_selectedAmount > 0 && !_isLoading) ? _processTopup : null,
+          onPressed: (_selectedAmount > 0 && !_isLoading) ? () => _processTopup(appProvider) : null,
           child: _isLoading 
             ? const CircularProgressIndicator(color: Colors.white)
             : Text(
-                _selectedAmount > 0 ? 'ยืนยันการเติมเงิน ฿$_selectedAmount' : 'กรุณาเลือกจำนวนเงิน',
+                _selectedAmount > 0 
+                  ? '${appProvider.translate('ยืนยันการเติมเงิน', 'Confirm Top-up')} ฿$_selectedAmount' 
+                  : appProvider.translate('กรุณาเลือกจำนวนเงิน', 'Please select an amount'),
                 style: TextStyle(color: _selectedAmount > 0 ? Colors.white : Colors.grey.shade600, fontSize: 18, fontWeight: FontWeight.bold),
               ),
         ),

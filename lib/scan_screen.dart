@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-
+import 'package:provider/provider.dart';
 import 'wash_screen.dart';
-import 'navbar.dart';
-import 'manual_entry_screen.dart'; // 🌟 1. นำเข้าหน้ากรอกรหัสด้วยมือ
+import 'manual_entry_screen.dart';
+import 'constants.dart';
+import 'app_provider.dart';
 
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
@@ -14,208 +15,130 @@ class ScanScreen extends StatefulWidget {
 }
 
 class _ScanScreenState extends State<ScanScreen> {
-  bool _isProcessing = false; // ป้องกันการสแกนซ้ำรัวๆ
+  bool _isScanned = false;
   MobileScannerController cameraController = MobileScannerController();
 
-  // ==========================================
-  // ฟังก์ชันเมื่อสแกนเจอ QR Code
-  // ==========================================
-  Future<void> _processScannedData(String scannedNumber) async {
-    if (_isProcessing) return;
-    setState(() => _isProcessing = true);
+  Future<void> _processQR(String code, AppProvider appProvider) async {
+    if (_isScanned) return;
+    setState(() => _isScanned = true);
 
     try {
-      // 1. ค้นหาเครื่องซักผ้าจาก Washer_number ที่สแกนได้
-      QuerySnapshot query = await FirebaseFirestore.instance
-          .collection('WASHER')
-          .where('Washer_number', isEqualTo: scannedNumber)
-          .limit(1)
-          .get();
-
-      if (query.docs.isEmpty) {
-        _showError('ไม่พบเครื่องซักผ้านี้ในระบบ (รหัส: $scannedNumber)');
-        return;
-      }
-
-      DocumentSnapshot washerDoc = query.docs.first;
-      var washerData = washerDoc.data() as Map<String, dynamic>;
-      String status = washerData['Washer_status'] ?? 'ready';
+      DocumentSnapshot doc = await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(code).get();
       
-      if (status != 'ready') {
-        _showError('เครื่องนี้กำลังทำงานอยู่ครับ ไม่สามารถใช้งานได้');
-        return;
-      }
-
-      // 2. ดึงชื่อหอพักมาประกอบเป็น Location
-      String dormId = washerData['Dormitory_ID'] ?? '';
-      String dormName = 'ไม่ระบุหอพัก';
-      if (dormId.isNotEmpty) {
-        DocumentSnapshot dormDoc = await FirebaseFirestore.instance.collection('DORMITORY').doc(dormId).get();
-        if (dormDoc.exists) {
-          dormName = (dormDoc.data() as Map<String, dynamic>)['Dormitory_name'] ?? dormName;
-        }
-      }
-
-      String washerName = washerData['Washer_name'] ?? 'Machine';
-      String location = washerData['Washer_location'] ?? 'N/A';
-      int price = int.tryParse(washerData['Washer_price']?.toString() ?? '40') ?? 40;
-
-      // 3. ปิดกล้องแล้วเด้งไปหน้าซักผ้า
-      if (mounted) {
-        cameraController.stop();
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => WashScreen(
-              washerId: washerDoc.id,
-              dormitoryId: dormId, // 🌟 ส่ง DormId ไปด้วย
-              washerName: washerName,
-              location: '$dormName $location',
-              price: price,
-              initialStatus: 'ready',
-              initialFinishTime: null,
+      if (doc.exists) {
+        var data = doc.data() as Map<String, dynamic>;
+        if (mounted) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => WashScreen(
+                washerId: doc.id,
+                dormitoryId: data['Dormitory_ID'] ?? '',
+                washerName: data['Washer_name'] ?? 'Machine',
+                location: data['Washer_location'] ?? '',
+                price: int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40,
+                initialStatus: data['Washer_status'] ?? 'ready',
+                initialFinishTime: data['Washer_finish_time'],
+              ),
             ),
-          ),
-        );
+          );
+        }
+      } else {
+        _showError(appProvider.translate('ไม่พบข้อมูลเครื่องซักผ้านี้', 'Machine data not found'));
       }
     } catch (e) {
-      _showError('เกิดข้อผิดพลาดในการดึงข้อมูล');
+      _showError(appProvider.translate('เกิดข้อผิดพลาด: $e', 'An error occurred: $e'));
     }
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.redAccent));
-    // รอ 3 วินาทีแล้วเปิดให้สแกนใหม่
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _isProcessing = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.red));
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _isScanned = false);
     });
   }
 
   @override
-  void dispose() {
-    cameraController.dispose(); // คืนหน่วยความจำ (RAM) ให้มือถือ
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
+
     return Scaffold(
-      backgroundColor: Colors.black,
+      appBar: AppBar(
+        title: Text(appProvider.translate('สแกน QR Code', 'Scan QR Code'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.black,
+        iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          ValueListenableBuilder<MobileScannerState>(
+            valueListenable: cameraController,
+            builder: (context, state, child) {
+              return IconButton(
+                color: Colors.white,
+                icon: state.torchState == TorchState.on 
+                    ? const Icon(Icons.flash_on, color: Colors.yellow) 
+                    : const Icon(Icons.flash_off, color: Colors.grey),
+                onPressed: () => cameraController.toggleTorch(),
+              );
+            },
+          ),
+          ValueListenableBuilder<MobileScannerState>(
+            valueListenable: cameraController,
+            builder: (context, state, child) {
+              return IconButton(
+                color: Colors.white,
+                icon: state.cameraDirection == CameraFacing.front 
+                    ? const Icon(Icons.camera_front) 
+                    : const Icon(Icons.camera_rear),
+                onPressed: () => cameraController.switchCamera(),
+              );
+            },
+          ),
+        ],
+      ),
       body: Stack(
         children: [
-          // 📷 1. พื้นหลัง: กล้องสแกนเต็มจอ
           MobileScanner(
             controller: cameraController,
             onDetect: (capture) {
               final List<Barcode> barcodes = capture.barcodes;
               for (final barcode in barcodes) {
                 if (barcode.rawValue != null) {
-                  _processScannedData(barcode.rawValue!.trim());
-                  break; 
+                  _processQR(barcode.rawValue!, appProvider);
                 }
               }
             },
           ),
-          
-          // 🎨 2. เลเยอร์บังแสงรอบๆ ให้ตรงกลางสว่าง (เจาะรูตรงกลาง)
-          ColorFiltered(
-            colorFilter: ColorFilter.mode(
-              Colors.black.withOpacity(0.6), // ความมืดของกรอบรอบนอก
-              BlendMode.srcOut,
-            ),
+          // QR Frame Overlay
+          Center(
             child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.transparent,
-              ),
-              child: Center(
-                // พื้นที่เจาะทะลุให้เห็นกล้องชัดๆ
-                child: Container(
-                  width: 250,
-                  height: 250,
-                  decoration: BoxDecoration(
-                    color: Colors.black, // สีนี้จะเป็นตัวเจาะทะลุเลเยอร์มืด
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
+              width: 250, height: 250,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.blueAccent, width: 4),
+                borderRadius: BorderRadius.circular(20),
               ),
             ),
           ),
-
-          // 🔳 3. เลเยอร์เส้นขอบ และ ข้อความ (อยู่บนสุด)
-          SafeArea(
-            child: Column(
-              children: [
-                const Padding(
-                  padding: EdgeInsets.all(20.0),
-                  child: Text('สแกน QR Code หน้าตู้ซักผ้า', 
-                    style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)
+          Positioned(
+            bottom: 80, left: 0, right: 0,
+            child: Center(
+              child: Column(
+                children: [
+                  Text(
+                    appProvider.translate('วาง QR Code ให้อยู่ในกรอบ', 'Align QR Code within the frame'),
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold, shadows: [Shadow(blurRadius: 10, color: Colors.black)]),
                   ),
-                ),
-                
-                const Spacer(), // ดันลงมาตรงกลาง
-                
-                // เส้นขอบสีฟ้าที่อยู่ตรงกลางเป๊ะๆ
-                Center(
-                  child: Container(
-                    width: 250,
-                    height: 250,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.blueAccent, width: 4),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
+                  const SizedBox(height: 20),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ManualEntryScreen())),
+                    icon: const Icon(Icons.keyboard),
+                    label: Text(appProvider.translate('กรอกรหัสเครื่องเอง', 'Manual Entry')),
                   ),
-                ),
-
-                const Spacer(), // ดันขึ้นจากข้างล่าง
-
-                // โชว์จุดโหลดตอนกำลังดึงข้อมูล
-                if (_isProcessing)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 20),
-                    child: CircularProgressIndicator(color: Colors.blueAccent),
-                  ),
-                  
-                const Text('นำกรอบให้ตรงกับ QR Code', style: TextStyle(color: Colors.white70)),
-                const SizedBox(height: 25),
-
-                // 🌟 2. ปุ่มกดไปหน้ากรอกรหัสด้วยมือ
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 25, left: 30, right: 30),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white.withOpacity(0.9), // สีขาวขุ่นสวยๆ
-                        foregroundColor: Colors.blueAccent.shade700,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        elevation: 0,
-                      ),
-                      icon: const Icon(Icons.keyboard),
-                      label: const Text('กรอกรหัสเครื่องเอง', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      onPressed: () {
-                        // ปิดกล้องชั่วคราวเพื่อประหยัด RAM
-                        cameraController.stop(); 
-                        
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const ManualEntryScreen()),
-                        ).then((_) {
-                          // 🌟 เปิดกล้องใหม่เมื่อกดย้อนกลับมาจากหน้ากรอกรหัส
-                          if (mounted) {
-                            cameraController.start();
-                          }
-                        });
-                      },
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+          )
         ],
       ),
-      bottomNavigationBar: const CustomNavbar(selectedIndex: 1), 
     );
   }
 }
