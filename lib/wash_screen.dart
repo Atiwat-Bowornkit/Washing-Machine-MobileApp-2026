@@ -1,16 +1,17 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:provider/provider.dart'; // 🌟 เพิ่ม import
-import 'app_provider.dart'; // 🌟 เพิ่ม import
+import 'package:provider/provider.dart';
+import 'app_provider.dart';
 import 'notification_service.dart';
 import 'constants.dart';
-import 'report_issue_screen.dart'; // 🌟 นำเข้าหน้าแจ้งปัญหา
+import 'report_issue_screen.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
-  final String dormitoryId; // 🌟 เพิ่ม Dormitory ID
+  final String dormitoryId;
   final String washerName;
   final String location;
   final int price;
@@ -20,7 +21,7 @@ class WashScreen extends StatefulWidget {
   const WashScreen({
     super.key, 
     required this.washerId, 
-    required this.dormitoryId, // 🌟 เพิ่ม Dormitory ID
+    required this.dormitoryId,
     required this.washerName, 
     required this.location, 
     required this.price,
@@ -36,7 +37,6 @@ class _WashScreenState extends State<WashScreen> {
   bool _isWashing = false;
   Timer? _timer;
   
-  // 🌟 1. กำหนดเวลาเป็น 20 วินาที
   final int _totalSeconds = 20; 
   int _remainingSeconds = 20; 
 
@@ -56,7 +56,6 @@ class _WashScreenState extends State<WashScreen> {
     super.dispose();
   }
 
-  // 🌟 2. แก้สมการแปลงเวลาให้ถูกต้อง (หาร 60 หา นาที, เศษ 60 หา วินาที)
   String _formatTime(int seconds) {
     if (seconds <= 0) return "00:00";
     int minutes = seconds ~/ 60; 
@@ -67,7 +66,6 @@ class _WashScreenState extends State<WashScreen> {
   Future<void> _processPaymentAndStart() async {
     if (currentUser == null) return;
     try {
-      // 🌟 แก้จาก 10 เป็น 20 วินาที
       DateTime finishTime = DateTime.now().add(const Duration(seconds: 20)); 
       Timestamp finishTimestamp = Timestamp.fromDate(finishTime);
 
@@ -98,7 +96,6 @@ class _WashScreenState extends State<WashScreen> {
           'UsageHistory_timestamp': Timestamp.now(),
         });
 
-        // 🌟 บันทึกการแจ้งเตือนลง Firestore
         DocumentReference notifyRef = FirebaseFirestore.instance
             .collection(AppConstants.colUser)
             .doc(currentUser!.uid)
@@ -113,12 +110,8 @@ class _WashScreenState extends State<WashScreen> {
         });
       });
 
-      // ถ้าจ่ายเงินสำเร็จ ให้เวลาเริ่มเดิน
       _startTicking(finishTime);
 
-      print("✅ จ่ายเงินสำเร็จ กำลังสั่งตั้งเวลาแจ้งเตือน...");
-
-      // 🌟 ตรวจสอบการตั้งค่าแจ้งเตือน
       final appProvider = Provider.of<AppProvider>(context, listen: false);
       if (appProvider.notificationsEnabled) {
         await NotificationService().scheduleNotification(
@@ -130,19 +123,16 @@ class _WashScreenState extends State<WashScreen> {
           ), 
           finishTime,               
         );
-        print("✅ ตั้งเวลาแจ้งเตือนสำเร็จแล้ว!");
-      } else {
-        print("🔕 ข้ามการแจ้งเตือนเนื่องจากผู้ใช้ปิดไว้ในตั้งค่า");
       }
 
     } catch (e) {
-      print("🚨🚨🚨 ERROR แจ้งเตือนล้มเหลว: $e");
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('ข้อผิดพลาด: $e'), 
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 4),
+            backgroundColor: AppConstants.errorColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
           )
         );
       }
@@ -151,7 +141,6 @@ class _WashScreenState extends State<WashScreen> {
 
 
   Future<void> _stopWashing() async {
-    // 1. อัปเดตสถานะเครื่องใน WASHER
     await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(widget.washerId).update({
       'Washer_status': 'ready', 
       'Washer_command': 2, 
@@ -159,7 +148,6 @@ class _WashScreenState extends State<WashScreen> {
       'Current_User_ID': FieldValue.delete(), 
     });
 
-    // 2. เพิ่มการแจ้งเตือนลงในหน้า Notification List
     if (currentUser != null) {
       await FirebaseFirestore.instance
           .collection(AppConstants.colUser)
@@ -180,11 +168,7 @@ class _WashScreenState extends State<WashScreen> {
     
     setState(() {
       _isWashing = true;
-      
-      // คำนวณเวลาที่เหลือ ณ วินาทีแรก
       int secondsLeft = finishAt.difference(DateTime.now()).inSeconds;
-      
-      // 🌟 แก้ Logic ให้รองรับ 20 วินาที
       if (secondsLeft >= 18 && secondsLeft <= 20) {
         _remainingSeconds = 20;
       } else {
@@ -193,64 +177,109 @@ class _WashScreenState extends State<WashScreen> {
     });
     
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(() {
-        _remainingSeconds--; 
-        
-        if (_remainingSeconds <= 0) {
-          _isWashing = false;
-          timer.cancel();
-          _stopWashing(); 
-        }
-      });
+      if (mounted) {
+        setState(() {
+          _remainingSeconds--; 
+          if (_remainingSeconds <= 0) {
+            _isWashing = false;
+            timer.cancel();
+            _stopWashing(); 
+          }
+        });
+      }
     });
   }
 
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(icon: const Icon(Icons.close, color: Colors.black87), onPressed: () => Navigator.pop(context)),
-        title: const Text('เครื่องซักผ้า', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        actions: [
-          TextButton.icon(
-            icon: const Icon(Icons.report_problem_outlined, color: Colors.redAccent, size: 18),
-            label: const Text('รายงานปัญหา', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold, fontSize: 13)),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ReportIssueScreen(
-                    washerId: widget.washerId,
-                    washerName: widget.washerName,
-                    dormitoryId: widget.dormitoryId,
-                  ),
-                ),
-              );
-            },
+        leading: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: CircleAvatar(
+            backgroundColor: Theme.of(context).cardColor.withOpacity(0.8),
+            child: IconButton(
+              icon: Icon(Icons.close_rounded, color: Theme.of(context).iconTheme.color, size: 20),
+              onPressed: () => Navigator.pop(context),
+            ),
           ),
-          const SizedBox(width: 10),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 15),
+            child: TextButton.icon(
+              icon: const Icon(Icons.report_problem_rounded, color: AppConstants.errorColor, size: 18),
+              label: Text(
+                appProvider.translate('รายงานปัญหา', 'Report'),
+                style: const TextStyle(color: AppConstants.errorColor, fontWeight: FontWeight.bold),
+              ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ReportIssueScreen(
+                      washerId: widget.washerId,
+                      washerName: widget.washerName,
+                      dormitoryId: widget.dormitoryId,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 30),
-            _buildTimerDisplay(),
-            const SizedBox(height: 40),
-            Text(widget.washerName, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black87)),
-            const SizedBox(height: 8),
-            Text(widget.location, style: const TextStyle(fontSize: 16, color: Colors.grey)),
-            const SizedBox(height: 20),
-            _buildStatusBadge(),
-            const Spacer(),
-            _buildActionButton(),
-            const SizedBox(height: 40),
-          ],
+      body: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppConstants.primaryColor.withOpacity(0.05),
+              Theme.of(context).scaffoldBackgroundColor,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const SizedBox(height: 20),
+              _buildTimerDisplay(),
+              const SizedBox(height: 40),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: Column(
+                  children: [
+                    Text(
+                      widget.washerName, 
+                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: -1),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.location_on_rounded, size: 16, color: Colors.grey.shade500),
+                        const SizedBox(width: 4),
+                        Text(widget.location, style: TextStyle(fontSize: 16, color: Colors.grey.shade600)),
+                      ],
+                    ),
+                    const SizedBox(height: 30),
+                    _buildStatusBadge(appProvider),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              _buildActionButton(appProvider),
+              const SizedBox(height: 40),
+            ],
+          ),
         ),
       ),
     );
@@ -261,15 +290,20 @@ class _WashScreenState extends State<WashScreen> {
     if (progress < 0) progress = 0;
     if (progress > 1) progress = 1;
 
+    Color activeColor = AppConstants.primaryColor;
+    Color glowColor = activeColor.withOpacity(0.3);
+
     return Center(
       child: Container(
-        width: 280, height: 280,
+        width: 300, height: 300,
         decoration: BoxDecoration(
-          shape: BoxShape.circle, color: Colors.white,
+          shape: BoxShape.circle, 
+          color: Theme.of(context).cardColor,
           boxShadow: [
             BoxShadow(
-              color: _isWashing ? Colors.blueAccent.withOpacity(0.3) : Colors.black.withOpacity(0.05),
-              blurRadius: _isWashing ? 40 : 20, spreadRadius: _isWashing ? 10 : 0,
+              color: _isWashing ? glowColor : Colors.black.withOpacity(0.05),
+              blurRadius: _isWashing ? 40 : 20, 
+              spreadRadius: _isWashing ? 10 : 0,
             )
           ],
         ),
@@ -277,10 +311,13 @@ class _WashScreenState extends State<WashScreen> {
           alignment: Alignment.center,
           children: [
             SizedBox(
-              width: 250, height: 250,
+              width: 270, height: 270,
               child: CircularProgressIndicator(
-                value: _isWashing ? progress : 1.0, strokeWidth: 12,
-                backgroundColor: Colors.grey.shade100, color: _isWashing ? Colors.blueAccent : Colors.grey.shade300, strokeCap: StrokeCap.round,
+                value: _isWashing ? progress : 1.0, 
+                strokeWidth: 14,
+                backgroundColor: Theme.of(context).dividerColor.withOpacity(0.05), 
+                color: _isWashing ? activeColor : Colors.grey.shade300, 
+                strokeCap: StrokeCap.round,
               ),
             ),
             Column(
@@ -288,9 +325,18 @@ class _WashScreenState extends State<WashScreen> {
               children: [
                 Text(
                   _formatTime(_remainingSeconds),
-                  style: TextStyle(fontSize: 64, fontWeight: FontWeight.bold, color: _isWashing ? Colors.blueAccent.shade700 : Colors.grey.shade400, letterSpacing: -2),
+                  style: TextStyle(
+                    fontSize: 72, 
+                    fontWeight: FontWeight.bold, 
+                    color: _isWashing ? activeColor : Colors.grey.shade400, 
+                    letterSpacing: -3
+                  ),
                 ),
-                if (_isWashing) const Text('เหลือเวลา', style: TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold)),
+                if (_isWashing) 
+                  Text(
+                    'เหลือเวลา', 
+                    style: TextStyle(color: activeColor, fontWeight: FontWeight.bold, letterSpacing: 1, fontSize: 12)
+                  ),
               ],
             ),
           ],
@@ -299,58 +345,151 @@ class _WashScreenState extends State<WashScreen> {
     );
   }
 
-  Widget _buildStatusBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      decoration: BoxDecoration(color: _isWashing ? Colors.orange.shade50 : Colors.green.shade50, borderRadius: BorderRadius.circular(30)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(_isWashing ? Icons.sync : Icons.check_circle, color: _isWashing ? Colors.orange : Colors.green, size: 20),
-          const SizedBox(width: 8),
-          Text(_isWashing ? 'เครื่องกำลังทำงาน' : 'เครื่องว่าง พร้อมใช้งาน', style: TextStyle(color: _isWashing ? Colors.orange : Colors.green, fontWeight: FontWeight.bold)),
-        ],
+  Widget _buildStatusBadge(AppProvider appProvider) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          decoration: BoxDecoration(
+            color: _isWashing 
+                ? AppConstants.warningColor.withOpacity(0.1) 
+                : AppConstants.successColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(
+              color: (_isWashing ? AppConstants.warningColor : AppConstants.successColor).withOpacity(0.2)
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _isWashing ? Icons.sync_rounded : Icons.check_circle_rounded, 
+                color: _isWashing ? AppConstants.warningColor : AppConstants.successColor, 
+                size: 20
+              ),
+              const SizedBox(width: 10),
+              Text(
+                _isWashing 
+                  ? appProvider.translate('เครื่องกำลังทำงาน', 'Washing in progress') 
+                  : appProvider.translate('เครื่องว่าง พร้อมใช้งาน', 'Available for use'), 
+                style: TextStyle(
+                  color: _isWashing ? AppConstants.warningColor : AppConstants.successColor, 
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15
+                )
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildActionButton() {
+  Widget _buildActionButton(AppProvider appProvider) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 30),
-      child: SizedBox(
-        width: double.infinity, height: 65,
+      child: Container(
+        width: double.infinity, height: 70,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            if (!_isWashing)
+              BoxShadow(
+                color: AppConstants.primaryColor.withOpacity(0.3),
+                blurRadius: 20,
+                offset: const Offset(0, 10),
+              ),
+          ],
+        ),
         child: ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: _isWashing ? Colors.grey.shade300 : Colors.blueAccent.shade700,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            elevation: _isWashing ? 0 : 10, shadowColor: Colors.blueAccent.withOpacity(0.5),
+            backgroundColor: _isWashing ? Theme.of(context).dividerColor.withOpacity(0.1) : AppConstants.primaryColor,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            elevation: 0,
           ),
-          onPressed: _isWashing ? null : () {
-            showDialog(
-              context: context,
-              builder: (context) => AlertDialog(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                title: const Text('ชำระเงิน', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
-                content: Text('เริ่มซักผ้าในราคา ${widget.price} บาท?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
-                actionsAlignment: MainAxisAlignment.spaceEvenly,
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(context), child: const Text('ยกเลิก', style: TextStyle(color: Colors.grey))),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent.shade700, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
+          onPressed: _isWashing ? null : () => _showPaymentDialog(appProvider),
+          child: Text(
+            _isWashing 
+              ? appProvider.translate('กำลังซัก...', 'Washing...') 
+              : appProvider.translate('เริ่มซักผ้า (฿${widget.price})', 'Start Washing (฿${widget.price})'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showPaymentDialog(AppProvider appProvider) {
+    showDialog(
+      context: context,
+      builder: (context) => BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          title: Text(
+            appProvider.translate('ชำระเงิน', 'Payment'), 
+            textAlign: TextAlign.center, 
+            style: const TextStyle(fontWeight: FontWeight.bold)
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppConstants.primaryColor.withOpacity(0.05),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.account_balance_wallet_rounded, color: AppConstants.primaryColor, size: 40),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                appProvider.translate(
+                  'เริ่มซักผ้าในราคา ${widget.price} บาท?', 
+                  'Confirm payment of ฿${widget.price}?'
+                ), 
+                textAlign: TextAlign.center, 
+                style: const TextStyle(fontSize: 16)
+              ),
+            ],
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context), 
+                    child: Text(
+                      appProvider.translate('ยกเลิก', 'Cancel'), 
+                      style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)
+                    )
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppConstants.primaryColor, 
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      elevation: 0,
+                    ),
                     onPressed: () {
                       Navigator.pop(context);
                       _processPaymentAndStart();
                     },
-                    child: const Text('ยืนยัน', style: TextStyle(color: Colors.white)),
-                  )
-                ],
-              ),
-            );
-          },
-          child: Text(
-            _isWashing ? 'กำลังซัก...' : 'เริ่มซักผ้า (฿${widget.price})',
-            style: TextStyle(color: _isWashing ? Colors.grey.shade600 : Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-          ),
+                    child: Text(
+                      appProvider.translate('ยืนยัน', 'Confirm'), 
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)
+                    ),
+                  ),
+                ),
+              ],
+            )
+          ],
         ),
       ),
     );

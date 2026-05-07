@@ -6,6 +6,7 @@ import 'history_screens.dart';
 import 'profile_screen.dart';
 import 'scan_screen.dart';
 import 'app_provider.dart';
+import 'constants.dart';
 
 class CustomNavbar extends StatelessWidget {
   final int selectedIndex;
@@ -16,11 +17,12 @@ class CustomNavbar extends StatelessWidget {
     final appProvider = Provider.of<AppProvider>(context);
 
     return Container(
+      padding: const EdgeInsets.only(bottom: 10, top: 10),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withOpacity(0.04),
             blurRadius: 20,
             offset: const Offset(0, -5),
           ),
@@ -28,15 +30,15 @@ class CustomNavbar extends StatelessWidget {
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildNavItem(context, 0, Icons.home_rounded, Icons.home_outlined, appProvider.translate('หน้าแรก', 'Home')),
-              _buildNavItem(context, 1, Icons.map_rounded, Icons.map_outlined, appProvider.translate('แผนที่', 'Map')),
+              _buildNavItem(context, 0, Icons.grid_view_rounded, Icons.grid_view_rounded, appProvider.translate('หน้าแรก', 'Home')),
+              _buildNavItem(context, 1, Icons.map_rounded, Icons.map_rounded, appProvider.translate('แผนที่', 'Map')),
               _buildScanButton(context),
-              _buildNavItem(context, 2, Icons.history_rounded, Icons.history_outlined, appProvider.translate('ประวัติ', 'History')),
-              _buildNavItem(context, 4, Icons.person_rounded, Icons.person_outline_rounded, appProvider.translate('โปรไฟล์', 'Profile')),
+              _buildNavItem(context, 2, Icons.history_rounded, Icons.history_rounded, appProvider.translate('ประวัติ', 'History')),
+              _buildNavItem(context, 4, Icons.person_rounded, Icons.person_rounded, appProvider.translate('โปรไฟล์', 'Profile')),
             ],
           ),
         ),
@@ -46,7 +48,9 @@ class CustomNavbar extends StatelessWidget {
 
   Widget _buildNavItem(BuildContext context, int index, IconData selectedIcon, IconData unselectedIcon, String label) {
     bool isSelected = selectedIndex == index;
-    return GestureDetector(
+    Color activeColor = AppConstants.primaryColor;
+    
+    return InkWell(
       onTap: () {
         if (isSelected) return;
         Widget screen;
@@ -57,26 +61,35 @@ class CustomNavbar extends StatelessWidget {
           case 4: screen = const ProfileScreen(); break;
           default: screen = const HomeScreen();
         }
-        Navigator.pushReplacement(context, PageRouteBuilder(pageBuilder: (context, anim1, anim2) => screen, transitionDuration: Duration.zero));
+        Navigator.pushReplacement(context, PageRouteBuilder(
+          pageBuilder: (context, anim1, anim2) => screen, 
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+        ));
       },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isSelected ? selectedIcon : unselectedIcon,
-            color: isSelected ? Colors.blue.shade700 : Colors.grey,
-            size: 26,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              color: isSelected ? Colors.blue.shade700 : Colors.grey,
+      borderRadius: BorderRadius.circular(16),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isSelected ? selectedIcon : unselectedIcon,
+              color: isSelected ? activeColor : Colors.grey.shade400,
+              size: 24,
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                color: isSelected ? activeColor : Colors.grey.shade400,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -85,15 +98,19 @@ class CustomNavbar extends StatelessWidget {
     return GestureDetector(
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ScanScreen())),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.blue.shade700,
+          gradient: const LinearGradient(
+            colors: [AppConstants.primaryColor, AppConstants.accentColor],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.blue.shade700.withOpacity(0.3),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
+              color: AppConstants.primaryColor.withOpacity(0.3),
+              blurRadius: 15,
+              offset: const Offset(0, 6),
             ),
           ],
         ),

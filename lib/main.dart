@@ -8,6 +8,7 @@ import 'auth_screens.dart';
 import 'auth_gate.dart';
 import 'notification_service.dart';
 import 'app_provider.dart';
+import 'constants.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,17 +52,37 @@ class SmartWasherApp extends StatelessWidget {
     return Consumer<AppProvider>(
       builder: (context, appProvider, child) {
         return MaterialApp(
-          title: 'Smart Dashboard',
+          title: 'SakPhaJaw',
           debugShowCheckedModeBanner: false, 
           themeMode: appProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
           theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: Brightness.light),
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: AppConstants.primaryColor, 
+              primary: AppConstants.primaryColor,
+              brightness: Brightness.light
+            ),
             useMaterial3: true,
-            scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+            scaffoldBackgroundColor: AppConstants.backgroundColor,
+            cardTheme: CardThemeData(
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              color: Colors.white,
+            ),
           ),
           darkTheme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue, brightness: Brightness.dark),
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: AppConstants.primaryColor, 
+              primary: AppConstants.primaryColor,
+              surface: AppConstants.darkSurfaceColor,
+              brightness: Brightness.dark
+            ),
             useMaterial3: true,
+            scaffoldBackgroundColor: AppConstants.darkBackgroundColor,
+            cardTheme: CardThemeData(
+              elevation: 0,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              color: AppConstants.darkSurfaceColor,
+            ),
           ),
           home: const AuthGate(),
         );

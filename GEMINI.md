@@ -40,47 +40,21 @@
 - [ ] **UI Enhancements**: เพิ่ม Animation, และ Dark Mode
 
 ## 📝 บันทึกกิจกรรม (Activity Log)
-- **27 เมษายน 2026**:
-    - [x] ตรวจสอบและวิเคราะห์โครงสร้างโค้ดทั้งหมดในโฟลเดอร์ `lib`
-    - [x] สร้างไฟล์ `GEMINI.md` เพื่อใช้ติดตามความคืบหน้าของโปรเจกต์
-    - [x] ตั้งค่าระบบบันทึกกิจกรรมอัตโนมัติเพื่อให้เก็บข้อมูลทุกครั้งที่คุยกัน
-    - [x] เพิ่มระบบแจ้งปัญหาเครื่องซักผ้า (Report Issue):
-        - สร้างหน้า `ReportIssueScreen`
-        - เพิ่มคอลเลกชัน `REPORT` ใน Firestore
-        - เพิ่มปุ่มแจ้งปัญหาในหน้า `WashScreen` และอัปเดตการส่งข้อมูล `dormitoryId` จากหน้าต่างๆ
-    - [x] ปรับปรุงหน้า `ManualEntryScreen`:
-        - เปลี่ยนรูปแบบ Input จาก TextField ปกติ เป็นสไตล์ PIN/OTP Input 6 หลัก
-    - [x] ปรับปรุง UI หน้า `WashScreen`:
-        - เปลี่ยนปุ่มรายงานปัญหาจาก Icon Only เป็นปุ่มที่มีข้อความ "รายงานปัญหา" เพื่อความชัดเจน
-    - [x] เพิ่มการ Login ด้วย Google และ Facebook:
-        - เพิ่ม dependencies: `google_sign_in`, `flutter_facebook_auth`, `font_awesome_flutter`
-        - อัปเดต `lib/auth_screens.dart` เพิ่มปุ่มและ Logic การ Login
-        - เพิ่มระบบตรวจสอบและสร้างข้อมูลผู้ใช้ใน Firestore อัตโนมัติเมื่อ Login ครั้งแรก
-    - [x] อัปเดตแผนการพัฒนาในอนาคต (To-Do) ตามข้อเสนอแนะเพิ่มเติม
-- **1 พฤษภาคม 2026**:
-    - [x] พัฒนาและปรับปรุงโค้ด ESP32 (Hardware Integration):
-        - แก้ไขลำดับการทำงาน: เมื่อเริ่มซัก ให้กดปุ่ม Power (ขา 33) แล้วตามด้วย Start (ขา 32)
-        - แก้ไขลำดับการหยุด: เมื่อซักเสร็จ ให้กดปุ่ม Stop (ขา 32) แล้วตามด้วย Power (ขา 33) เพื่อปิดเครื่อง
-        - เพิ่มระบบ Auto-stop ภายในบอร์ด: เมื่อทำงานครบ 20 วินาที บอร์ดจะสั่งหยุดและปิดเครื่องเองเพื่อความปลอดภัย
-        - แก้ไขปัญหาการเชื่อมต่อ (Error -127): เพิ่มระบบ Firebase Anonymous Authentication
-        - เพิ่มระบบ Serial Debugging เพื่อตรวจสอบสถานะการทำงานผ่าน Serial Monitor
-    - [x] ปรับปรุงแอปพลิเคชันมือถือ (Flutter):
-        - ปรับเวลาการซักพื้นฐานจาก 10 วินาที เป็น **20 วินาที** ทั่วทั้งระบบ
-        - อัปเดตการส่งคำสั่ง `Washer_command: 2` เมื่อนับเวลาถอยหลังเสร็จสิ้น
-        - ปรับปรุง Logic การคำนวณเวลาที่เหลือและการแจ้งเตือน (Notification) ให้รองรับ 20 วินาที
-    - [x] เพิ่มฟังก์ชันหน้า Profile และ Settings ให้ใช้งานได้จริง:
-        - สร้างหน้า `TopupHistoryScreen` แสดงประวัติการเติมเงินจาก Firestore
-        - สร้างหน้า `HelpCenterScreen` พร้อมระบบ FAQ และการติดต่อเจ้าหน้าที่ผ่านโทรศัพท์/Line/Email
-        - พัฒนาระบบ `AppProvider` (State Management) ด้วยแพ็กเกจ `provider` และ `shared_preferences`
-        - **ระบบแจ้งเตือน:** สามารถเปิด-ปิดได้จากหน้าตั้งค่า โดยแอปจะตรวจสอบก่อนส่งการแจ้งเตือนจริง
-        - **ระบบภาษา:** รองรับการสลับภาษา ไทย/อังกฤษ เบื้องต้นในหน้าตั้งค่าและแจ้งเตือน
-        - **โหมดมืด (Dark Mode):** พัฒนาระบบ Theme สลับโหมดมืด/สว่างได้แบบ Real-time และบันทึกค่าลงในเครื่อง
-
----
 - **7 พฤษภาคม 2026**:
-      61 +     - [x] ปรับปรุง UI หน้า `HomeScreen`:
-      62 +         - เปลี่ยนรูปแบบการแสดงรายการหอพักจาก ListTile เป็น Card ที่มีรูปภาพขนาดใหญ่ด้านบน
-      63 +         - เพิ่มการแสดงรูปภาพหอพัก (`Dormitory_image_url`) อย่างชัดเจน
-      64 +         - ปรับปรุงสไตล์ Card ให้ทันสมัยขึ้น พร้อมแสดงระยะทางและไอคอนนำทาง
+    - [x] ปรับปรุงการนำทางในหน้า `HomeScreen`:
+        - ทำให้ไอคอนโปรไฟล์ (Avatar) และชื่อผู้ใช้ใน Header สามารถกดเพื่อไปยังหน้า `ProfileScreen` ได้โดยตรง
+    - [x] ปรับปรุง UI/UX ครั้งใหญ่ (Overhaul) ให้ดูทันสมัยระดับมืออาชีพ (Pro-Max) อ้างอิงสไตล์ Oterri/Trendy Wash:
+        - เปลี่ยนโทนสีหลักเป็น **Fresh Cyan (#0891B2)** และ **Clean Green (#22C55E)** เพื่อความรู้สึกสะอาดและทันสมัย
+        - อัปเดต `lib/constants.dart` เพิ่มระบบสี Professional Clean Theme และ Standard Spacing
+        - ปรับปรุง `lib/main.dart` ให้รองรับ Dynamic Theme (Light/Dark) พร้อม OLED Dark Mode
+        - **HomeScreen**: Wallet Card สไตล์ Glassmorphism, Dormitory Cards ดีไซน์ใหม่พร้อม Hero Animation
+        - **DormitoryDetailScreen**: SliverAppBar พร้อมรูปภาพพื้นหลังขนาดใหญ่และสถานะเครื่องซักผ้าที่ชัดเจน
+        - **WashScreen**: ดีไซน์ใหม่เน้นความพรีเมียม Timer วงกลมขนาดใหญ่พร้อม Gradient และ Glassmorphism Badge
+        - **HistoryScreen**: ปรับปรุงการแสดงผลเครื่องที่กำลังทำงาน (Active) และประวัติย้อนหลังด้วย Card ดีไซน์ใหม่
+        - **ProfileScreen**: ปรับปรุงส่วนหัวโปรไฟล์ (Sliver Header) และเมนูการตั้งค่าแบบกลุ่ม (Grouped Menu Cards)
+        - **Navbar**: ปรับปรุงเป็นสไตล์ Floating look พร้อม Animated transitions และปุ่ม Scan ที่โดดเด่น
+        - แก้ไข Error: เปลี่ยน `CardTheme` เป็น `CardThemeData` เพื่อให้โปรเจกต์ Build ผ่านได้ปกติ
+    - [x] แก้ไข Error ในหน้า `HomeScreen`:
+        - เพิ่ม Import `wash_screen.dart` และ `history_screens.dart` ที่หายไปหลังจากทำการ Overhaul UI เพื่อให้เรียกใช้ `WashScreen` และ `LiveCountdownText` ได้ถูกต้อง
 
 *บันทึกโดย Gemini CLI*

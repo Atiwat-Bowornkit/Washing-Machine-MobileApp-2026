@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -39,16 +40,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(
-          appProvider.translate('โปรไฟล์ของฉัน', 'My Profile'), 
-          style: const TextStyle(fontWeight: FontWeight.bold)
-        ),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        elevation: 0,
-        centerTitle: true,
-        automaticallyImplyLeading: false,
-      ),
       body: StreamBuilder<DocumentSnapshot>(
         stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
         builder: (context, snapshot) {
@@ -70,140 +61,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
             imageUrl = data['User_image_url'];
           }
 
-          return SingleChildScrollView(
-            child: Column(
-              children: [
-                const SizedBox(height: 20),
-                Center(
+          return CustomScrollView(
+            slivers: [
+              _buildHeader(context, userName, email, imageUrl),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppConstants.primaryColor, width: 3),
-                        ),
-                        child: CircleAvatar(
-                          radius: 50,
-                          backgroundColor: Colors.white,
-                          backgroundImage: imageUrl != null 
-                              ? CachedNetworkImageProvider(imageUrl) 
-                              : null,
-                          child: imageUrl == null 
-                              ? const Icon(Icons.person, size: 50, color: AppConstants.primaryColor) 
-                              : null,
-                        ),
+                      _buildWalletSection(appProvider, balance),
+                      const SizedBox(height: 30),
+                      Text(
+                        appProvider.translate('บัญชี', 'Account'),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5),
                       ),
                       const SizedBox(height: 15),
-                      Text(userName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 5),
-                      Text(email, style: const TextStyle(fontSize: 16, color: Colors.grey)),
-                    ],
-                  ),
-                ),
-                
-                const SizedBox(height: 30),
-
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 25),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppConstants.primaryColor,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [BoxShadow(color: AppConstants.primaryColor.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 5))],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(appProvider.translate('ยอดเงินคงเหลือ', 'Remaining Balance'), style: const TextStyle(color: Colors.white70, fontSize: 14)),
-                          const SizedBox(height: 5),
-                          const Text('My Wallet', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      Text('฿ $balance', style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 30),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 25),
-                  child: Column(
-                    children: [
-                      _buildMenuTile(context, Icons.edit_rounded, appProvider.translate('แก้ไขข้อมูลส่วนตัว', 'Edit Profile'), () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => EditProfileScreen(
-                              currentName: userName,
-                              currentPhone: phone,
-                              currentImageUrl: imageUrl,
-                            ),
-                          ),
-                        );
-                      }),
-                      _buildMenuTile(context, Icons.account_balance_wallet_rounded, appProvider.translate('ประวัติการเติมเงิน', 'Top-up History'), () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const TopupHistoryScreen()),
-                        );
-                      }),
-                      _buildMenuTile(context, Icons.settings_rounded, appProvider.translate('การตั้งค่า', 'Settings'), () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const SettingsScreen()),
-                        );
-                      }),
-                      _buildMenuTile(context, Icons.help_outline_rounded, appProvider.translate('ศูนย์ช่วยเหลือ', 'Help Center'), () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const HelpCenterScreen()),
-                        );
-                      }),
-                      
-                      const SizedBox(height: 20),
-                      
-                      ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                        tileColor: Colors.red.withOpacity(0.1),
-                        leading: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(color: Colors.red.withOpacity(0.2), borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.logout_rounded, color: Colors.redAccent),
-                        ),
-                        title: Text(appProvider.translate('ออกจากระบบ', 'Sign Out'), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent)),
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: Text(appProvider.translate('ออกจากระบบ', 'Sign Out')),
-                              content: Text(appProvider.translate('คุณแน่ใจหรือไม่ว่าต้องการออกจากระบบ?', 'Are you sure you want to sign out?')),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(context), child: Text(appProvider.translate('ยกเลิก', 'Cancel'), style: const TextStyle(color: Colors.grey))),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                    _signOut();
-                                  },
-                                  child: Text(appProvider.translate('ออกจากระบบ', 'Sign Out'), style: const TextStyle(color: Colors.white)),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                      _buildMenuCard(context, appProvider, userName, phone, imageUrl),
                       const SizedBox(height: 30),
+                      Text(
+                        appProvider.translate('แอปพลิเคชัน', 'Application'),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+                      ),
+                      const SizedBox(height: 15),
+                      _buildAppSettingsCard(context, appProvider),
+                      const SizedBox(height: 30),
+                      _buildSignOutButton(appProvider),
+                      const SizedBox(height: 40),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           );
         },
       ),
@@ -211,23 +100,269 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMenuTile(BuildContext context, IconData icon, String title, VoidCallback onTap) {
+  Widget _buildHeader(BuildContext context, String name, String email, String? imageUrl) {
+    return SliverAppBar(
+      expandedHeight: 240,
+      pinned: true,
+      elevation: 0,
+      stretch: true,
+      backgroundColor: AppConstants.primaryColor,
+      flexibleSpace: FlexibleSpaceBar(
+        stretchModes: const [StretchMode.zoomBackground],
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [AppConstants.primaryColor, AppConstants.accentColor],
+                ),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 40),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white.withOpacity(0.5), width: 4),
+                    ),
+                    child: CircleAvatar(
+                      radius: 50,
+                      backgroundColor: Colors.white24,
+                      backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
+                      child: imageUrl == null ? const Icon(Icons.person, size: 50, color: Colors.white) : null,
+                    ),
+                  ),
+                  const SizedBox(height: 15),
+                  Text(
+                    name,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: -0.5),
+                  ),
+                  Text(
+                    email,
+                    style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.8)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWalletSection(AppProvider appProvider, String balance) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 15),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 2))],
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          )
+        ],
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
       ),
-      child: ListTile(
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-          child: Icon(icon, color: AppConstants.primaryColor),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppConstants.primaryColor.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(Icons.account_balance_wallet_rounded, color: AppConstants.primaryColor, size: 28),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  appProvider.translate('ยอดเงินคงเหลือ', 'Remaining Balance'),
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.w500),
+                ),
+                Text(
+                  '฿ $balance',
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuCard(BuildContext context, AppProvider appProvider, String name, String phone, String? imageUrl) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+      ),
+      child: Column(
+        children: [
+          _buildMenuTile(
+            context, 
+            Icons.person_outline_rounded, 
+            appProvider.translate('แก้ไขข้อมูลส่วนตัว', 'Edit Profile'),
+            () => Navigator.push(context, MaterialPageRoute(builder: (context) => EditProfileScreen(
+              currentName: name, currentPhone: phone, currentImageUrl: imageUrl,
+            ))),
+            isFirst: true,
+          ),
+          const Divider(height: 1, indent: 60),
+          _buildMenuTile(
+            context, 
+            Icons.receipt_long_rounded, 
+            appProvider.translate('ประวัติการเติมเงิน', 'Top-up History'),
+            () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TopupHistoryScreen())),
+            isLast: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAppSettingsCard(BuildContext context, AppProvider appProvider) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+      ),
+      child: Column(
+        children: [
+          _buildMenuTile(
+            context, 
+            Icons.settings_outlined, 
+            appProvider.translate('การตั้งค่า', 'Settings'),
+            () => Navigator.push(context, MaterialPageRoute(builder: (context) => const SettingsScreen())),
+            isFirst: true,
+          ),
+          const Divider(height: 1, indent: 60),
+          _buildMenuTile(
+            context, 
+            Icons.help_outline_rounded, 
+            appProvider.translate('ศูนย์ช่วยเหลือ', 'Help Center'),
+            () => Navigator.push(context, MaterialPageRoute(builder: (context) => const HelpCenterScreen())),
+            isLast: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuTile(BuildContext context, IconData icon, String title, VoidCallback onTap, {bool isFirst = false, bool isLast = false}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.vertical(
+        top: isFirst ? const Radius.circular(28) : Radius.zero,
+        bottom: isLast ? const Radius.circular(28) : Radius.zero,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppConstants.primaryColor.withOpacity(0.05),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: AppConstants.primaryColor, size: 22),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                title, 
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, letterSpacing: -0.3),
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey.shade400),
+          ],
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: Colors.grey),
-        onTap: onTap,
+      ),
+    );
+  }
+
+  Widget _buildSignOutButton(AppProvider appProvider) {
+    return Container(
+      width: double.infinity,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.red.shade50.withOpacity(0.5),
+          foregroundColor: Colors.red,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 18),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          side: BorderSide(color: Colors.red.withOpacity(0.1)),
+        ),
+        onPressed: () => _showSignOutDialog(appProvider),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.logout_rounded, size: 20),
+            const SizedBox(width: 10),
+            Text(
+              appProvider.translate('ออกจากระบบ', 'Sign Out'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSignOutDialog(AppProvider appProvider) {
+    showDialog(
+      context: context,
+      builder: (context) => BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+        child: AlertDialog(
+          title: Text(appProvider.translate('ออกจากระบบ', 'Sign Out')),
+          content: Text(appProvider.translate('คุณแน่ใจหรือไม่ว่าต้องการออกจากระบบ?', 'Are you sure you want to sign out?')),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context), 
+                    child: Text(appProvider.translate('ยกเลิก', 'Cancel'), style: const TextStyle(color: Colors.grey))
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red, 
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _signOut();
+                    },
+                    child: Text(appProvider.translate('ออกจากระบบ', 'Sign Out'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            )
+          ],
+        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,8 +9,11 @@ import 'dormitory_detail_screen.dart';
 import 'topup_screen.dart';
 import 'navbar.dart'; 
 import 'notification_list_screen.dart';
+import 'profile_screen.dart';
 import 'constants.dart';
 import 'app_provider.dart';
+import 'wash_screen.dart';
+import 'history_screens.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -105,6 +109,127 @@ class _HomeScreenState extends State<HomeScreen> {
             slivers: [
               SliverToBoxAdapter(child: _buildHeader(appProvider)),
               SliverToBoxAdapter(child: _buildWalletCard(appProvider)),
+              // 🌟 เพิ่มส่วนแสดงเครื่องที่กำลังทำงาน
+              SliverToBoxAdapter(
+                child: StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection(AppConstants.colWasher)
+                      .where('Washer_status', isEqualTo: 'busy')
+                      .where('Current_User_ID', isEqualTo: currentUser?.uid)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+
+                    final activeMachines = snapshot.data!.docs;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(25, 20, 25, 10),
+                          child: Text(
+                            appProvider.translate('กำลังดำเนินการ', 'In Progress'), 
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+                          ),
+                        ),
+                        SizedBox(
+                          height: 160, 
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: activeMachines.length,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            itemBuilder: (context, index) {
+                              var data = activeMachines[index].data() as Map<String, dynamic>;
+                              String washerId = activeMachines[index].id;
+                              String dormId = data['Dormitory_ID'] ?? ''; 
+                              String washerName = data['Washer_name'] ?? 'Machine';
+                              String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
+                              int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
+                              Timestamp? finishTimestamp = data['Washer_finish_time'];
+
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                                child: InkWell(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => WashScreen(
+                                          washerId: washerId,
+                                          dormitoryId: dormId, 
+                                          washerName: washerName,
+                                          location: location,
+                                          price: price,
+                                          initialStatus: 'busy',
+                                          initialFinishTime: finishTimestamp, 
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(28),
+                                  child: Container(
+                                    width: 300,
+                                    padding: const EdgeInsets.all(24),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [AppConstants.primaryColor, AppConstants.accentColor], 
+                                        begin: Alignment.topLeft, 
+                                        end: Alignment.bottomRight
+                                      ),
+                                      borderRadius: BorderRadius.circular(28),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AppConstants.primaryColor.withOpacity(0.3), 
+                                          blurRadius: 15, 
+                                          offset: const Offset(0, 8)
+                                        )
+                                      ],
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(14),
+                                          decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
+                                          child: const Icon(Icons.sync_rounded, color: Colors.white, size: 32),
+                                        ),
+                                        const SizedBox(width: 20),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                washerName, 
+                                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                appProvider.translate('กำลังทำงาน • เหลือเวลา', 'In progress • Time left'), 
+                                                style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12, fontWeight: FontWeight.w500)
+                                              ),
+                                              const SizedBox(height: 2),
+                                              if (finishTimestamp != null)
+                                                LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
+                                              else
+                                                const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28)),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
               SliverToBoxAdapter(child: _buildDormListHeader(appProvider)),
               _buildDormList(appProvider),
             ],
@@ -120,41 +245,52 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(25, 20, 25, 15),
       child: Row(
         children: [
-          StreamBuilder<DocumentSnapshot>(
-            stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
-            builder: (context, snapshot) {
-              String? imageUrl;
-              if (snapshot.hasData && snapshot.data!.exists) {
-                imageUrl = (snapshot.data!.data() as Map<String, dynamic>)['User_image_url'];
-              }
-              return Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppConstants.primaryColor, width: 2)),
-                child: CircleAvatar(
-                  backgroundColor: Colors.white,
-                  backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
-                  child: imageUrl == null ? const Icon(Icons.person, color: AppConstants.primaryColor) : null,
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 15),
-          Expanded(
+          GestureDetector(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfileScreen())),
             child: StreamBuilder<DocumentSnapshot>(
               stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
               builder: (context, snapshot) {
-                String userName = appProvider.translate('กำลังโหลด...', 'Loading...');
+                String? imageUrl;
                 if (snapshot.hasData && snapshot.data!.exists) {
-                  var data = snapshot.data!.data() as Map<String, dynamic>;
-                  userName = data['User_name'] ?? appProvider.translate('ผู้ใช้ทั่วไป', 'General User');
+                  imageUrl = (snapshot.data!.data() as Map<String, dynamic>)['User_image_url'];
                 }
-                return Text(
-                  userName, 
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                return Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppConstants.primaryColor, width: 2)),
+                  child: CircleAvatar(
+                    backgroundColor: Colors.white,
+                    backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
+                    child: imageUrl == null ? const Icon(Icons.person, color: AppConstants.primaryColor) : null,
+                  ),
                 );
               },
+            ),
+          ),
+          const SizedBox(width: 15),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfileScreen())),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  StreamBuilder<DocumentSnapshot>(
+                    stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
+                    builder: (context, snapshot) {
+                      String userName = appProvider.translate('กำลังโหลด...', 'Loading...');
+                      if (snapshot.hasData && snapshot.data!.exists) {
+                        var data = snapshot.data!.data() as Map<String, dynamic>;
+                        userName = data['User_name'] ?? appProvider.translate('ผู้ใช้ทั่วไป', 'General User');
+                      }
+                      return Text(
+                        userName, 
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).textTheme.bodyLarge?.color),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           Container(
@@ -215,12 +351,18 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.all(25.0),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppConstants.primaryColor, AppConstants.accentColor], 
+          colors: [AppConstants.primaryColor, const Color(0xFF10B981)], // Cyan to Emerald
           begin: Alignment.topLeft, 
           end: Alignment.bottomRight
         ),
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: AppConstants.primaryColor.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+        boxShadow: [
+          BoxShadow(
+            color: AppConstants.primaryColor.withOpacity(0.3), 
+            blurRadius: 20, 
+            offset: const Offset(0, 10)
+          )
+        ],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -228,8 +370,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(appProvider.translate('ยอดเงินคงเหลือ', 'Remaining Balance'), style: const TextStyle(fontSize: 14, color: Colors.white70)),
-              const SizedBox(height: 5),
+              Text(
+                appProvider.translate('ยอดเงินคงเหลือ', 'Remaining Balance'), 
+                style: const TextStyle(fontSize: 14, color: Colors.white70, fontWeight: FontWeight.w500)
+              ),
+              const SizedBox(height: 8),
               StreamBuilder<DocumentSnapshot>(
                 stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
                 builder: (context, snapshot) {
@@ -238,19 +383,28 @@ class _HomeScreenState extends State<HomeScreen> {
                     var data = snapshot.data!.data() as Map<String, dynamic>;
                     balance = data['User_balance']?.toString() ?? '0';
                   }
-                  return Text('฿ $balance', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white));
+                  return Text(
+                    '฿ $balance', 
+                    style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: 1)
+                  );
                 },
               ),
             ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white, 
-              foregroundColor: AppConstants.primaryColor, 
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TopupScreen())),
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                child: Text(
+                  appProvider.translate('+ เติมเงิน', '+ Top-up'), 
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppConstants.primaryColor)
+                ),
+              ),
             ),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TopupScreen())),
-            child: Text(appProvider.translate('+ เติมเงิน', '+ Top-up'), style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -263,11 +417,21 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(appProvider.translate('เลือกหอพัก', 'Select Dormitory'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(
+            appProvider.translate('เลือกหอพัก', 'Select Dormitory'), 
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+          ),
           if (_currentPosition == null)
-            const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
           else
-            const Icon(Icons.my_location, color: AppConstants.primaryColor, size: 20),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppConstants.primaryColor.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.my_location, color: AppConstants.primaryColor, size: 18),
+            ),
         ],
       ),
     );
@@ -288,9 +452,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.domain_disabled, size: 64, color: Colors.grey.shade400),
+                  Icon(Icons.domain_disabled, size: 64, color: Colors.grey.shade300),
                   const SizedBox(height: 16),
-                  Text(appProvider.translate('ไม่มีข้อมูลหอพักในขณะนี้', 'No dormitory data at the moment'), style: const TextStyle(color: Colors.grey, fontSize: 16)),
+                  Text(appProvider.translate('ไม่มีข้อมูลหอพักในขณะนี้', 'No dormitory data'), style: const TextStyle(color: Colors.grey, fontSize: 16)),
                 ],
               ),
             ),
@@ -312,12 +476,13 @@ class _HomeScreenState extends State<HomeScreen> {
         }
 
         return SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 25.0),
+          padding: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 10),
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
                 var dormData = dorms[index].data() as Map<String, dynamic>;
                 String dormName = dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
+                String imageUrl = dormData['Dormitory_image_url'] ?? '';
                 double lat = double.tryParse(dormData['Dormitory_lat']?.toString() ?? '0') ?? 0;
                 double lng = double.tryParse(dormData['Dormitory_lng']?.toString() ?? '0') ?? 0;
 
@@ -331,90 +496,93 @@ class _HomeScreenState extends State<HomeScreen> {
                   ); 
                 }
 
-                return InkWell(
-                  onTap: () => Navigator.push(
-                    context, 
-                    MaterialPageRoute(builder: (context) => DormitoryDetailScreen(
-                      dormName: dormName, 
-                      dormId: dorms[index].id, 
-                      lat: lat, 
-                      lng: lng
-                    ))
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: BoxDecoration(
-                      border: Border(bottom: BorderSide(color: Colors.grey.shade200)), // เส้นคั่นบางๆ ด้านล่าง
+                // แก้ไขตั้งแต่ตรงนี้ครับ
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8.0),
+                  child: InkWell(
+                    onTap: () => Navigator.push(
+                      context, 
+                      MaterialPageRoute(builder: (context) => DormitoryDetailScreen(
+                        dormName: dormName, 
+                        dormId: dorms[index].id, 
+                        lat: lat, 
+                        lng: lng,
+                        imageUrl: imageUrl,
+                      ))
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // 🌟 ฝั่งซ้าย: รูปภาพหอพักแบบคลีนๆ
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            width: 110,
-                            height: 110,
-                            color: Colors.blue.withOpacity(0.05),
-                            child: dormData['Dormitory_image_url'] != null
-                                ? CachedNetworkImage(
-                                    imageUrl: dormData['Dormitory_image_url'],
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) => Container(
-                                      color: Colors.grey.shade100,
-                                      child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                    ),
-                                    errorWidget: (context, url, error) => Container(
-                                      color: Colors.grey.shade100,
-                                      child: const Icon(Icons.domain, size: 40, color: Colors.grey),
-                                    ),
-                                  )
-                                : Container(
-                                    color: Colors.grey.shade100,
-                                    child: const Icon(Icons.domain, size: 40, color: Colors.grey),
-                                  ),
-                          ),
-                        ),
-                        
-                        const SizedBox(width: 12), // ระยะห่างระหว่างรูปกับข้อความ
-
-                        // 🌟 ฝั่งขวา: รายละเอียด (ชื่อ และ ระยะทาง)
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // ชื่อหอพัก + ไอคอน 3 จุด
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      dormName, 
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const Icon(Icons.more_vert, size: 20, color: Colors.grey),
-                                ],
+                    child: Container(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        border: Border(bottom: BorderSide(color: Colors.grey.shade200)), // เส้นคั่นบางๆ
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // 🌟 ฝั่งซ้าย: รูปภาพหอพัก
+                          Hero(
+                            tag: 'dorm_image_${dorms[index].id}',
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Container(
+                                width: 110,
+                                height: 110,
+                                color: Colors.grey.shade100,
+                                child: imageUrl.isNotEmpty
+                                    ? CachedNetworkImage(
+                                        imageUrl: imageUrl,
+                                        fit: BoxFit.cover,
+                                        placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                        errorWidget: (context, url, error) => const Icon(Icons.domain, size: 40, color: Colors.grey),
+                                      )
+                                    : const Icon(Icons.domain, size: 40, color: Colors.grey),
                               ),
-                              const SizedBox(height: 8),
-
-                              // ระยะทาง
-                              Row(
-                                children: [
-                                  const Icon(Icons.location_on, size: 14, color: Colors.grey),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    distanceText.isNotEmpty ? distanceText : 'กำลังคำนวณระยะทาง...', 
-                                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13)
-                                  ),
-                                ],
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                          
+                          const SizedBox(width: 16), // ระยะห่างระหว่างรูปกับข้อความ
+
+                          // 🌟 ฝั่งขวา: รายละเอียดข้อความ
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 4),
+                                // ชื่อหอพัก
+                                Text(
+                                  dormName, 
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold, 
+                                    fontSize: 17, 
+                                    letterSpacing: -0.5
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 12),
+                                // ระยะทาง
+                                if (distanceText.isNotEmpty)
+                                  Row(
+                                    children: [
+                                      Icon(Icons.location_on_rounded, size: 14, color: AppConstants.primaryColor),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        distanceText, 
+                                        style: TextStyle(
+                                          color: Colors.grey.shade600, 
+                                          fontSize: 13, 
+                                          fontWeight: FontWeight.w500
+                                        )
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                          
+                          // ไอคอนจุด 3 จุด (Optional: ถ้าไม่ชอบเอาออกได้ครับ)
+                          
+                        ],
+                      ),
                     ),
                   ),
                 );

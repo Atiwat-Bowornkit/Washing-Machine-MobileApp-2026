@@ -10,8 +10,19 @@ class AppConstants {
   static const String colNotification = 'NOTIFICATION';
   static const String colReport = 'REPORT';
 
-  // App Colors
-  static const Color primaryColor = Color(0xFF1D4ED8); // blue-700
-  static const Color accentColor = Color(0xFF60A5FA);  // blue-400
-  static const Color backgroundColor = Color(0xFFF8FAFC);
+  // App Colors - Professional Clean Theme
+  static const Color primaryColor = Color(0xFF0891B2); // Cyan 600
+  static const Color accentColor = Color(0xFF22D3EE);  // Cyan 400
+  static const Color successColor = Color(0xFF22C55E); // Green 500
+  static const Color warningColor = Color(0xFFF59E0B); // Amber 500
+  static const Color errorColor = Color(0xFFEF4444);   // Red 500
+  
+  static const Color backgroundColor = Color(0xFFF8FAFC); // Slate 50
+  static const Color surfaceColor = Colors.white;
+  static const Color darkBackgroundColor = Color(0xFF0F172A); // Slate 900
+  static const Color darkSurfaceColor = Color(0xFF1E293B);    // Slate 800
+
+  // Standard Spacing
+  static const double padding = 20.0;
+  static const double borderRadius = 20.0;
 }
