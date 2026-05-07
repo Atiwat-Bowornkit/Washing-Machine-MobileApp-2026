@@ -331,52 +331,90 @@ class _HomeScreenState extends State<HomeScreen> {
                   ); 
                 }
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 15),
-                  elevation: 0,
-                  color: Theme.of(context).cardColor,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(15),
-                    leading: Container(
-                      width: 55,
-                      height: 55,
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.1), 
-                        borderRadius: BorderRadius.circular(15),
-                        image: dormData['Dormitory_image_url'] != null
-                            ? DecorationImage(
-                                image: CachedNetworkImageProvider(dormData['Dormitory_image_url']),
-                                fit: BoxFit.cover,
-                              )
-                            : null,
-                      ),
-                      child: dormData['Dormitory_image_url'] == null
-                          ? const Icon(Icons.domain, color: AppConstants.primaryColor)
-                          : null,
+                return InkWell(
+                  onTap: () => Navigator.push(
+                    context, 
+                    MaterialPageRoute(builder: (context) => DormitoryDetailScreen(
+                      dormName: dormName, 
+                      dormId: dorms[index].id, 
+                      lat: lat, 
+                      lng: lng
+                    ))
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      border: Border(bottom: BorderSide(color: Colors.grey.shade200)), // เส้นคั่นบางๆ ด้านล่าง
                     ),
-                    title: Text(dormName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    subtitle: distanceText.isNotEmpty 
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 6.0),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.location_on, size: 14, color: Colors.grey),
-                                const SizedBox(width: 4),
-                                Text(distanceText, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-                              ],
-                            ),
-                          ) 
-                        : null,
-                    trailing: Icon(Icons.arrow_forward_ios, size: 16, color: Colors.grey.shade400),
-                    onTap: () => Navigator.push(
-                      context, 
-                      MaterialPageRoute(builder: (context) => DormitoryDetailScreen(
-                        dormName: dormName, 
-                        dormId: dorms[index].id, 
-                        lat: lat, 
-                        lng: lng
-                      ))
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 🌟 ฝั่งซ้าย: รูปภาพหอพักแบบคลีนๆ
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            width: 110,
+                            height: 110,
+                            color: Colors.blue.withOpacity(0.05),
+                            child: dormData['Dormitory_image_url'] != null
+                                ? CachedNetworkImage(
+                                    imageUrl: dormData['Dormitory_image_url'],
+                                    fit: BoxFit.cover,
+                                    placeholder: (context, url) => Container(
+                                      color: Colors.grey.shade100,
+                                      child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                                    ),
+                                    errorWidget: (context, url, error) => Container(
+                                      color: Colors.grey.shade100,
+                                      child: const Icon(Icons.domain, size: 40, color: Colors.grey),
+                                    ),
+                                  )
+                                : Container(
+                                    color: Colors.grey.shade100,
+                                    child: const Icon(Icons.domain, size: 40, color: Colors.grey),
+                                  ),
+                          ),
+                        ),
+                        
+                        const SizedBox(width: 12), // ระยะห่างระหว่างรูปกับข้อความ
+
+                        // 🌟 ฝั่งขวา: รายละเอียด (ชื่อ และ ระยะทาง)
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // ชื่อหอพัก + ไอคอน 3 จุด
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      dormName, 
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const Icon(Icons.more_vert, size: 20, color: Colors.grey),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+
+                              // ระยะทาง
+                              Row(
+                                children: [
+                                  const Icon(Icons.location_on, size: 14, color: Colors.grey),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    distanceText.isNotEmpty ? distanceText : 'กำลังคำนวณระยะทาง...', 
+                                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13)
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );
