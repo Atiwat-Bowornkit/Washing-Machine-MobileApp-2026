@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'; 
 import 'package:provider/provider.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'firebase_options.dart'; 
 import 'auth_screens.dart';
 import 'auth_gate.dart';
@@ -13,9 +14,16 @@ import 'constants.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
+  try {
+    await dotenv.load(fileName: ".env");
+    print("🌍 Environment Variables loaded successfully");
+  } catch (e) {
+    print("⚠️ Warning: Could not load .env file: $e");
+  }
+
   await Supabase.initialize(
-    url: 'https://wiihkergvpvdjchiiklm.supabase.co',       
-    anonKey: 'sb_publishable_EQ_OVkp43qqvimrXdgJuhA_jodUA1Jm', 
+    url: dotenv.get('SUPABASE_URL', fallback: 'https://wiihkergvpvdjchiiklm.supabase.co'),       
+    anonKey: dotenv.get('SUPABASE_ANON_KEY', fallback: ''), 
   );
 
   try {

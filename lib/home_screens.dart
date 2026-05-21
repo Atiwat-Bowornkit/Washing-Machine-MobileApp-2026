@@ -14,6 +14,7 @@ import 'constants.dart';
 import 'app_provider.dart';
 import 'wash_screen.dart';
 import 'history_screens.dart';
+import 'all_dormitories_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -135,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                         SizedBox(
-                          height: 160, 
+                          height: 200, 
                           child: ListView.builder(
                             scrollDirection: Axis.horizontal,
                             itemCount: activeMachines.length,
@@ -150,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               Timestamp? finishTimestamp = data['Washer_finish_time'];
 
                               return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                                 child: InkWell(
                                   onTap: () {
                                     Navigator.push(
@@ -168,52 +169,90 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                     );
                                   },
-                                  borderRadius: BorderRadius.circular(28),
+                                  borderRadius: BorderRadius.circular(32),
                                   child: Container(
-                                    width: 300,
-                                    padding: const EdgeInsets.all(24),
+                                    width: 310,
                                     decoration: BoxDecoration(
                                       gradient: const LinearGradient(
-                                        colors: [AppConstants.primaryColor, AppConstants.accentColor], 
+                                        colors: [AppConstants.primaryColor, Color(0xFF0EA5E9)], 
                                         begin: Alignment.topLeft, 
                                         end: Alignment.bottomRight
                                       ),
-                                      borderRadius: BorderRadius.circular(28),
+                                      borderRadius: BorderRadius.circular(32),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: AppConstants.primaryColor.withOpacity(0.3), 
-                                          blurRadius: 15, 
-                                          offset: const Offset(0, 8)
+                                          color: AppConstants.primaryColor.withOpacity(0.4), 
+                                          blurRadius: 20, 
+                                          offset: const Offset(0, 10)
                                         )
                                       ],
                                     ),
-                                    child: Row(
+                                    child: Stack(
                                       children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(14),
-                                          decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
-                                          child: const Icon(Icons.sync_rounded, color: Colors.white, size: 32),
+                                        // 🎨 Background Decorative Circles
+                                        Positioned(
+                                          right: -20, top: -20,
+                                          child: CircleAvatar(radius: 60, backgroundColor: Colors.white.withOpacity(0.08)),
                                         ),
-                                        const SizedBox(width: 20),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                        Padding(
+                                          padding: const EdgeInsets.all(24),
+                                          child: Row(
                                             children: [
-                                              Text(
-                                                washerName, 
-                                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
+                                              // 🌀 Washing Icon with spinning-like feel
+                                              Container(
+                                                padding: const EdgeInsets.all(16),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white.withOpacity(0.2),
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+                                                ),
+                                                child: const Icon(Icons.sync_rounded, color: Colors.white, size: 36),
                                               ),
-                                              const SizedBox(height: 4),
-                                              Text(
-                                                appProvider.translate('กำลังทำงาน • เหลือเวลา', 'In progress • Time left'), 
-                                                style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12, fontWeight: FontWeight.w500)
+                                              const SizedBox(width: 20),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  children: [
+                                                    Text(
+                                                      washerName, 
+                                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Row(
+                                                      children: [
+                                                        Icon(Icons.location_on_rounded, color: Colors.white.withOpacity(0.8), size: 12),
+                                                        const SizedBox(width: 4),
+                                                        Expanded(
+                                                          child: Text(
+                                                            location, 
+                                                            style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w500),
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                      decoration: BoxDecoration(
+                                                        color: Colors.black.withOpacity(0.1),
+                                                        borderRadius: BorderRadius.circular(8),
+                                                      ),
+                                                      child: Text(
+                                                        appProvider.translate('กำลังทำงาน', 'In Progress'), 
+                                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    if (finishTimestamp != null)
+                                                      LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
+                                                    else
+                                                      const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32)),
+                                                  ],
+                                                ),
                                               ),
-                                              const SizedBox(height: 2),
-                                              if (finishTimestamp != null)
-                                                LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
-                                              else
-                                                const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28)),
                                             ],
                                           ),
                                         ),
@@ -421,17 +460,40 @@ class _HomeScreenState extends State<HomeScreen> {
             appProvider.translate('เลือกหอพัก', 'Select Dormitory'), 
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: -0.5)
           ),
-          if (_currentPosition == null)
-            const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-          else
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppConstants.primaryColor.withOpacity(0.1),
-                shape: BoxShape.circle,
+          Row(
+            children: [
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => AllDormitoriesScreen(currentPosition: _currentPosition),
+                    ),
+                  );
+                },
+                child: Text(
+                  appProvider.translate('ดูทั้งหมด', 'See All'),
+                  style: const TextStyle(
+                    color: AppConstants.primaryColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
               ),
-              child: const Icon(Icons.my_location, color: AppConstants.primaryColor, size: 18),
-            ),
+              const SizedBox(width: 8),
+              if (_currentPosition == null)
+                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              else
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppConstants.primaryColor.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.my_location, color: AppConstants.primaryColor, size: 18),
+                ),
+            ],
+          ),
         ],
       ),
     );

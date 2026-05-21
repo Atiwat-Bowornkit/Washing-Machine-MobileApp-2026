@@ -40,6 +40,23 @@
 - [ ] **UI Enhancements**: เพิ่ม Animation, และ Dark Mode
 
 ## 📝 บันทึกกิจกรรม (Activity Log)
+- **21 พฤษภาคม 2026**:
+    - [x] **Security & Config**:
+        - ย้าย Credentials ของ Supabase (URL/Anon Key) ไปไว้ในไฟล์ `.env` โดยใช้ `flutter_dotenv` เพื่อความปลอดภัย
+        - อัปเดต `.gitignore` เพื่อป้องกันการรั่วไหลของไฟล์ความลับ
+    - [x] **Logic Enhancements**:
+        - เปลี่ยนระบบ Timer ใน `WashScreen` ให้เป็น Dynamic โดยดึงจากฟิลด์ `Washer_duration` ใน Firestore แทนค่าคงที่
+        - ปรับปรุงการอ่านข้อมูลตัวเลขจาก Firestore ให้รองรับทั้ง `int64` และ `double` อย่างถูกต้องแม่นยำ
+        - เพิ่มแพ็กเกจ `intl` เพื่อจัดการรูปแบบวันที่และเวลาให้เป็นสากลและอ่านง่าย
+    - [x] **New Features & UI/UX (Pro-Max Refinement)**:
+        - **AllDormitoriesScreen**: เพิ่มหน้าแสดงรายการหอพักทั้งหมดพร้อมระบบ Search และการเรียงตามระยะทาง
+        - **Map Improvements**: 
+            - เปลี่ยนหมุดแผนที่ให้เป็นป้ายชื่อหอพัก (Custom Label Pins) ที่วาดผ่าน Canvas
+            - เพิ่ม Modal Bottom Sheet แสดงข้อมูลหอพักเบื้องต้นเมื่อกดที่หมุด
+        - **History Details**: เพิ่มแผ่นพับรายละเอียดประวัติการใช้งานสไตล์ "ตั๋วใบเสร็จ" (Ticket Detail Look)
+        - **Active Machines UI**: ปรับโฉมการ์ดเครื่องที่กำลังทำงานให้สวยงามสไตล์ Otteri ด้วยพรีเมียม Gradient และไอคอนเคลื่อนไหว
+        - **Bug Fix**: แก้ไขปัญหา UI Overflow (Bottom overflowed) ในหน้า Home และประวัติ โดยการขยายความสูงและปรับ Layout ให้ยืดหยุ่น
+
 - **7 พฤษภาคม 2026**:
     - [x] ปรับปรุงการนำทางในหน้า `HomeScreen`:
         - ทำให้ไอคอนโปรไฟล์ (Avatar) และชื่อผู้ใช้ใน Header สามารถกดเพื่อไปยังหน้า `ProfileScreen` ได้โดยตรง

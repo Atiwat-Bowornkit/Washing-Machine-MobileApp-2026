@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'dormitory_detail_screen.dart';
 import 'navbar.dart';
 import 'constants.dart';
@@ -58,14 +62,16 @@ class _MapScreenState extends State<MapScreen> {
       String name = data['Dormitory_name'] ?? 'Dormitory';
 
       if (lat != 0 && lng != 0) {
+        // Create custom marker icon with name
+        final markerIcon = await _getCustomMarker(name);
+
         _markers.add(
           Marker(
             markerId: MarkerId(doc.id),
             position: LatLng(lat, lng),
-            infoWindow: InfoTitle(name: name, docId: doc.id, lat: lat, lng: lng),
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+            icon: markerIcon,
             onTap: () {
-               // Optional: Show detail card or navigate
+              _showDormitoryDetail(data, doc.id);
             }
           ),
         );
@@ -74,8 +80,173 @@ class _MapScreenState extends State<MapScreen> {
     if (mounted) setState(() {});
   }
 
-  // Helper method to create InfoWindow manually if needed, but standard Marker.infoWindow is used here
-  // Customizing InfoWindow requires more complex logic, so we keep it simple for now.
+  // 🎨 Function to create a beautiful marker with text
+  Future<BitmapDescriptor> _getCustomMarker(String title) async {
+    final ui.PictureRecorder pictureRecorder = ui.PictureRecorder();
+    final Canvas canvas = Canvas(pictureRecorder);
+    
+    const double width = 300.0;
+    const double height = 120.0;
+    const double radius = 20.0;
+    
+    // Draw Background Label (Rounded Rect)
+    final Paint paint = Paint()..color = AppConstants.primaryColor;
+    final RRect rrect = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(0, 0, width, 80),
+      const Radius.circular(radius),
+    );
+    canvas.drawRRect(rrect, paint);
+
+    // Draw triangle pointer at bottom
+    final Path path = Path();
+    path.moveTo(width / 2 - 15, 80);
+    path.lineTo(width / 2, 105);
+    path.lineTo(width / 2 + 15, 80);
+    path.close();
+    canvas.drawPath(path, paint);
+
+    // Add Text (Dormitory Name)
+    final TextPainter textPainter = TextPainter(
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      ellipsis: '...',
+    );
+    
+    textPainter.text = TextSpan(
+      text: title,
+      style: const TextStyle(
+        fontSize: 32.0,
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+    );
+    
+    textPainter.layout(minWidth: 0, maxWidth: width - 40);
+    textPainter.paint(
+      canvas,
+      Offset((width - textPainter.width) / 2, (80 - textPainter.height) / 2),
+    );
+
+    final ui.Image image = await pictureRecorder.endRecording().toImage(width.toInt(), height.toInt());
+    final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return BitmapDescriptor.fromBytes(byteData!.buffer.asUint8List());
+  }
+
+  void _showDormitoryDetail(Map<String, dynamic> data, String docId) {
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
+    String name = data['Dormitory_name'] ?? 'Unknown';
+    String imageUrl = data['Dormitory_image_url'] ?? '';
+    double lat = double.tryParse(data['Dormitory_lat']?.toString() ?? '0') ?? 0;
+    double lng = double.tryParse(data['Dormitory_lng']?.toString() ?? '0') ?? 0;
+
+    String distanceText = '';
+    if (_currentPosition != null && lat != 0 && lng != 0) {
+      double dist = Geolocator.distanceBetween(_currentPosition!.latitude, _currentPosition!.longitude, lat, lng);
+      distanceText = appProvider.translate(
+        'ประมาณ ${(dist / 1000).toStringAsFixed(1)} กม.',
+        'About ${(dist / 1000).toStringAsFixed(1)} km'
+      );
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        margin: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, -5))
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              children: [
+                Hero(
+                  tag: 'dorm_image_$docId',
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                    child: SizedBox(
+                      height: 150,
+                      width: double.infinity,
+                      child: imageUrl.isNotEmpty
+                          ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover)
+                          : Container(color: AppConstants.primaryColor.withOpacity(0.1), child: const Icon(Icons.domain, size: 50, color: Colors.grey)),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 15, right: 15,
+                  child: GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black.withOpacity(0.3),
+                      radius: 15,
+                      child: const Icon(Icons.close, color: Colors.white, size: 18),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
+                  const SizedBox(height: 8),
+                  if (distanceText.isNotEmpty)
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_rounded, size: 16, color: AppConstants.primaryColor),
+                        const SizedBox(width: 4),
+                        Text(distanceText, style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
+                      ],
+                    ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 55,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.primaryColor,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        elevation: 0,
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => DormitoryDetailScreen(
+                              dormName: name,
+                              dormId: docId,
+                              lat: lat,
+                              lng: lng,
+                              imageUrl: imageUrl,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Text(
+                        appProvider.translate('ดูรายละเอียดเครื่องซักผ้า', 'View Washing Machines'),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,13 +278,4 @@ class _MapScreenState extends State<MapScreen> {
       bottomNavigationBar: const CustomNavbar(selectedIndex: 1),
     );
   }
-}
-
-// Simple Helper to handle InfoWindow tapping (limited in standard GoogleMap marker)
-class InfoTitle extends InfoWindow {
-  InfoTitle({required String name, required String docId, required double lat, required double lng}) 
-    : super(
-        title: name,
-        snippet: 'กดเพื่อดูรายละเอียด', // Still hardcoded in standard snippet, better to use a custom panel
-      );
 }

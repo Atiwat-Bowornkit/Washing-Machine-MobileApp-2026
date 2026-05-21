@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'wash_screen.dart'; 
 import 'navbar.dart';
 import 'app_provider.dart';
@@ -39,7 +41,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(25, 20, 25, 15),
+                padding: const EdgeInsets.fromLTRB(25, 20, 25, 10),
                 child: Text(
                   appProvider.translate('กำลังดำเนินการ', 'In Progress'), 
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5)
@@ -100,7 +102,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final activeMachines = snapshot.data!.docs;
 
         return SizedBox(
-          height: 160, 
+          height: 200, 
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: activeMachines.length,
@@ -117,7 +119,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Timestamp? finishTimestamp = data['Washer_finish_time'];
 
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                 child: InkWell(
                   onTap: () {
                     Navigator.push(
@@ -135,52 +137,88 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     );
                   },
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(32),
                   child: Container(
-                    width: 300,
-                    padding: const EdgeInsets.all(24),
+                    width: 310,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [AppConstants.primaryColor, AppConstants.accentColor], 
+                        colors: [AppConstants.primaryColor, Color(0xFF0EA5E9)], 
                         begin: Alignment.topLeft, 
                         end: Alignment.bottomRight
                       ),
-                      borderRadius: BorderRadius.circular(28),
+                      borderRadius: BorderRadius.circular(32),
                       boxShadow: [
                         BoxShadow(
-                          color: AppConstants.primaryColor.withOpacity(0.3), 
-                          blurRadius: 15, 
-                          offset: const Offset(0, 8)
+                          color: AppConstants.primaryColor.withOpacity(0.4), 
+                          blurRadius: 20, 
+                          offset: const Offset(0, 10)
                         )
                       ],
                     ),
-                    child: Row(
+                    child: Stack(
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), shape: BoxShape.circle),
-                          child: const Icon(Icons.sync_rounded, color: Colors.white, size: 32),
+                        Positioned(
+                          right: -20, top: -20,
+                          child: CircleAvatar(radius: 60, backgroundColor: Colors.white.withOpacity(0.08)),
                         ),
-                        const SizedBox(width: 20),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
+                        Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Row(
                             children: [
-                              Text(
-                                washerName, 
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
+                                ),
+                                child: const Icon(Icons.sync_rounded, color: Colors.white, size: 36),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                appProvider.translate('กำลังทำงาน • เหลือเวลา', 'In progress • Time left'), 
-                                style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12, fontWeight: FontWeight.w500)
+                              const SizedBox(width: 20),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      washerName, 
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        Icon(Icons.location_on_rounded, color: Colors.white.withOpacity(0.8), size: 12),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            location, 
+                                            style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w500),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        appProvider.translate('กำลังทำงาน', 'In Progress'), 
+                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    if (finishTimestamp != null)
+                                      LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
+                                    else
+                                      const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32)),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(height: 2),
-                              if (finishTimestamp != null)
-                                LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
-                              else
-                                const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28)),
                             ],
                           ),
                         ),
@@ -237,7 +275,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
-                var data = historyDocs[index].data() as Map<String, dynamic>;
+                var doc = historyDocs[index];
+                var data = doc.data() as Map<String, dynamic>;
                 String washerName = data['Washer_name'] ?? appProvider.translate('เครื่องซักผ้า', 'Washing Machine');
                 int price = data['UsageHistory_price'] ?? 0;
                 Timestamp? timestamp = data['UsageHistory_timestamp'];
@@ -245,7 +284,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 String dateString = appProvider.translate('ไม่ระบุเวลา', 'Unknown time');
                 if (timestamp != null) {
                   DateTime dt = timestamp.toDate();
-                  dateString = '${dt.day}/${dt.month}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+                  dateString = DateFormat('dd MMM yyyy HH:mm').format(dt);
                 }
 
                 return Container(
@@ -262,33 +301,47 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       )
                     ],
                   ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                    leading: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppConstants.successColor.withOpacity(0.1), 
-                        borderRadius: BorderRadius.circular(16)
-                      ),
-                      child: const Icon(Icons.check_circle_rounded, color: AppConstants.successColor),
-                    ),
-                    title: Text(
-                      appProvider.translate('ซักผ้าสำเร็จ', 'Washing Successful'), 
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: -0.5)
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
+                  child: InkWell(
+                    onTap: () => _showHistoryDetail(context, data, doc.id, appProvider),
+                    borderRadius: BorderRadius.circular(24),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                       child: Row(
                         children: [
-                          Icon(Icons.calendar_today_rounded, size: 12, color: Colors.grey.shade400),
-                          const SizedBox(width: 4),
-                          Text(dateString, style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.w500)),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppConstants.successColor.withOpacity(0.1), 
+                              borderRadius: BorderRadius.circular(16)
+                            ),
+                            child: const Icon(Icons.check_circle_rounded, color: AppConstants.successColor),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  appProvider.translate('ซักผ้าสำเร็จ', 'Washing Successful'), 
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: -0.5)
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(Icons.calendar_today_rounded, size: 12, color: Colors.grey.shade400),
+                                    const SizedBox(width: 4),
+                                    Text(dateString, style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.w500)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '-฿$price', 
+                            style: const TextStyle(color: AppConstants.errorColor, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
+                          ),
                         ],
                       ),
-                    ),
-                    trailing: Text(
-                      '-฿$price', 
-                      style: const TextStyle(color: AppConstants.errorColor, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
                     ),
                   ),
                 );
@@ -298,6 +351,98 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _showHistoryDetail(BuildContext context, Map<String, dynamic> data, String docId, AppProvider appProvider) {
+    Timestamp? timestamp = data['UsageHistory_timestamp'];
+    String fullDate = '';
+    if (timestamp != null) {
+      fullDate = DateFormat('dd MMMM yyyy, HH:mm:ss').format(timestamp.toDate());
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          ),
+          padding: const EdgeInsets.all(30),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+              const SizedBox(height: 25),
+              Text(appProvider.translate('รายละเอียดการใช้งาน', 'Usage Details'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
+              const SizedBox(height: 30),
+              
+              // Ticket Look
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                ),
+                child: Column(
+                  children: [
+                    _buildDetailRow(appProvider.translate('สถานะ', 'Status'), appProvider.translate('สำเร็จ', 'Completed'), isSuccess: true),
+                    const Divider(height: 30),
+                    _buildDetailRow(appProvider.translate('เครื่องซักผ้า', 'Machine'), data['Washer_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown')),
+                    const SizedBox(height: 15),
+                    _buildDetailRow(appProvider.translate('เวลาที่ทำรายการ', 'Date/Time'), fullDate),
+                    const SizedBox(height: 15),
+                    _buildDetailRow(appProvider.translate('รหัสอ้างอิง', 'Transaction ID'), docId.toUpperCase(), isSmall: true),
+                    const Divider(height: 30),
+                    _buildDetailRow(appProvider.translate('ยอดชำระ', 'Total Amount'), '฿${data['UsageHistory_price'] ?? 0}', isBold: true, color: AppConstants.primaryColor),
+                  ],
+                ),
+              ),
+              
+              const SizedBox(height: 30),
+              SizedBox(
+                width: double.infinity,
+                height: 60,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppConstants.primaryColor,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                    elevation: 0,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(appProvider.translate('ปิด', 'Close'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value, {bool isSuccess = false, bool isBold = false, bool isSmall = false, Color? color}) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(color: Colors.grey.shade500, fontSize: 14, fontWeight: FontWeight.w500)),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: isSmall ? 12 : 15,
+              fontWeight: isBold || isSuccess ? FontWeight.bold : FontWeight.w600,
+              color: isSuccess ? AppConstants.successColor : color ?? (isSmall ? Colors.grey : null),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -353,7 +498,7 @@ class _LiveCountdownTextState extends State<LiveCountdownText> {
   Widget build(BuildContext context) {
     return Text(
       _displayTime, 
-      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 28, letterSpacing: -1),
+      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32, letterSpacing: -1),
     );
   }
 }

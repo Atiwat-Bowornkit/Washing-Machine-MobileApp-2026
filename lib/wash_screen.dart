@@ -37,16 +37,41 @@ class _WashScreenState extends State<WashScreen> {
   bool _isWashing = false;
   Timer? _timer;
   
-  final int _totalSeconds = 20; 
-  int _remainingSeconds = 20; 
+  int _totalSeconds = 1800; // Default 30 minutes
+  int _remainingSeconds = 1800; 
 
   final User? currentUser = FirebaseAuth.instance.currentUser;
 
   @override
   void initState() {
     super.initState();
+    _fetchWasherDuration();
     if (widget.initialStatus == 'busy' && widget.initialFinishTime != null) {
       _startTicking(widget.initialFinishTime!.toDate());
+    }
+  }
+
+  Future<void> _fetchWasherDuration() async {
+    try {
+      DocumentSnapshot doc = await FirebaseFirestore.instance
+          .collection(AppConstants.colWasher)
+          .doc(widget.washerId)
+          .get();
+      
+      if (doc.exists && mounted) {
+        var data = doc.data() as Map<String, dynamic>;
+        var durationData = data['Washer_duration'] ?? 30;
+        int durationMinutes = (durationData is num) ? durationData.toInt() : 30;
+        
+        setState(() {
+          _totalSeconds = durationMinutes * 60;
+          if (!_isWashing) {
+            _remainingSeconds = _totalSeconds;
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Error fetching duration: $e');
     }
   }
 
@@ -66,7 +91,18 @@ class _WashScreenState extends State<WashScreen> {
   Future<void> _processPaymentAndStart() async {
     if (currentUser == null) return;
     try {
-      DateTime finishTime = DateTime.now().add(const Duration(seconds: 20)); 
+      // Fetch fresh duration just before starting
+      DocumentSnapshot washerDoc = await FirebaseFirestore.instance
+          .collection(AppConstants.colWasher)
+          .doc(widget.washerId)
+          .get();
+      
+      int durationMinutes = 30;
+      if (washerDoc.exists) {
+        durationMinutes = int.tryParse((washerDoc.data() as Map<String, dynamic>)['Washer_duration']?.toString() ?? '30') ?? 30;
+      }
+
+      DateTime finishTime = DateTime.now().add(Duration(minutes: durationMinutes)); 
       Timestamp finishTimestamp = Timestamp.fromDate(finishTime);
 
       DocumentReference userRef = FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser!.uid);
@@ -110,6 +146,9 @@ class _WashScreenState extends State<WashScreen> {
         });
       });
 
+      setState(() {
+        _totalSeconds = durationMinutes * 60;
+      });
       _startTicking(finishTime);
 
       final appProvider = Provider.of<AppProvider>(context, listen: false);
@@ -168,12 +207,8 @@ class _WashScreenState extends State<WashScreen> {
     
     setState(() {
       _isWashing = true;
-      int secondsLeft = finishAt.difference(DateTime.now()).inSeconds;
-      if (secondsLeft >= 18 && secondsLeft <= 20) {
-        _remainingSeconds = 20;
-      } else {
-        _remainingSeconds = secondsLeft;
-      }
+      _remainingSeconds = finishAt.difference(DateTime.now()).inSeconds;
+      if (_remainingSeconds < 0) _remainingSeconds = 0;
     });
     
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
