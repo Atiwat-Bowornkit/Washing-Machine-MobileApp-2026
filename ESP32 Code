@@ -3,66 +3,63 @@
 #include <Firebase_ESP_Client.h>
 #include "addons/TokenHelper.h"
 
-// 🌟 ตรวจสอบ SSID และ Password ให้ถูกต้อง
+// 🌟 ตั้งค่า WiFi
 #define WIFI_SSID "Ruri"
 #define WIFI_PASSWORD "123456789"
 
-// 🌟 ตรวจสอบ PROJECT_ID และ API_KEY ให้ตรงกับ Firebase Console
+// 🌟 ตั้งค่า Firebase (ตรงกับ Flutter)
 #define PROJECT_ID "washing-machine-web"
 #define API_KEY "AIzaSyAdnBsd17dr8ZzckKRkPZdBTjNOu9_dqTI"
 
-const int relayPower = 33; // คุมปุ่ม Power (ขา 33)
-const int relayStart = 32; // คุมปุ่ม Start (ขา 32)
+// 🌟 ระบุไอดีเครื่องซักผ้าให้ตรงกับ Firestore
+const String WASHER_ID = "9RQXPbPJWmp9GGpsFQUw"; 
+
+const int relayPower = 33; 
+const int relayStart = 32; 
 
 unsigned long dataMillis = 0;
-unsigned long startWorkingMillis = 0;
-bool isWorking = false;
-const unsigned long workDuration = 20000; // 20 วินาที
+bool isMachineRunning = false;
 
 FirebaseData fbdo;
 FirebaseAuth auth;
 FirebaseConfig config;
 
+// ลำดับการกดปุ่มทางกายภาพ
 void performStartSequence() {
-  Serial.println(">>> EXECUTE: POWER ON (33)");
+  Serial.println(">>> [Action] Power ON");
   digitalWrite(relayPower, HIGH); delay(600); digitalWrite(relayPower, LOW);  
-  delay(1200); // รอเครื่องบูต
-  Serial.println(">>> EXECUTE: START (32)");
+  delay(1500); // รอเครื่องบูต
+  Serial.println(">>> [Action] Start Cycle");
   digitalWrite(relayStart, HIGH); delay(600); digitalWrite(relayStart, LOW); 
 }
 
 void performStopSequence() {
-  Serial.println(">>> EXECUTE: STOP (32)");
+  Serial.println(">>> [Action] Emergency Stop / Power OFF");
   digitalWrite(relayStart, HIGH); delay(600); digitalWrite(relayStart, LOW); 
   delay(1000);
-  Serial.println(">>> EXECUTE: POWER OFF (33)");
   digitalWrite(relayPower, HIGH); delay(600); digitalWrite(relayPower, LOW);  
 }
 
 void setup() {
   Serial.begin(115200);
-  
   pinMode(relayPower, OUTPUT);
   pinMode(relayStart, OUTPUT);
   digitalWrite(relayPower, LOW);
   digitalWrite(relayStart, LOW);
 
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  Serial.print("Connecting WiFi");
+  Serial.print("Connecting to WiFi");
   while (WiFi.status() != WL_CONNECTED) {
     Serial.print(".");
     delay(500);
   }
-  Serial.println("\nWiFi Connected Success!");
+  Serial.println("\n✅ WiFi Connected!");
 
   config.api_key = API_KEY;
   config.token_status_callback = tokenStatusCallback;
 
-  Serial.print("Firebase Authenticating... ");
   if (Firebase.signUp(&config, &auth, "", "")) {
-    Serial.println("Success!");
-  } else {
-    Serial.printf("Failed: %s\n", config.signer.signupError.message.c_str());
+    Serial.println("✅ Firebase Authenticated");
   }
 
   Firebase.begin(&config, &auth);
@@ -70,67 +67,55 @@ void setup() {
 }
 
 void loop() {
-  // 1. ระบบ Auto-stop ภายในบอร์ด
-  if (isWorking && (millis() - startWorkingMillis >= workDuration)) {
-    Serial.println("⏰ [Timer] Work Finished (20s) -> Stopping...");
-    performStopSequence();
-    isWorking = false;
-
-    String documentPath = "WASHER/9RQXPbPJWmp9GGpsFQUw";
-    FirebaseJson updateData;
-    updateData.set("fields/Washer_command/integerValue", 0);
-    updateData.set("fields/Washer_status/stringValue", "ready");
-    
-    if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), "Washer_command,Washer_status")) {
-      Serial.println("✅ Status updated to 'ready'");
-    }
-  }
-
-  // 2. ตรวจสอบคำสั่งจาก Firestore ทุกๆ 2 วินาที (เพื่อให้ไวขึ้น)
-  if (Firebase.ready() && (millis() - dataMillis > 2000 || dataMillis == 0)){
+  // ตรวจสอบคำสั่งจาก Firestore ทุกๆ 3 วินาที
+  if (Firebase.ready() && (millis() - dataMillis > 3000 || dataMillis == 0)){
     dataMillis = millis();
 
-    // 🌟 สำคัญ: ตรวจสอบว่า ID "9RQXPbPJWmp9GGpsFQUw" ตรงกับในระบบของคุณจริงหรือไม่
-    String documentPath = "WASHER/9RQXPbPJWmp9GGpsFQUw";
+    String documentPath = "WASHER/" + WASHER_ID;
     
-    if (Firebase.Firestore.getDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), "Washer_command")) {
+    // ดึงค่า Washer_command และ Washer_status
+    if (Firebase.Firestore.getDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), "Washer_command,Washer_status")) {
       FirebaseJson json;
       json.setJsonData(fbdo.payload());
       
-      FirebaseJsonData commandData;
+      FirebaseJsonData commandData, statusData;
       json.get(commandData, "fields/Washer_command/integerValue"); 
-      int currentCommand = commandData.intValue;
+      json.get(statusData, "fields/Washer_status/stringValue");
 
-      if (currentCommand == 1) {
-        Serial.println("🔔 [Command] Received: START (1)");
+      int currentCommand = commandData.intValue;
+      String currentStatus = statusData.stringValue;
+
+      // 📥 คำสั่งเริ่มทำงาน (Washer_command = 1)
+      if (currentCommand == 1 && currentStatus == "busy") {
+        Serial.println("🔔 [Command] Start Received");
         
-        // เคลียร์คำสั่งทันทีเพื่อป้องกันการทำงานซ้ำ
+        // อัปเดต Washer_command เป็น 0 เพื่อรับทราบคำสั่ง (Acknowledge)
+        // สถานะยังคงเป็น "busy" เพื่อให้ Flutter แสดงตัวนับเวลา
         FirebaseJson updateData;
         updateData.set("fields/Washer_command/integerValue", 0);
-        updateData.set("fields/Washer_status/stringValue", "in_use");
 
-        if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), "Washer_command,Washer_status")) {
-          Serial.println("✅ Command acknowledged. Starting machine...");
+        if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), "Washer_command")) {
+          Serial.println("✅ Acknowledged: Executing Hardware Sequence...");
           performStartSequence();
-          isWorking = true;
-          startWorkingMillis = millis(); 
+          isMachineRunning = true;
         }
       }
+      
+      // 📥 คำสั่งหยุดทำงาน หรือ เวลาหมด (Washer_command = 2)
       else if (currentCommand == 2) {
-        Serial.println("🔔 [Command] Received: STOP (2)");
+        Serial.println("🔔 [Command] Stop/Finish Received");
         
+        // รีเซ็ตทุกอย่างกลับสู่สถาณะพร้อมใช้งาน
         FirebaseJson updateData;
         updateData.set("fields/Washer_command/integerValue", 0);
         updateData.set("fields/Washer_status/stringValue", "ready");
 
         if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), "Washer_command,Washer_status")) {
-          Serial.println("✅ Command acknowledged. Stopping machine...");
+          Serial.println("✅ Reset to Ready: Stopping Hardware...");
           performStopSequence();
-          isWorking = false;
+          isMachineRunning = false;
         }
       }
-    } else {
-      // Serial.println("Firestore Read Failed: " + fbdo.errorReason());
     }
   }
 }

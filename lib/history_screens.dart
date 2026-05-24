@@ -356,6 +356,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   void _showHistoryDetail(BuildContext context, Map<String, dynamic> data, String docId, AppProvider appProvider) {
     Timestamp? timestamp = data['UsageHistory_timestamp'];
+    String washerId = data['Washer_ID'] ?? '';
     String fullDate = '';
     if (timestamp != null) {
       fullDate = DateFormat('dd MMMM yyyy, HH:mm:ss').format(timestamp.toDate());
@@ -389,18 +390,37 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                 ),
-                child: Column(
-                  children: [
-                    _buildDetailRow(appProvider.translate('สถานะ', 'Status'), appProvider.translate('สำเร็จ', 'Completed'), isSuccess: true),
-                    const Divider(height: 30),
-                    _buildDetailRow(appProvider.translate('เครื่องซักผ้า', 'Machine'), data['Washer_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown')),
-                    const SizedBox(height: 15),
-                    _buildDetailRow(appProvider.translate('เวลาที่ทำรายการ', 'Date/Time'), fullDate),
-                    const SizedBox(height: 15),
-                    _buildDetailRow(appProvider.translate('รหัสอ้างอิง', 'Transaction ID'), docId.toUpperCase(), isSmall: true),
-                    const Divider(height: 30),
-                    _buildDetailRow(appProvider.translate('ยอดชำระ', 'Total Amount'), '฿${data['UsageHistory_price'] ?? 0}', isBold: true, color: AppConstants.primaryColor),
-                  ],
+                child: FutureBuilder<DocumentSnapshot>(
+                  future: FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(washerId).get(),
+                  builder: (context, washerSnapshot) {
+                    String washerName = appProvider.translate('กำลังโหลด...', 'Loading...');
+                    String location = appProvider.translate('กำลังโหลด...', 'Loading...');
+                    
+                    if (washerSnapshot.hasData && washerSnapshot.data!.exists) {
+                      var washerData = washerSnapshot.data!.data() as Map<String, dynamic>;
+                      washerName = washerData['Washer_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
+                      location = washerData['Washer_location'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
+                    } else if (washerSnapshot.hasError || (washerSnapshot.connectionState == ConnectionState.done && !washerSnapshot.data!.exists)) {
+                      washerName = appProvider.translate('ไม่พบข้อมูลเครื่อง', 'Machine not found');
+                      location = appProvider.translate('ไม่พบข้อมูลหอพัก', 'Dormitory not found');
+                    }
+
+                    return Column(
+                      children: [
+                        _buildDetailRow(appProvider.translate('สถานะ', 'Status'), appProvider.translate('สำเร็จ', 'Completed'), isSuccess: true),
+                        const Divider(height: 30),
+                        _buildDetailRow(appProvider.translate('เครื่องซักผ้า', 'Machine'), washerName),
+                        const SizedBox(height: 15),
+                        _buildDetailRow(appProvider.translate('หอพัก', 'Location'), location),
+                        const SizedBox(height: 15),
+                        _buildDetailRow(appProvider.translate('เวลาที่ทำรายการ', 'Date/Time'), fullDate),
+                        const SizedBox(height: 15),
+                        _buildDetailRow(appProvider.translate('รหัสอ้างอิง', 'Transaction ID'), docId.toUpperCase(), isSmall: true),
+                        const Divider(height: 30),
+                        _buildDetailRow(appProvider.translate('ยอดชำระ', 'Total Amount'), '฿${data['UsageHistory_price'] ?? 0}', isBold: true, color: AppConstants.primaryColor),
+                      ],
+                    );
+                  }
                 ),
               ),
               

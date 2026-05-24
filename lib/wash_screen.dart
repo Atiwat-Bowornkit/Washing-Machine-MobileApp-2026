@@ -61,10 +61,18 @@ class _WashScreenState extends State<WashScreen> {
       if (doc.exists && mounted) {
         var data = doc.data() as Map<String, dynamic>;
         var durationData = data['Washer_duration'] ?? 30;
-        int durationMinutes = (durationData is num) ? durationData.toInt() : 30;
+        
+        // 🌟 แก้ไข: รองรับทั้ง int และ double จาก Firestore
+        int durationMinutes = 30;
+        if (durationData is num) {
+          durationMinutes = durationData.toInt();
+        } else if (durationData is String) {
+          durationMinutes = int.tryParse(durationData) ?? (double.tryParse(durationData)?.toInt() ?? 30);
+        }
         
         setState(() {
           _totalSeconds = durationMinutes * 60;
+          // ถ้ายังไม่เริ่มซัก ให้โชว์เวลาเต็มตาม Duration จริง
           if (!_isWashing) {
             _remainingSeconds = _totalSeconds;
           }
@@ -91,7 +99,7 @@ class _WashScreenState extends State<WashScreen> {
   Future<void> _processPaymentAndStart() async {
     if (currentUser == null) return;
     try {
-      // Fetch fresh duration just before starting
+      // 🌟 แก้ไข: ดึง Duration จริงมาใช้ก่อนเริ่ม Transaction
       DocumentSnapshot washerDoc = await FirebaseFirestore.instance
           .collection(AppConstants.colWasher)
           .doc(widget.washerId)
@@ -99,7 +107,12 @@ class _WashScreenState extends State<WashScreen> {
       
       int durationMinutes = 30;
       if (washerDoc.exists) {
-        durationMinutes = int.tryParse((washerDoc.data() as Map<String, dynamic>)['Washer_duration']?.toString() ?? '30') ?? 30;
+        var durationData = (washerDoc.data() as Map<String, dynamic>)['Washer_duration'];
+        if (durationData is num) {
+          durationMinutes = durationData.toInt();
+        } else if (durationData is String) {
+          durationMinutes = int.tryParse(durationData) ?? (double.tryParse(durationData)?.toInt() ?? 30);
+        }
       }
 
       DateTime finishTime = DateTime.now().add(Duration(minutes: durationMinutes)); 
@@ -130,6 +143,7 @@ class _WashScreenState extends State<WashScreen> {
           'Washer_ID': widget.washerId,
           'UsageHistory_price': widget.price,
           'UsageHistory_timestamp': Timestamp.now(),
+          'UsageHistory_duration': durationMinutes, // เก็บประวัติไว้ด้วยว่าซักกี่นาที
         });
 
         DocumentReference notifyRef = FirebaseFirestore.instance
