@@ -172,6 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   String dormId = data['Dormitory_ID'] ?? ''; 
                   String washerName = data['Washer_name'] ?? 'Machine';
                   String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
+                  String maxLoad = data['Washer_maxload']?.toString() ?? '10';
                   int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
                   Timestamp? finishTimestamp = data['Washer_finish_time'];
                   var washerDuration = data['Washer_duration'] ?? 30;
@@ -243,6 +244,28 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 Text(
                                                   washerName,
                                                   style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Row(
+                                                  children: [
+                                                    const Icon(Icons.location_on, color: Colors.white60, size: 12),
+                                                    const SizedBox(width: 4),
+                                                    Expanded(
+                                                      child: Text(
+                                                        location,
+                                                        style: const TextStyle(color: Colors.white60, fontSize: 11),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    const Icon(Icons.fitness_center, color: Colors.white60, size: 12),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      '$maxLoad kg',
+                                                      style: const TextStyle(color: Colors.white60, fontSize: 11),
+                                                    ),
+                                                  ],
                                                 ),
                                               ],
                                             );
@@ -628,6 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
               (context, index) {
                 var dormData = dorms[index].data() as Map<String, dynamic>;
                 String dormName = dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
+                String dormAddress = dormData['Dormitory_address'] ?? appProvider.translate('ไม่มีข้อมูลที่อยู่', 'No address info');
                 String imageUrl = dormData['Dormitory_image_url'] ?? '';
                 double lat = double.tryParse(dormData['Dormitory_lat']?.toString() ?? '0') ?? 0;
                 double lng = double.tryParse(dormData['Dormitory_lng']?.toString() ?? '0') ?? 0;
@@ -667,6 +691,13 @@ class _HomeScreenState extends State<HomeScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(dormName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17), maxLines: 2),
+                                const SizedBox(height: 4),
+                                Text(
+                                  dormAddress, 
+                                  style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                                 const SizedBox(height: 12),
                                 if (distanceText.isNotEmpty)
                                   Row(

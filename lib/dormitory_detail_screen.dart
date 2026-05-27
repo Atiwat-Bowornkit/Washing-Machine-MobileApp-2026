@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'wash_screen.dart';
@@ -136,6 +137,7 @@ class DormitoryDetailScreen extends StatelessWidget {
                 String status = data['Washer_status'] ?? 'ready';
                 int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
                 String location = data['Washer_location'] ?? dormName;
+                String maxLoad = data['Washer_maxload']?.toString() ?? '10';
 
                 bool isBusy = status == 'busy';
 
@@ -154,7 +156,25 @@ class DormitoryDetailScreen extends StatelessWidget {
                     border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                   ),
                   child: InkWell(
-                    onTap: () => _navigateToWash(context, washers[index].id, name, location, price, status, data['Washer_finish_time']),
+                    onTap: () {
+                      final currentUid = FirebaseAuth.instance.currentUser?.uid;
+                      final washerUserId = data['Current_User_ID'];
+                      
+                      if (isBusy && washerUserId != currentUid) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(appProvider.translate('เครื่องนี้กำลังถูกใช้งานโดยผู้ใช้อื่น', 'This machine is being used by another user')),
+                            backgroundColor: AppConstants.warningColor,
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                        return;
+                      }
+                      
+                      _navigateToWash(context, washers[index].id, name, location, price, status, data['Washer_finish_time']);
+                    },
                     borderRadius: BorderRadius.circular(24),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -202,6 +222,28 @@ class DormitoryDetailScreen extends StatelessWidget {
                                         fontWeight: FontWeight.w600,
                                         fontSize: 13,
                                       ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Icon(Icons.location_on_outlined, color: Theme.of(context).hintColor, size: 14),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        location,
+                                        style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Icon(Icons.fitness_center_outlined, color: Theme.of(context).hintColor, size: 14),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '$maxLoad kg',
+                                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
                                     ),
                                   ],
                                 ),

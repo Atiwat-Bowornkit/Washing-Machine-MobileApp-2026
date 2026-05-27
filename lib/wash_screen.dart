@@ -572,7 +572,7 @@ class _WashScreenState extends State<WashScreen> {
         child: AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
           title: Text(
-            appProvider.translate('ชำระเงิน', 'Payment'), 
+            appProvider.translate('ยืนยันการซักผ้า', 'Confirm Washing'), 
             textAlign: TextAlign.center, 
             style: const TextStyle(fontWeight: FontWeight.bold)
           ),
@@ -580,21 +580,35 @@ class _WashScreenState extends State<WashScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppConstants.primaryColor.withOpacity(0.05),
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Icon(Icons.account_balance_wallet_rounded, color: AppConstants.primaryColor, size: 40),
+                child: Column(
+                  children: [
+                    _buildDetailRow(Icons.local_laundry_service_rounded, appProvider.translate('เครื่อง', 'Machine'), widget.washerName),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8.0),
+                      child: Divider(height: 1, thickness: 0.5),
+                    ),
+                    _buildDetailRow(Icons.location_on_rounded, appProvider.translate('ตำแหน่ง', 'Location'), widget.location),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8.0),
+                      child: Divider(height: 1, thickness: 0.5),
+                    ),
+                    _buildDetailRow(Icons.timer_rounded, appProvider.translate('เวลาซัก', 'Duration'), '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}'),
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               Text(
-                appProvider.translate(
-                  'เริ่มซักผ้าในราคา ${widget.price} บาท?', 
-                  'Confirm payment of ฿${widget.price}?'
-                ), 
-                textAlign: TextAlign.center, 
-                style: const TextStyle(fontSize: 16)
+                '฿${widget.price}',
+                style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: AppConstants.primaryColor),
+              ),
+              Text(
+                appProvider.translate('ยอดที่ต้องชำระ', 'Total Payment'),
+                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 14),
               ),
             ],
           ),
@@ -617,6 +631,7 @@ class _WashScreenState extends State<WashScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppConstants.primaryColor, 
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: 0,
                     ),
                     onPressed: () {
@@ -624,7 +639,7 @@ class _WashScreenState extends State<WashScreen> {
                       _processPaymentAndStart();
                     },
                     child: Text(
-                      appProvider.translate('ยืนยัน', 'Confirm'), 
+                      appProvider.translate('ชำระเงิน', 'Pay Now'), 
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)
                     ),
                   ),
@@ -634,6 +649,18 @@ class _WashScreenState extends State<WashScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDetailRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppConstants.primaryColor.withOpacity(0.7)),
+        const SizedBox(width: 10),
+        Text(label, style: const TextStyle(fontSize: 14, color: Colors.grey)),
+        const Spacer(),
+        Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+      ],
     );
   }
 }
