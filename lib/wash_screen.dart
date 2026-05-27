@@ -8,6 +8,7 @@ import 'app_provider.dart';
 import 'notification_service.dart';
 import 'constants.dart';
 import 'report_issue_screen.dart';
+import 'topup_screen.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -98,6 +99,7 @@ class _WashScreenState extends State<WashScreen> {
 
   Future<void> _processPaymentAndStart() async {
     if (currentUser == null) return;
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
     try {
       // 🌟 แก้ไข: ดึง Duration จริงมาใช้ก่อนเริ่ม Transaction
       DocumentSnapshot washerDoc = await FirebaseFirestore.instance
@@ -165,7 +167,6 @@ class _WashScreenState extends State<WashScreen> {
       });
       _startTicking(finishTime);
 
-      final appProvider = Provider.of<AppProvider>(context, listen: false);
       if (appProvider.notificationsEnabled) {
         await NotificationService().scheduleNotification(
           888, 
@@ -180,16 +181,94 @@ class _WashScreenState extends State<WashScreen> {
 
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('ข้อผิดพลาด: $e'), 
-            backgroundColor: AppConstants.errorColor,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          )
-        );
+        if (e.toString().contains('เงินในวอลเล็ตไม่เพียงพอ')) {
+          _showInsufficientBalanceDialog(appProvider);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('ข้อผิดพลาด: $e'), 
+              backgroundColor: AppConstants.errorColor,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            )
+          );
+        }
       }
     }
+  }
+
+  void _showInsufficientBalanceDialog(AppProvider appProvider) {
+    showDialog(
+      context: context,
+      builder: (context) => BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          contentPadding: const EdgeInsets.all(25),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppConstants.errorColor.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.account_balance_wallet_rounded, color: AppConstants.errorColor, size: 40),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                appProvider.translate('ยอดเงินไม่เพียงพอ', 'Insufficient Balance'),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                appProvider.translate(
+                  'เงินในวอลเล็ตของคุณไม่พอสำหรับการซักครั้งนี้ กรุณาเติมเงินก่อนทำรายการ', 
+                  'Your wallet balance is not enough for this wash. Please top up before proceeding.'
+                ),
+                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 15),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 30),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(
+                        appProvider.translate('ไว้วันหลัง', 'Later'),
+                        style: TextStyle(color: Theme.of(context).hintColor, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.primaryColor,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        elevation: 0,
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        Navigator.push(context, MaterialPageRoute(builder: (context) => const TopupScreen()));
+                      },
+                      child: Text(
+                        appProvider.translate('ไปเติมเงิน', 'Top-up Now'),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
 

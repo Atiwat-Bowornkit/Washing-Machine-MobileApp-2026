@@ -4,7 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'; 
 import 'package:provider/provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_stripe/flutter_stripe.dart'; // 🌟 เพิ่มบรรทัดนี้
+import 'package:flutter_stripe/flutter_stripe.dart'; 
+import 'package:google_fonts/google_fonts.dart'; 
 import 'firebase_options.dart'; 
 import 'auth_screens.dart';
 import 'auth_gate.dart';
@@ -86,6 +87,7 @@ class SmartWasherApp extends StatelessWidget {
               brightness: Brightness.light
             ),
             useMaterial3: true,
+            textTheme: GoogleFonts.kanitTextTheme(ThemeData.light().textTheme),
             scaffoldBackgroundColor: AppConstants.backgroundColor,
             cardTheme: CardThemeData(
               elevation: 0,
@@ -101,6 +103,7 @@ class SmartWasherApp extends StatelessWidget {
               brightness: Brightness.dark
             ),
             useMaterial3: true,
+            textTheme: GoogleFonts.kanitTextTheme(ThemeData.dark().textTheme),
             scaffoldBackgroundColor: AppConstants.darkBackgroundColor,
             cardTheme: CardThemeData(
               elevation: 0,

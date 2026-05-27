@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:geolocator/geolocator.dart'; 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'dormitory_detail_screen.dart';
 import 'topup_screen.dart';
 import 'navbar.dart'; 
@@ -108,10 +109,24 @@ class _HomeScreenState extends State<HomeScreen> {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverToBoxAdapter(child: _buildHeader(appProvider)),
-              SliverToBoxAdapter(child: _buildWalletCard(appProvider)),
+              SliverToBoxAdapter(
+                child: _buildHeader(appProvider)
+                    .animate()
+                    .fadeIn(duration: 600.ms)
+                    .slideY(begin: -0.2, end: 0, curve: Curves.easeOutQuad),
+              ),
+              SliverToBoxAdapter(
+                child: _buildWalletCard(appProvider)
+                    .animate()
+                    .fadeIn(duration: 600.ms, delay: 200.ms)
+                    .slideY(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
+              ),
               _buildInProgressSection(appProvider),
-              SliverToBoxAdapter(child: _buildDormListHeader(appProvider)),
+              SliverToBoxAdapter(
+                child: _buildDormListHeader(appProvider)
+                    .animate()
+                    .fadeIn(duration: 600.ms, delay: 400.ms),
+              ),
               _buildDormList(appProvider),
             ],
           ),
@@ -257,7 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         ),
-                      ),
+                      ).animate(onPlay: (controller) => controller.repeat()).shimmer(duration: 2500.ms, color: Colors.white.withOpacity(0.15)),
                     ),
                   );
                 },
@@ -667,7 +682,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
-                  ),
+                  ).animate().fadeIn(duration: 500.ms, delay: (400 + (index * 100)).ms).slideX(begin: 0.1, end: 0, curve: Curves.easeOutQuad),
                 );
               },
               childCount: dorms.length,
