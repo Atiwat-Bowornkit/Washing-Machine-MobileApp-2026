@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'; 
 import 'package:provider/provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_stripe/flutter_stripe.dart'; // 🌟 เพิ่มบรรทัดนี้
 import 'firebase_options.dart'; 
 import 'auth_screens.dart';
 import 'auth_gate.dart';
@@ -13,6 +14,7 @@ import 'constants.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  print("🚀 Starting App Initialization...");
   
   try {
     await dotenv.load(fileName: ".env");
@@ -21,10 +23,23 @@ void main() async {
     print("⚠️ Warning: Could not load .env file: $e");
   }
 
-  await Supabase.initialize(
-    url: dotenv.get('SUPABASE_URL', fallback: 'https://wiihkergvpvdjchiiklm.supabase.co'),       
-    anonKey: dotenv.get('SUPABASE_ANON_KEY', fallback: ''), 
-  );
+  // 🌟 ตั้งค่า Stripe Publishable Key
+  final stripeKey = dotenv.get('STRIPE_PUBLISHABLE_KEY', fallback: '');
+  if (stripeKey.isNotEmpty) {
+    Stripe.publishableKey = stripeKey;
+    print("💳 Stripe Key configured");
+    // เราจะยังไม่เรียก applySettings ที่นี่เพื่อดูว่าแอปยังค้างไหม
+  }
+
+  try {
+    await Supabase.initialize(
+      url: dotenv.get('SUPABASE_URL', fallback: 'https://wiihkergvpvdjchiiklm.supabase.co'),       
+      anonKey: dotenv.get('SUPABASE_ANON_KEY', fallback: ''), 
+    );
+    print("🔥 Supabase Initialized");
+  } catch (e) {
+    print("❌ Supabase Init Error: $e");
+  }
 
   try {
     if (Firebase.apps.isEmpty) {
@@ -34,16 +49,17 @@ void main() async {
     }
     print("✅ Firebase เชื่อมต่อสำเร็จ!");
   } catch (e) {
-    print("⚠️ ข้อความจาก Firebase (ไม่กระทบแอป): $e");
+    print("⚠️ Firebase Init Error: $e");
   }
 
   try {
     await NotificationService().init(); 
-    print("🔔 ระบบแจ้งเตือนและ Timezone พร้อมทำงาน 100%!");
+    print("🔔 ระบบแจ้งเตือนพร้อมทำงาน!");
   } catch (e) {
-    print("❌ เกิดข้อผิดพลาดตอนเริ่มระบบแจ้งเตือน: $e");
+    print("❌ Notification Init Error: $e");
   }
 
+  print("🏁 Initialization Complete. Running App...");
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppProvider(),

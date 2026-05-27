@@ -22,7 +22,7 @@ class CustomNavbar extends StatelessWidget {
         color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? 0.2 : 0.04),
             blurRadius: 20,
             offset: const Offset(0, -5),
           ),
@@ -76,7 +76,7 @@ class CustomNavbar extends StatelessWidget {
           children: [
             Icon(
               isSelected ? selectedIcon : unselectedIcon,
-              color: isSelected ? activeColor : Colors.grey.shade400,
+              color: isSelected ? activeColor : Theme.of(context).hintColor.withOpacity(0.5),
               size: 24,
             ),
             const SizedBox(height: 4),
@@ -85,7 +85,7 @@ class CustomNavbar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? activeColor : Colors.grey.shade400,
+                color: isSelected ? activeColor : Theme.of(context).hintColor.withOpacity(0.5),
               ),
             ),
           ],

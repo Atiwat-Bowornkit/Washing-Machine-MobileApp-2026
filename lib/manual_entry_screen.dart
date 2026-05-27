@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'wash_screen.dart';
 import 'constants.dart';
+import 'app_provider.dart';
+import 'package:provider/provider.dart';
+import 'wash_screen.dart';
 
 class ManualEntryScreen extends StatefulWidget {
   const ManualEntryScreen({super.key});
@@ -13,70 +15,22 @@ class ManualEntryScreen extends StatefulWidget {
 class _ManualEntryScreenState extends State<ManualEntryScreen> {
   final TextEditingController _idController = TextEditingController();
   bool _isLoading = false;
-  final int _pinLength = 6;
 
-  Future<void> _checkWasherId() async {
-    String washerNumber = _idController.text.trim();
-    
-    if (washerNumber.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('กรุณากรอกรหัสเครื่องซักผ้า'), backgroundColor: Colors.orange));
-      return;
-    }
-
-    if (washerNumber.length != _pinLength) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('กรุณากรอกรหัสเครื่องให้ครบ 6 หลัก'), backgroundColor: Colors.orange));
-      return;
-    }
+  Future<void> _searchWasher(AppProvider appProvider) async {
+    String washerId = _idController.text.trim();
+    if (washerId.isEmpty) return;
 
     setState(() => _isLoading = true);
 
     try {
-      QuerySnapshot query = await FirebaseFirestore.instance
+      DocumentSnapshot doc = await FirebaseFirestore.instance
           .collection(AppConstants.colWasher)
-          .where('Washer_number', isEqualTo: washerNumber)
-          .limit(1)
+          .doc(washerId)
           .get();
 
-      if (!mounted) return;
-
-      if (query.docs.isNotEmpty) {
-        DocumentSnapshot doc = query.docs.first;
+      if (doc.exists) {
         var data = doc.data() as Map<String, dynamic>;
-        String status = data['Washer_status'] ?? 'ready';
-        Timestamp? finishTime = data['Washer_finish_time'];
-        String? userId = data['Current_User_ID'];
-        String washerName = data['Washer_name'] ?? 'เครื่องซักผ้า';
-
-        if (status == 'busy' && finishTime != null) {
-          if (DateTime.now().isAfter(finishTime.toDate())) {
-            status = 'ready'; 
-            
-            FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(doc.id).update({
-              'Washer_status': 'ready',
-              'Washer_command': 0,
-              'Washer_finish_time': FieldValue.delete(),
-              'Current_User_ID': FieldValue.delete(),
-            });
-
-            if (userId != null) {
-              FirebaseFirestore.instance
-                  .collection(AppConstants.colUser)
-                  .doc(userId)
-                  .collection(AppConstants.colNotification)
-                  .add({
-                'title': 'ซักผ้าเสร็จแล้ว! 👕',
-                'subtitle': 'เครื่อง $washerName ทำงานเสร็จเรียบร้อยแล้ว อย่าลืมมารับผ้านะครับ',
-                'timestamp': Timestamp.now(),
-                'type': 'wash',
-                'is_unread': true,
-              });
-            }
-          }
-        }
-
-        setState(() => _isLoading = false);
-
-        if (status == 'ready') {
+        if (mounted) {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -84,133 +38,141 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 washerId: doc.id,
                 dormitoryId: data['Dormitory_ID'] ?? '',
                 washerName: data['Washer_name'] ?? 'Machine',
-                location: data['Washer_location'] ?? 'ไม่ได้ระบุตำแหน่ง',
+                location: data['Washer_location'] ?? '',
                 price: int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40,
-                initialStatus: 'ready',
-                initialFinishTime: null,
+                initialStatus: data['Washer_status'] ?? 'ready',
+                initialFinishTime: data['Washer_finish_time'],
               ),
             ),
           );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('เครื่องนี้ไม่ว่างครับ กำลังมีคนใช้งาน'), backgroundColor: Colors.redAccent));
         }
       } else {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ไม่พบเครื่องซักผ้ารหัสนี้ในระบบ'), backgroundColor: Colors.redAccent));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(appProvider.translate('ไม่พบรหัสเครื่องนี้', 'Washer ID not found')),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     } catch (e) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.red));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
+        title: Text(
+          appProvider.translate('กรอกรหัสเครื่อง', 'Manual Entry'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(icon: const Icon(Icons.close, color: Colors.black87), onPressed: () => Navigator.pop(context)),
-        title: const Text('กรอกรหัสเครื่อง', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
         centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(30.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(color: Colors.blue.shade50, shape: BoxShape.circle),
-                child: const Icon(Icons.keyboard, size: 50, color: AppConstants.primaryColor),
-              ),
-              const SizedBox(height: 30),
-              const Text('กรุณากรอกรหัส 6 หลัก\nที่แปะอยู่บนหน้าเครื่องซักผ้า', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Colors.black54)),
-              const SizedBox(height: 40),
-              
-              // 🌟 PIN / OTP Input Style
-              _buildPinInput(),
-              
-              const SizedBox(height: 60),
-              SizedBox(
-                width: double.infinity,
-                height: 60,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppConstants.primaryColor,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  ),
-                  onPressed: _isLoading ? null : _checkWasherId,
-                  child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('ยืนยันรหัสเครื่อง', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-                ),
-              ),
-              const SizedBox(height: 20),
-            ],
-          ),
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios, color: isDark ? Colors.white : Colors.black),
+          onPressed: () => Navigator.pop(context),
         ),
       ),
-    );
-  }
-
-  Widget _buildPinInput() {
-    return Stack(
-      children: [
-        // Hidden TextField to handle input
-        Opacity(
-          opacity: 0,
-          child: TextField(
-            controller: _idController,
-            maxLength: _pinLength,
-            keyboardType: TextInputType.number, // ใช้แป้นพิมพ์ตัวเลข
-            autofocus: true,
-            onChanged: (value) {
-              setState(() {});
-              if (value.length == _pinLength) {
-                // Optionally auto-submit when full
-                // _checkWasherId();
-              }
-            },
-          ),
-        ),
-        // Visual representation of PIN boxes
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(_pinLength, (index) {
-            String char = "";
-            if (_idController.text.length > index) {
-              char = _idController.text[index];
-            }
-            bool isFocused = _idController.text.length == index;
-            
-            return Container(
-              width: 45,
-              height: 55,
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppConstants.padding),
+        child: Column(
+          children: [
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(30),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isFocused ? AppConstants.primaryColor : Colors.grey.shade300,
-                  width: 2,
-                ),
-                boxShadow: isFocused 
-                  ? [BoxShadow(color: AppConstants.primaryColor.withOpacity(0.1), blurRadius: 8, spreadRadius: 1)]
-                  : [],
+                color: Theme.of(context).cardColor,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppConstants.primaryColor.withOpacity(0.1),
+                    blurRadius: 30,
+                    spreadRadius: 10,
+                  )
+                ],
               ),
-              child: Center(
-                child: Text(
-                  char,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87),
+              child: const Icon(
+                Icons.keyboard_alt_outlined,
+                size: 80,
+                color: AppConstants.primaryColor,
+              ),
+            ),
+            const SizedBox(height: 40),
+            Text(
+              appProvider.translate('กรุณากรอกรหัสเครื่องซักผ้า', 'Please enter washer ID'),
+              style: TextStyle(
+                fontSize: 18, 
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).textTheme.titleLarge?.color
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              appProvider.translate('รหัสจะติดอยู่ที่สติกเกอร์บนเครื่อง', 'ID can be found on the machine sticker'),
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 40),
+            TextField(
+              controller: _idController,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 24, 
+                fontWeight: FontWeight.bold, 
+                letterSpacing: 4,
+                color: Theme.of(context).textTheme.bodyLarge?.color
+              ),
+              decoration: InputDecoration(
+                hintText: 'WASHER-XXX',
+                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 20, letterSpacing: 0),
+                filled: true,
+                fillColor: Theme.of(context).cardColor,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: const BorderSide(color: AppConstants.primaryColor, width: 2),
                 ),
               ),
-            );
-          }),
+            ),
+            const SizedBox(height: 60),
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppConstants.primaryColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  elevation: 0,
+                ),
+                onPressed: _isLoading ? null : () => _searchWasher(appProvider),
+                child: _isLoading
+                    ? const CircularProgressIndicator(color: Colors.white)
+                    : Text(
+                        appProvider.translate('ตรวจสอบรหัส', 'Verify ID'),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

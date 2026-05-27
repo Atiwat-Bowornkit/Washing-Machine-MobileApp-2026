@@ -40,6 +40,22 @@
 - [ ] **UI Enhancements**: เพิ่ม Animation, และ Dark Mode
 
 ## 📝 บันทึกกิจกรรม (Activity Log)
+- **24 พฤษภาคม 2026**:
+    - [x] **ESP32 Integration**:
+        - ปรับปรุงโค้ด ESP32 ให้สัมพันธ์กับ Flutter โดยเปลี่ยนสถานะจาก `in_use` เป็น `busy`
+        - เพิ่มระบบ Acknowledge Command (รีเซ็ต Command เป็น 0 หลังรับทราบ) และรองรับคำสั่งหยุดเครื่อง (Command 2)
+    - [x] **Time & Progress Logic**:
+        - แก้ไขปัญหาเวลานับถอยหลังไม่ตรงกัน โดยใช้การ Sync เวลาสิ้นสุด (`Washer_finish_time`) จาก Firestore
+        - พัฒนา Widget `LiveWashingProgress` คำนวณความคืบหน้าแบบ Real-time (อัปเดตทุก 100ms) ทำให้หลอดวิ่งได้อย่างลื่นไหล
+        - รองรับการคำนวณ Progress ตามระยะเวลาจริงจากฟิลด์ `Washer_duration`
+    - [x] **UI/UX (Vibrant Blue Edition)**:
+        - ปรับโฉมการ์ด "กำลังดำเนินการ" เป็น **สีฟ้าสดใส (#0EA5E9)** พร้อมเงาที่มีมิติ
+        - ปรับลำดับความสำคัญของข้อมูล: แสดง **ชื่อหอพัก** ไว้บนสุด และชื่อเครื่องอยู่ด้านล่าง
+        - อัปเดต Ticket Detail ในหน้า History ให้ดึงชื่อหอพักจริงจากคอลเลกชัน `DORMITORY` (ฟิลด์ `Dromitory_name`)
+    - [x] **Stability & Fixes**:
+        - แก้ไข Syntax Error ครั้งใหญ่ในหน้า `home_screens.dart` และจัดระเบียบโครงสร้าง Widget ใหม่
+        - ปรับปรุงการอ่านข้อมูลตัวเลขให้รองรับหลาย Type ป้องกันแอปแครช
+
 - **21 พฤษภาคม 2026**:
     - [x] **Security & Config**:
         - ย้าย Credentials ของ Supabase (URL/Anon Key) ไปไว้ในไฟล์ `.env` โดยใช้ `flutter_dotenv` เพื่อความปลอดภัย

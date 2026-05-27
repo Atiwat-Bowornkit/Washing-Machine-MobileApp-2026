@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide User; // 🌟 แก้ไข: ซ่อน User ของ Supabase เพื่อลดความสับสนกับ Firebase
+import 'package:flutter_stripe/flutter_stripe.dart';
 import 'app_provider.dart';
 
 class TopupScreen extends StatefulWidget {
@@ -32,6 +34,68 @@ class _TopupScreenState extends State<TopupScreen> {
     setState(() => _isLoading = true);
 
     try {
+      // 🌟 1. เรียก Edge Function เพื่อสร้าง PaymentIntent
+      final response = await Supabase.instance.client.functions.invoke(
+        'payment-sheet',
+        body: {'amount': _selectedAmount},
+      );
+
+      if (response.data == null || response.data['clientSecret'] == null) {
+        throw Exception('Failed to create payment intent');
+      }
+
+      final String clientSecret = response.data['clientSecret'];
+
+      // 🌟 2. เตรียม Stripe Payment Sheet
+      await Stripe.instance.initPaymentSheet(
+        paymentSheetParameters: SetupPaymentSheetParameters(
+          paymentIntentClientSecret: clientSecret,
+          merchantDisplayName: 'SakPhaJaw App',
+          allowsDelayedPaymentMethods: true, 
+          style: Theme.of(context).brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+          appearance: PaymentSheetAppearance(
+            colors: PaymentSheetAppearanceColors(
+              primary: Colors.blueAccent.shade700,
+            ),
+            shapes: const PaymentSheetShape(
+              borderRadius: 12,
+              borderWidth: 0.5,
+            ),
+          ),
+          billingDetails: BillingDetails(
+            email: currentUser?.email, // ส่งอีเมลผู้ใช้ไปด้วยเพื่อช่วยให้ Stripe อนุมัติง่ายขึ้น
+          ),
+        ),
+      );
+
+      // 🌟 3. แสดง Payment Sheet
+      await Stripe.instance.presentPaymentSheet();
+
+      // 🌟 4. อัปเดตข้อมูลลง Firestore หลังจากจ่ายเงินสำเร็จ
+      await _updateUserBalance(appProvider);
+
+    } catch (e) {
+      setState(() => _isLoading = false);
+      
+      if (e is StripeException) {
+        // ถ้าผู้ใช้ยกเลิกการจ่ายเงิน ไม่ต้องโชว์ Error ใหญ่
+        if (e.error.code == FailureCode.Canceled) return;
+        
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Payment Error: ${e.error.localizedMessage}'), 
+          backgroundColor: Colors.red
+        ));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(appProvider.translate('เกิดข้อผิดพลาด: $e', 'An error occurred: $e')), 
+          backgroundColor: Colors.red
+        ));
+      }
+    }
+  }
+
+  Future<void> _updateUserBalance(AppProvider appProvider) async {
+    try {
       DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
       DocumentReference historyRef = FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc();
 
@@ -53,6 +117,7 @@ class _TopupScreenState extends State<TopupScreen> {
           'Topup_amount': _selectedAmount,
           'Topup_timestamp': Timestamp.now(),
           'Topup_status': 'success', 
+          'Topup_method': 'Stripe',
         });
 
         DocumentReference notifyRef = FirebaseFirestore.instance
@@ -74,11 +139,7 @@ class _TopupScreenState extends State<TopupScreen> {
         _showSuccessDialog(appProvider);
       }
     } catch (e) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(appProvider.translate('เกิดข้อผิดพลาด: $e', 'An error occurred: $e')), 
-        backgroundColor: Colors.red
-      ));
+      throw Exception('Firestore Update Error: $e');
     }
   }
 
@@ -96,10 +157,9 @@ class _TopupScreenState extends State<TopupScreen> {
             Text(appProvider.translate('เติมเงินสำเร็จ!', 'Top-up Successful!'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             const SizedBox(height: 10),
             Text(
-              appProvider.translate('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าแล้ว', '฿$_selectedAmount has been added to your wallet'), 
-              style: const TextStyle(color: Colors.black54)
-            ),
-            const SizedBox(height: 25),
+              appProvider.translate('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าแล้ว', '฿$_selectedAmount has been added to your wallet'),
+              style: TextStyle(color: Theme.of(context).hintColor)
+            ),            const SizedBox(height: 25),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
@@ -185,7 +245,7 @@ class _TopupScreenState extends State<TopupScreen> {
                 Flexible(
                   child: Text(
                     appProvider.translate('ยอดเงินปัจจุบัน', 'Current Balance'), 
-                    style: const TextStyle(fontSize: 16, color: Colors.black54),
+                    style: TextStyle(fontSize: 16, color: Theme.of(context).hintColor),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

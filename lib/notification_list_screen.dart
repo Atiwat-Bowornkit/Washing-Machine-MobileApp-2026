@@ -39,17 +39,21 @@ class NotificationListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black87),
+          icon: Icon(Icons.arrow_back_ios, color: isDark ? Colors.white : Colors.black87),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('การแจ้งเตือน', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        title: Text(
+          'การแจ้งเตือน', 
+          style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.bold)
+        ),
         centerTitle: true,
       ),
       body: user == null 
@@ -75,9 +79,12 @@ class NotificationListScreen extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.notifications_off_outlined, size: 80, color: Colors.grey.shade300),
+                      Icon(Icons.notifications_off_outlined, size: 80, color: isDark ? Colors.white24 : Colors.grey.shade300),
                       const SizedBox(height: 16),
-                      Text('ยังไม่มีการแจ้งเตือนใหม่', style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
+                      Text(
+                        'ยังไม่มีการแจ้งเตือนใหม่', 
+                        style: TextStyle(color: isDark ? Colors.white54 : Colors.grey.shade500, fontSize: 16)
+                      ),
                     ],
                   ),
                 );
@@ -100,6 +107,7 @@ class NotificationListScreen extends StatelessWidget {
                       },
                       borderRadius: BorderRadius.circular(15),
                       child: _buildNotificationItem(
+                        context: context,
                         icon: _getIcon(data['type'] ?? ''),
                         iconColor: _getIconColor(data['type'] ?? ''),
                         title: data['title'] ?? 'การแจ้งเตือน',
@@ -119,6 +127,7 @@ class NotificationListScreen extends StatelessWidget {
   }
 
   Widget _buildNotificationItem({
+    required BuildContext context,
     required IconData icon,
     required Color iconColor,
     required String title,
@@ -126,13 +135,22 @@ class NotificationListScreen extends StatelessWidget {
     required String time,
     required bool isUnread,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: isUnread ? AppConstants.primaryColor.withOpacity(0.05) : Colors.white,
+        color: isUnread 
+            ? AppConstants.primaryColor.withOpacity(isDark ? 0.15 : 0.05) 
+            : Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(15),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
-        border: isUnread ? Border.all(color: AppConstants.primaryColor.withOpacity(0.1)) : null,
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black26 : Colors.black.withOpacity(0.03), 
+            blurRadius: 10, 
+            offset: const Offset(0, 4)
+          )
+        ],
+        border: isUnread ? Border.all(color: AppConstants.primaryColor.withOpacity(0.2)) : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,7 +177,9 @@ class NotificationListScreen extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: isUnread ? FontWeight.bold : FontWeight.w600, 
                           fontSize: 16,
-                          color: isUnread ? Colors.black87 : Colors.black54,
+                          color: isUnread 
+                              ? (isDark ? Colors.white : Colors.black87) 
+                              : (isDark ? Colors.white70 : Colors.black54),
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -175,7 +195,9 @@ class NotificationListScreen extends StatelessWidget {
                 Text(
                   subtitle, 
                   style: TextStyle(
-                    color: isUnread ? Colors.black87 : Colors.grey.shade600, 
+                    color: isUnread 
+                        ? (isDark ? Colors.white70 : Colors.black87) 
+                        : (isDark ? Colors.white60 : Colors.grey.shade600), 
                     fontSize: 14,
                   )
                 ),

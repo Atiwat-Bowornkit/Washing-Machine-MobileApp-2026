@@ -36,8 +36,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.currentName);
-    _phoneController = TextEditingController(text: widget.currentPhone);
+    
+    // ตรวจสอบว่าถ้าเบอร์ที่ส่งมาไม่ใช่ตัวเลข (เช่น "ไม่ระบุเบอร์โทรศัพท์") ให้แสดงเป็นช่องว่าง
+    bool isNotSpecified = !RegExp(r'^[0-9]+$').hasMatch(widget.currentPhone);
+    _phoneController = TextEditingController(text: isNotSpecified ? '' : widget.currentPhone);
+    
     _currentImageUrl = widget.currentImageUrl;
+
+    _nameController.selection = TextSelection.fromPosition(TextPosition(offset: _nameController.text.length));
+    _phoneController.selection = TextSelection.fromPosition(TextPosition(offset: _phoneController.text.length));
   }
 
   @override
@@ -139,13 +146,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('แก้ไขข้อมูลส่วนตัว', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
+        title: Text(
+          'แก้ไขข้อมูลส่วนตัว', 
+          style: TextStyle(
+            color: Theme.of(context).textTheme.titleLarge?.color, 
+            fontWeight: FontWeight.bold
+          )
+        ),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
+        centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black87),
+          icon: Icon(Icons.arrow_back_ios, color: Theme.of(context).iconTheme.color),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -166,14 +180,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       child: CircleAvatar(
                         radius: 60,
-                        backgroundColor: Colors.grey.shade200,
+                        backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
                         backgroundImage: _pickedImage != null
                             ? FileImage(_pickedImage!)
                             : (_currentImageUrl != null
                                 ? CachedNetworkImageProvider(_currentImageUrl!)
                                 : null) as ImageProvider?,
                         child: (_pickedImage == null && _currentImageUrl == null)
-                            ? const Icon(Icons.person, size: 60, color: Colors.grey)
+                            ? Icon(Icons.person, size: 60, color: Theme.of(context).dividerColor)
                             : null,
                       ),
                     ),
@@ -210,6 +224,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               _buildTextField(
                 controller: _phoneController,
                 label: 'เบอร์โทรศัพท์',
+                hintText: 'เช่น 0812345678',
                 icon: Icons.phone_android_outlined,
                 keyboardType: TextInputType.phone,
                 validator: (value) {
@@ -246,6 +261,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     required TextEditingController controller,
     required String label,
     required IconData icon,
+    String? hintText,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
   }) {
@@ -255,11 +271,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       validator: validator,
       decoration: InputDecoration(
         labelText: label,
+        hintText: hintText,
+        labelStyle: TextStyle(color: Theme.of(context).hintColor),
         prefixIcon: Icon(icon, color: AppConstants.primaryColor),
         filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: const BorderSide(color: AppConstants.primaryColor, width: 2)),
+        fillColor: Theme.of(context).cardColor,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15), 
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15), 
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15), 
+          borderSide: const BorderSide(color: AppConstants.primaryColor, width: 2)
+        ),
       ),
     );
   }

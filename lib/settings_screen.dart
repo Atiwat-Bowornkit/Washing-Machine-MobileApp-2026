@@ -37,7 +37,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             Text(
               appProvider.translate('ทั่วไป', 'General'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).hintColor),
             ),
             const SizedBox(height: 15),
             _buildSettingTile(
@@ -54,7 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Icons.language_rounded,
               appProvider.translate('ภาษา', 'Language'),
               appProvider.language == 'th' ? 'ภาษาไทย' : 'English',
-              const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor),
               onTap: () => _showLanguageDialog(context, appProvider),
             ),
             _buildSettingTile(
@@ -71,7 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 30),
             Text(
               appProvider.translate('เกี่ยวกับแอป', 'About App'),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.grey),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Theme.of(context).hintColor),
             ),
             const SizedBox(height: 15),
             _buildSettingTile(
@@ -84,14 +84,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Icons.description_outlined,
               appProvider.translate('ข้อกำหนดและเงื่อนไข', 'Terms and Conditions'),
               appProvider.translate('อ่านรายละเอียดข้อกำหนดการใช้งาน', 'Read terms of use'),
-              const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor),
               onTap: () {},
             ),
             _buildSettingTile(
               Icons.privacy_tip_outlined,
               appProvider.translate('นโยบายความเป็นส่วนตัว', 'Privacy Policy'),
               appProvider.translate('รายละเอียดการดูแลข้อมูลส่วนบุคคล', 'Privacy policy details'),
-              const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor),
               onTap: () {},
             ),
           ],
@@ -135,19 +135,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 15),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? 0.1 : 0.02), 
+            blurRadius: 10, 
+            offset: const Offset(0, 2)
+          )
+        ],
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         leading: Container(
           padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(
+            color: AppConstants.primaryColor.withOpacity(0.1), 
+            borderRadius: BorderRadius.circular(12)
+          ),
           child: Icon(icon, color: AppConstants.primaryColor),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        subtitle: Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 13)),
+        subtitle: Text(subtitle, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
         trailing: trailing,
         onTap: onTap,
       ),

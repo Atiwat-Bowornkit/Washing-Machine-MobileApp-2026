@@ -110,165 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
             slivers: [
               SliverToBoxAdapter(child: _buildHeader(appProvider)),
               SliverToBoxAdapter(child: _buildWalletCard(appProvider)),
-              // 🌟 เพิ่มส่วนแสดงเครื่องที่กำลังทำงาน
-              SliverToBoxAdapter(
-                child: StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection(AppConstants.colWasher)
-                      .where('Washer_status', isEqualTo: 'busy')
-                      .where('Current_User_ID', isEqualTo: currentUser?.uid)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-
-                    final activeMachines = snapshot.data!.docs;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(25, 20, 25, 10),
-                          child: Text(
-                            appProvider.translate('กำลังดำเนินการ', 'In Progress'), 
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5)
-                          ),
-                        ),
-                        SizedBox(
-                          height: 200, 
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: activeMachines.length,
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            itemBuilder: (context, index) {
-                              var data = activeMachines[index].data() as Map<String, dynamic>;
-                              String washerId = activeMachines[index].id;
-                              String dormId = data['Dormitory_ID'] ?? ''; 
-                              String washerName = data['Washer_name'] ?? 'Machine';
-                              String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
-                              int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
-                              Timestamp? finishTimestamp = data['Washer_finish_time'];
-
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-                                child: InkWell(
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => WashScreen(
-                                          washerId: washerId,
-                                          dormitoryId: dormId, 
-                                          washerName: washerName,
-                                          location: location,
-                                          price: price,
-                                          initialStatus: 'busy',
-                                          initialFinishTime: finishTimestamp, 
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  borderRadius: BorderRadius.circular(32),
-                                  child: Container(
-                                    width: 310,
-                                    decoration: BoxDecoration(
-                                      gradient: const LinearGradient(
-                                        colors: [AppConstants.primaryColor, Color(0xFF0EA5E9)], 
-                                        begin: Alignment.topLeft, 
-                                        end: Alignment.bottomRight
-                                      ),
-                                      borderRadius: BorderRadius.circular(32),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: AppConstants.primaryColor.withOpacity(0.4), 
-                                          blurRadius: 20, 
-                                          offset: const Offset(0, 10)
-                                        )
-                                      ],
-                                    ),
-                                    child: Stack(
-                                      children: [
-                                        // 🎨 Background Decorative Circles
-                                        Positioned(
-                                          right: -20, top: -20,
-                                          child: CircleAvatar(radius: 60, backgroundColor: Colors.white.withOpacity(0.08)),
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.all(24),
-                                          child: Row(
-                                            children: [
-                                              // 🌀 Washing Icon with spinning-like feel
-                                              Container(
-                                                padding: const EdgeInsets.all(16),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.white.withOpacity(0.2),
-                                                  shape: BoxShape.circle,
-                                                  border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
-                                                ),
-                                                child: const Icon(Icons.sync_rounded, color: Colors.white, size: 36),
-                                              ),
-                                              const SizedBox(width: 20),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: [
-                                                    Text(
-                                                      washerName, 
-                                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
-                                                    ),
-                                                    const SizedBox(height: 4),
-                                                    Row(
-                                                      children: [
-                                                        Icon(Icons.location_on_rounded, color: Colors.white.withOpacity(0.8), size: 12),
-                                                        const SizedBox(width: 4),
-                                                        Expanded(
-                                                          child: Text(
-                                                            location, 
-                                                            style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w500),
-                                                            maxLines: 1,
-                                                            overflow: TextOverflow.ellipsis,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    const SizedBox(height: 8),
-                                                    Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.black.withOpacity(0.1),
-                                                        borderRadius: BorderRadius.circular(8),
-                                                      ),
-                                                      child: Text(
-                                                        appProvider.translate('กำลังทำงาน', 'In Progress'), 
-                                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 8),
-                                                    if (finishTimestamp != null)
-                                                      LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
-                                                    else
-                                                      const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32)),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+              _buildInProgressSection(appProvider),
               SliverToBoxAdapter(child: _buildDormListHeader(appProvider)),
               _buildDormList(appProvider),
             ],
@@ -276,6 +118,236 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       bottomNavigationBar: const CustomNavbar(selectedIndex: 0),
+    );
+  }
+
+  Widget _buildInProgressSection(AppProvider appProvider) {
+    return SliverToBoxAdapter(
+      child: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection(AppConstants.colWasher)
+            .where('Washer_status', isEqualTo: 'busy')
+            .where('Current_User_ID', isEqualTo: currentUser?.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return const SizedBox.shrink();
+          }
+
+          final activeMachines = snapshot.data!.docs;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(25, 20, 25, 10),
+                child: Text(
+                  appProvider.translate('กำลังดำเนินการ', 'In Progress'), 
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+                ),
+              ),
+              ListView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: activeMachines.length,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                itemBuilder: (context, index) {
+                  var data = activeMachines[index].data() as Map<String, dynamic>;
+                  String washerId = activeMachines[index].id;
+                  String dormId = data['Dormitory_ID'] ?? ''; 
+                  String washerName = data['Washer_name'] ?? 'Machine';
+                  String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
+                  int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
+                  Timestamp? finishTimestamp = data['Washer_finish_time'];
+                  var washerDuration = data['Washer_duration'] ?? 30;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => WashScreen(
+                              washerId: washerId,
+                              dormitoryId: dormId, 
+                              washerName: washerName,
+                              location: location,
+                              price: price,
+                              initialStatus: 'busy',
+                              initialFinishTime: finishTimestamp, 
+                            ),
+                          ),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0EA5E9), 
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0EA5E9).withOpacity(0.3),
+                              blurRadius: 12,
+                              offset: const Offset(0, 6),
+                            )
+                          ],
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            _buildWasherIcon(),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: FutureBuilder<DocumentSnapshot>(
+                                          future: FirebaseFirestore.instance.collection(AppConstants.colDormitory).doc(dormId).get(),
+                                          builder: (context, dormSnap) {
+                                            String displayDormName = appProvider.translate('กำลังโหลด...', 'Loading...');
+                                            if (dormSnap.hasData && dormSnap.data!.exists) {
+                                              var dormData = dormSnap.data!.data() as Map<String, dynamic>;
+                                              displayDormName = dormData['Dromitory_name'] ?? dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุหอพัก', 'Unknown Dorm');
+                                            }
+                                            return Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  displayDormName,
+                                                  style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  washerName,
+                                                  style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
+                                                ),
+                                              ],
+                                            );
+                                          }
+                                        ),
+                                      ),
+                                      _buildTimerBadge(finishTimestamp, appProvider),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (finishTimestamp != null)
+                                    LiveWashingProgress(
+                                      finishTimestamp: finishTimestamp, 
+                                      durationMinutes: washerDuration,
+                                    )
+                                  else
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: const LinearProgressIndicator(
+                                        value: 0.0,
+                                        minHeight: 8,
+                                        backgroundColor: Colors.white24,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildWasherIcon() {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 45,
+      height: 60,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFCBD5E1),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isDark ? Colors.white.withOpacity(0.2) : const Color(0xFFDBEAFE),
+                  border: Border.all(color: isDark ? Colors.white38 : const Color(0xFF94A3B8), width: 2),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: isDark ? Colors.white.withOpacity(0.15) : const Color(0xFF94A3B8),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(6)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: isDark ? Colors.white.withOpacity(0.2) : const Color(0xFFE0F2FE),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(Icons.water_drop_outlined, color: isDark ? Colors.white : const Color(0xFF0284C7), size: 16),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.hourglass_empty, color: Colors.white, size: 14),
+              const SizedBox(width: 6),
+              if (finishTimestamp != null)
+                LiveCountdownText(
+                  finishTimestamp: finishTimestamp,
+                  appProvider: appProvider,
+                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                )
+              else
+                const Text('00:00', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -297,7 +369,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppConstants.primaryColor, width: 2)),
                   child: CircleAvatar(
-                    backgroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).cardColor,
                     backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
                     child: imageUrl == null ? const Icon(Icons.person, color: AppConstants.primaryColor) : null,
                   ),
@@ -332,52 +404,57 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
-            ),
-            child: Stack(
-              children: [
-                IconButton(
-                  icon: Icon(Icons.notifications_outlined, color: Theme.of(context).iconTheme.color),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const NotificationListScreen()),
-                    );
-                  },
-                ),
-                StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection(AppConstants.colUser)
-                      .doc(currentUser?.uid)
-                      .collection(AppConstants.colNotification)
-                      .where('is_unread', isEqualTo: true)
-                      .limit(1)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
-                      return Positioned(
-                        right: 12,
-                        top: 12,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            color: Colors.redAccent,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                        ),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
-                ),
-              ],
-            ),
+          _buildNotificationButton(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationButton() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).brightness == Brightness.dark ? Colors.black26 : Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4)
+          )
+        ],
+      ),
+      child: Stack(
+        children: [
+          IconButton(
+            icon: Icon(Icons.notifications_outlined, color: Theme.of(context).iconTheme.color),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const NotificationListScreen())),
+          ),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection(AppConstants.colUser)
+                .doc(currentUser?.uid)
+                .collection(AppConstants.colNotification)
+                .where('is_unread', isEqualTo: true)
+                .limit(1)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
+                return Positioned(
+                  right: 12,
+                  top: 12,
+                  child: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: Colors.redAccent,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Theme.of(context).cardColor, width: 2),
+                    ),
+                  ),
+                );
+              }
+              return const SizedBox.shrink();
+            },
           ),
         ],
       ),
@@ -385,12 +462,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildWalletCard(AppProvider appProvider) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 10),
       padding: const EdgeInsets.all(25.0),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppConstants.primaryColor, const Color(0xFF10B981)], // Cyan to Emerald
+          colors: [AppConstants.primaryColor, const Color(0xFF10B981)], 
           begin: Alignment.topLeft, 
           end: Alignment.bottomRight
         ),
@@ -431,7 +509,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           Material(
-            color: Colors.white,
+            color: isDark ? Colors.white.withOpacity(0.15) : Colors.white,
             borderRadius: BorderRadius.circular(16),
             child: InkWell(
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const TopupScreen())),
@@ -440,7 +518,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                 child: Text(
                   appProvider.translate('+ เติมเงิน', '+ Top-up'), 
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppConstants.primaryColor)
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold, 
+                    color: isDark ? Colors.white : AppConstants.primaryColor
+                  )
                 ),
               ),
             ),
@@ -464,20 +545,11 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               TextButton(
                 onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AllDormitoriesScreen(currentPosition: _currentPosition),
-                    ),
-                  );
+                  Navigator.push(context, MaterialPageRoute(builder: (context) => AllDormitoriesScreen(currentPosition: _currentPosition)));
                 },
                 child: Text(
                   appProvider.translate('ดูทั้งหมด', 'See All'),
-                  style: const TextStyle(
-                    color: AppConstants.primaryColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
+                  style: const TextStyle(color: AppConstants.primaryColor, fontWeight: FontWeight.bold, fontSize: 14),
                 ),
               ),
               const SizedBox(width: 8),
@@ -486,10 +558,7 @@ class _HomeScreenState extends State<HomeScreen> {
               else
                 Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppConstants.primaryColor.withOpacity(0.1),
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: AppConstants.primaryColor.withOpacity(0.1), shape: BoxShape.circle),
                   child: const Icon(Icons.my_location, color: AppConstants.primaryColor, size: 18),
                 ),
             ],
@@ -550,99 +619,51 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 String distanceText = '';
                 if (_currentPosition != null && lat != 0 && lng != 0) {
-                  double straightLineDistance = Geolocator.distanceBetween(_currentPosition!.latitude, _currentPosition!.longitude, lat, lng);
-                  double estimatedTravelDistance = straightLineDistance * 1.3; 
-                  distanceText = appProvider.translate(
-                    'ประมาณ ${(estimatedTravelDistance / 1000).toStringAsFixed(1)} กม.',
-                    'About ${(estimatedTravelDistance / 1000).toStringAsFixed(1)} km'
-                  ); 
+                  double dist = Geolocator.distanceBetween(_currentPosition!.latitude, _currentPosition!.longitude, lat, lng) * 1.3;
+                  distanceText = appProvider.translate('ประมาณ ${(dist / 1000).toStringAsFixed(1)} กม.', 'About ${(dist / 1000).toStringAsFixed(1)} km'); 
                 }
 
-                // แก้ไขตั้งแต่ตรงนี้ครับ
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
                   child: InkWell(
-                    onTap: () => Navigator.push(
-                      context, 
-                      MaterialPageRoute(builder: (context) => DormitoryDetailScreen(
-                        dormName: dormName, 
-                        dormId: dorms[index].id, 
-                        lat: lat, 
-                        lng: lng,
-                        imageUrl: imageUrl,
-                      ))
-                    ),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => DormitoryDetailScreen(
+                      dormName: dormName, dormId: dorms[index].id, lat: lat, lng: lng, imageUrl: imageUrl,
+                    ))),
                     child: Container(
                       padding: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        border: Border(bottom: BorderSide(color: Colors.grey.shade200)), // เส้นคั่นบางๆ
-                      ),
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 🌟 ฝั่งซ้าย: รูปภาพหอพัก
                           Hero(
                             tag: 'dorm_image_${dorms[index].id}',
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(16),
                               child: Container(
-                                width: 110,
-                                height: 110,
-                                color: Colors.grey.shade100,
+                                width: 110, height: 110, color: Theme.of(context).cardColor,
                                 child: imageUrl.isNotEmpty
-                                    ? CachedNetworkImage(
-                                        imageUrl: imageUrl,
-                                        fit: BoxFit.cover,
-                                        placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                        errorWidget: (context, url, error) => const Icon(Icons.domain, size: 40, color: Colors.grey),
-                                      )
-                                    : const Icon(Icons.domain, size: 40, color: Colors.grey),
+                                    ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover)
+                                    : Icon(Icons.domain, size: 40, color: Theme.of(context).iconTheme.color?.withOpacity(0.5)),
                               ),
                             ),
                           ),
-                          
-                          const SizedBox(width: 16), // ระยะห่างระหว่างรูปกับข้อความ
-
-                          // 🌟 ฝั่งขวา: รายละเอียดข้อความ
+                          const SizedBox(width: 16),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const SizedBox(height: 4),
-                                // ชื่อหอพัก
-                                Text(
-                                  dormName, 
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold, 
-                                    fontSize: 17, 
-                                    letterSpacing: -0.5
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                                Text(dormName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17), maxLines: 2),
                                 const SizedBox(height: 12),
-                                // ระยะทาง
                                 if (distanceText.isNotEmpty)
                                   Row(
                                     children: [
                                       Icon(Icons.location_on_rounded, size: 14, color: AppConstants.primaryColor),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        distanceText, 
-                                        style: TextStyle(
-                                          color: Colors.grey.shade600, 
-                                          fontSize: 13, 
-                                          fontWeight: FontWeight.w500
-                                        )
-                                      ),
+                                      Text(distanceText, style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13, fontWeight: FontWeight.w500)),
                                     ],
                                   ),
                               ],
                             ),
                           ),
-                          
-                          // ไอคอนจุด 3 จุด (Optional: ถ้าไม่ชอบเอาออกได้ครับ)
-                          
                         ],
                       ),
                     ),

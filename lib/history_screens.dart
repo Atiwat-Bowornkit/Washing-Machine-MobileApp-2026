@@ -48,7 +48,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
             ),
-            SliverToBoxAdapter(child: _buildActiveWashers(appProvider)),
+            _buildActiveWashersSection(appProvider),
 
             SliverToBoxAdapter(
               child: Padding(
@@ -67,59 +67,65 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildActiveWashers(AppProvider appProvider) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection(AppConstants.colWasher)
-          .where('Washer_status', isEqualTo: 'busy')
-          .where('Current_User_ID', isEqualTo: currentUser?.uid)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+  Widget _buildActiveWashersSection(AppProvider appProvider) {
+    return SliverToBoxAdapter(
+      child: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection(AppConstants.colWasher)
+            .where('Washer_status', isEqualTo: 'busy')
+            .where('Current_User_ID', isEqualTo: currentUser?.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
 
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return Container(
-            margin: const EdgeInsets.symmetric(horizontal: 25),
-            padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor, 
-              borderRadius: BorderRadius.circular(28), 
-              border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05))
-            ),
-            child: Column(
-              children: [
-                Icon(Icons.local_laundry_service_outlined, color: Colors.grey.shade300, size: 40),
-                const SizedBox(height: 12),
-                Text(
-                  appProvider.translate('ไม่มีเครื่องซักผ้าที่กำลังทำงาน', 'No active machines'), 
-                  style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.w500)
-                ),
-              ],
-            ),
-          );
-        }
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 25),
+              padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor, 
+                borderRadius: BorderRadius.circular(28), 
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05))
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.local_laundry_service_outlined, 
+                    color: Theme.of(context).dividerColor, 
+                    size: 40
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    appProvider.translate('ไม่มีเครื่องซักผ้าที่กำลังทำงาน', 'No active machines'), 
+                    style: TextStyle(
+                      color: Theme.of(context).hintColor, 
+                      fontWeight: FontWeight.w500
+                    )
+                  ),
+                ],
+              ),
+            );
+          }
 
-        final activeMachines = snapshot.data!.docs;
+          final activeMachines = snapshot.data!.docs;
 
-        return SizedBox(
-          height: 200, 
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
+          return ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             itemCount: activeMachines.length,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             itemBuilder: (context, index) {
               var data = activeMachines[index].data() as Map<String, dynamic>;
-              
               String washerId = activeMachines[index].id;
               String dormId = data['Dormitory_ID'] ?? ''; 
               String washerName = data['Washer_name'] ?? 'Machine';
               String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
               int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
-              
               Timestamp? finishTimestamp = data['Washer_finish_time'];
+              var washerDuration = data['Washer_duration'] ?? 30;
 
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: InkWell(
                   onTap: () {
                     Navigator.push(
@@ -137,88 +143,78 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     );
                   },
-                  borderRadius: BorderRadius.circular(32),
+                  borderRadius: BorderRadius.circular(16),
                   child: Container(
-                    width: 310,
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppConstants.primaryColor, Color(0xFF0EA5E9)], 
-                        begin: Alignment.topLeft, 
-                        end: Alignment.bottomRight
-                      ),
-                      borderRadius: BorderRadius.circular(32),
+                      color: const Color(0xFF0EA5E9), 
+                      borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: AppConstants.primaryColor.withOpacity(0.4), 
-                          blurRadius: 20, 
-                          offset: const Offset(0, 10)
+                          color: const Color(0xFF0EA5E9).withOpacity(0.3),
+                          blurRadius: 12,
+                          offset: const Offset(0, 6),
                         )
                       ],
                     ),
-                    child: Stack(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Positioned(
-                          right: -20, top: -20,
-                          child: CircleAvatar(radius: 60, backgroundColor: Colors.white.withOpacity(0.08)),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Row(
+                        _buildWasherIcon(),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white.withOpacity(0.3), width: 1),
-                                ),
-                                child: const Icon(Icons.sync_rounded, color: Colors.white, size: 36),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: FutureBuilder<DocumentSnapshot>(
+                                      future: FirebaseFirestore.instance.collection(AppConstants.colDormitory).doc(dormId).get(),
+                                      builder: (context, dormSnap) {
+                                        String displayDormName = appProvider.translate('กำลังโหลด...', 'Loading...');
+                                        if (dormSnap.hasData && dormSnap.data!.exists) {
+                                          var dormData = dormSnap.data!.data() as Map<String, dynamic>;
+                                          displayDormName = dormData['Dromitory_name'] ?? dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุหอพัก', 'Unknown Dorm');
+                                        }
+                                        return Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              displayDormName,
+                                              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              washerName,
+                                              style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
+                                            ),
+                                          ],
+                                        );
+                                      }
+                                    ),
+                                  ),
+                                  _buildTimerBadge(finishTimestamp, appProvider),
+                                ],
                               ),
-                              const SizedBox(width: 20),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      washerName, 
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Icon(Icons.location_on_rounded, color: Colors.white.withOpacity(0.8), size: 12),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            location, 
-                                            style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12, fontWeight: FontWeight.w500),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        appProvider.translate('กำลังทำงาน', 'In Progress'), 
-                                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5)
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    if (finishTimestamp != null)
-                                      LiveCountdownText(finishTimestamp: finishTimestamp, appProvider: appProvider)
-                                    else
-                                      const Text('00:00', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32)),
-                                  ],
+                              const SizedBox(height: 12),
+                              if (finishTimestamp != null)
+                                LiveWashingProgress(
+                                  finishTimestamp: finishTimestamp, 
+                                  durationMinutes: washerDuration,
+                                )
+                              else
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: const LinearProgressIndicator(
+                                    value: 0.0,
+                                    minHeight: 8,
+                                    backgroundColor: Colors.white24,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
@@ -228,9 +224,90 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               );
             },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildWasherIcon() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 45,
+      height: 60,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.blueGrey.shade800 : const Color(0xFFE2E8F0),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        children: [
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: isDark ? Colors.blueGrey.shade700 : const Color(0xFFCBD5E1),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+            ),
           ),
-        );
-      },
+          Expanded(
+            child: Center(
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isDark ? Colors.blue.shade900.withOpacity(0.5) : const Color(0xFFDBEAFE),
+                  border: Border.all(color: isDark ? Colors.blue.shade300 : const Color(0xFF94A3B8), width: 2),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            height: 10,
+            decoration: BoxDecoration(
+              color: isDark ? Colors.blueGrey.shade900 : const Color(0xFF94A3B8),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.2),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.water_drop_outlined, color: Colors.white, size: 16),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white24),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.hourglass_empty, color: Colors.white, size: 14),
+              const SizedBox(width: 6),
+              if (finishTimestamp != null)
+                LiveCountdownText(
+                  finishTimestamp: finishTimestamp,
+                  appProvider: appProvider,
+                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                )
+              else
+                const Text('00:00', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -250,11 +327,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.history_rounded, size: 64, color: Colors.grey.shade200),
+                  Icon(Icons.history_rounded, size: 64, color: Theme.of(context).dividerColor.withOpacity(0.3)),
                   const SizedBox(height: 16),
                   Text(
                     appProvider.translate('คุณยังไม่มีประวัติการซักผ้า', 'No washing history yet'), 
-                    style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.w500)
+                    style: TextStyle(color: Theme.of(context).hintColor, fontWeight: FontWeight.w500)
                   ),
                 ],
               ),
@@ -277,7 +354,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
               (context, index) {
                 var doc = historyDocs[index];
                 var data = doc.data() as Map<String, dynamic>;
-                String washerName = data['Washer_name'] ?? appProvider.translate('เครื่องซักผ้า', 'Washing Machine');
                 int price = data['UsageHistory_price'] ?? 0;
                 Timestamp? timestamp = data['UsageHistory_timestamp'];
                 
@@ -328,9 +404,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                 const SizedBox(height: 4),
                                 Row(
                                   children: [
-                                    Icon(Icons.calendar_today_rounded, size: 12, color: Colors.grey.shade400),
+                                    Icon(Icons.calendar_today_rounded, size: 12, color: Theme.of(context).hintColor),
                                     const SizedBox(width: 4),
-                                    Text(dateString, style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.w500)),
+                                    Text(
+                                      dateString, 
+                                      style: TextStyle(
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6), 
+                                        fontSize: 13, 
+                                        fontWeight: FontWeight.w500
+                                      )
+                                    ),
                                   ],
                                 ),
                               ],
@@ -377,7 +460,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+              Container(
+                width: 40, height: 4, 
+                decoration: BoxDecoration(
+                  color: Theme.of(context).dividerColor.withOpacity(0.2), 
+                  borderRadius: BorderRadius.circular(2)
+                )
+              ),
               const SizedBox(height: 25),
               Text(appProvider.translate('รายละเอียดการใช้งาน', 'Usage Details'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
               const SizedBox(height: 30),
@@ -390,34 +479,54 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
                 ),
-                child: FutureBuilder<DocumentSnapshot>(
-                  future: FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(washerId).get(),
-                  builder: (context, washerSnapshot) {
+                child: FutureBuilder<Map<String, String>>(
+                  future: () async {
+                    String wName = appProvider.translate('ไม่ระบุ', 'Unknown');
+                    String dName = appProvider.translate('ไม่ระบุหอพัก', 'Unknown Dorm');
+                    try {
+                      var washerDoc = await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(washerId).get();
+                      if (washerDoc.exists) {
+                        var wData = washerDoc.data() as Map<String, dynamic>;
+                        wName = wData['Washer_name'] ?? wName;
+                        String dormId = wData['Dormitory_ID'] ?? '';
+                        if (dormId.isNotEmpty) {
+                          var dormDoc = await FirebaseFirestore.instance.collection(AppConstants.colDormitory).doc(dormId).get();
+                          if (dormDoc.exists) {
+                            var dData = dormDoc.data() as Map<String, dynamic>;
+                            dName = dData['Dromitory_name'] ?? dData['Dormitory_name'] ?? dName;
+                          }
+                        }
+                      } else {
+                        wName = appProvider.translate('ไม่พบข้อมูลเครื่อง', 'Machine not found');
+                        dName = appProvider.translate('ไม่พบข้อมูลหอพัก', 'Dormitory not found');
+                      }
+                    } catch (e) {
+                      // ignore
+                    }
+                    return {'washerName': wName, 'dormName': dName};
+                  }(),
+                  builder: (context, snapshot) {
                     String washerName = appProvider.translate('กำลังโหลด...', 'Loading...');
                     String location = appProvider.translate('กำลังโหลด...', 'Loading...');
                     
-                    if (washerSnapshot.hasData && washerSnapshot.data!.exists) {
-                      var washerData = washerSnapshot.data!.data() as Map<String, dynamic>;
-                      washerName = washerData['Washer_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
-                      location = washerData['Washer_location'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
-                    } else if (washerSnapshot.hasError || (washerSnapshot.connectionState == ConnectionState.done && !washerSnapshot.data!.exists)) {
-                      washerName = appProvider.translate('ไม่พบข้อมูลเครื่อง', 'Machine not found');
-                      location = appProvider.translate('ไม่พบข้อมูลหอพัก', 'Dormitory not found');
+                    if (snapshot.hasData) {
+                      washerName = snapshot.data!['washerName']!;
+                      location = snapshot.data!['dormName']!;
                     }
 
                     return Column(
                       children: [
-                        _buildDetailRow(appProvider.translate('สถานะ', 'Status'), appProvider.translate('สำเร็จ', 'Completed'), isSuccess: true),
+                        _buildDetailRow(appProvider.translate('สถานะ', 'Status'), appProvider.translate('สำเร็จ', 'Completed'), isSuccess: true, context: context),
                         const Divider(height: 30),
-                        _buildDetailRow(appProvider.translate('เครื่องซักผ้า', 'Machine'), washerName),
+                        _buildDetailRow(appProvider.translate('เครื่องซักผ้า', 'Machine'), washerName, context: context),
                         const SizedBox(height: 15),
-                        _buildDetailRow(appProvider.translate('หอพัก', 'Location'), location),
+                        _buildDetailRow(appProvider.translate('หอพัก', 'Location'), location, context: context),
                         const SizedBox(height: 15),
-                        _buildDetailRow(appProvider.translate('เวลาที่ทำรายการ', 'Date/Time'), fullDate),
+                        _buildDetailRow(appProvider.translate('เวลาที่ทำรายการ', 'Date/Time'), fullDate, context: context),
                         const SizedBox(height: 15),
-                        _buildDetailRow(appProvider.translate('รหัสอ้างอิง', 'Transaction ID'), docId.toUpperCase(), isSmall: true),
+                        _buildDetailRow(appProvider.translate('รหัสอ้างอิง', 'Transaction ID'), docId.toUpperCase(), isSmall: true, context: context),
                         const Divider(height: 30),
-                        _buildDetailRow(appProvider.translate('ยอดชำระ', 'Total Amount'), '฿${data['UsageHistory_price'] ?? 0}', isBold: true, color: AppConstants.primaryColor),
+                        _buildDetailRow(appProvider.translate('ยอดชำระ', 'Total Amount'), '฿${data['UsageHistory_price'] ?? 0}', isBold: true, color: AppConstants.primaryColor, context: context),
                       ],
                     );
                   }
@@ -446,11 +555,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool isSuccess = false, bool isBold = false, bool isSmall = false, Color? color}) {
+  Widget _buildDetailRow(String label, String value, {required BuildContext context, bool isSuccess = false, bool isBold = false, bool isSmall = false, Color? color}) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: TextStyle(color: Colors.grey.shade500, fontSize: 14, fontWeight: FontWeight.w500)),
+        Text(
+          label, 
+          style: TextStyle(
+            color: Theme.of(context).hintColor, 
+            fontSize: 14, 
+            fontWeight: FontWeight.w500
+          )
+        ),
         Flexible(
           child: Text(
             value,
@@ -458,7 +574,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             style: TextStyle(
               fontSize: isSmall ? 12 : 15,
               fontWeight: isBold || isSuccess ? FontWeight.bold : FontWeight.w600,
-              color: isSuccess ? AppConstants.successColor : color ?? (isSmall ? Colors.grey : null),
+              color: isSuccess ? AppConstants.successColor : color ?? (isSmall ? Theme.of(context).hintColor : Theme.of(context).textTheme.bodyMedium?.color),
             ),
           ),
         ),
@@ -470,8 +586,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
 class LiveCountdownText extends StatefulWidget {
   final Timestamp finishTimestamp;
   final AppProvider appProvider;
+  final TextStyle? style;
 
-  const LiveCountdownText({super.key, required this.finishTimestamp, required this.appProvider});
+  const LiveCountdownText({super.key, required this.finishTimestamp, required this.appProvider, this.style});
 
   @override
   State<LiveCountdownText> createState() => _LiveCountdownTextState();
@@ -518,7 +635,75 @@ class _LiveCountdownTextState extends State<LiveCountdownText> {
   Widget build(BuildContext context) {
     return Text(
       _displayTime, 
-      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32, letterSpacing: -1),
+      style: widget.style ?? const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 32, letterSpacing: -1),
+    );
+  }
+}
+
+class LiveWashingProgress extends StatefulWidget {
+  final Timestamp finishTimestamp;
+  final dynamic durationMinutes; 
+
+  const LiveWashingProgress({super.key, required this.finishTimestamp, required this.durationMinutes});
+
+  @override
+  State<LiveWashingProgress> createState() => _LiveWashingProgressState();
+}
+
+class _LiveWashingProgressState extends State<LiveWashingProgress> {
+  Timer? _timer;
+  double _progress = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _calculateProgress();
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      if (mounted) _calculateProgress();
+    });
+  }
+
+  void _calculateProgress() {
+    final now = DateTime.now();
+    final finish = widget.finishTimestamp.toDate();
+    
+    int durationMin = 30;
+    if (widget.durationMinutes is num) {
+      durationMin = widget.durationMinutes.toInt();
+    } else {
+      durationMin = int.tryParse(widget.durationMinutes?.toString() ?? '30') ?? 30;
+    }
+
+    final totalMillis = durationMin * 60 * 1000;
+    if (totalMillis <= 0) {
+      if (mounted) setState(() => _progress = 1.0);
+      return;
+    }
+
+    final remainingMillis = finish.difference(now).inMilliseconds;
+    double newProgress = 1.0 - (remainingMillis / totalMillis).clamp(0.0, 1.0);
+    
+    if (mounted) setState(() => _progress = newProgress);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        height: 8,
+        child: LinearProgressIndicator(
+          value: _progress, 
+          backgroundColor: Colors.white.withOpacity(0.2),
+          valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+        ),
+      ),
     );
   }
 }

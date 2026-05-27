@@ -243,6 +243,8 @@ class _WashScreenState extends State<WashScreen> {
   @override
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       extendBodyBehindAppBar: true,
@@ -291,7 +293,7 @@ class _WashScreenState extends State<WashScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              AppConstants.primaryColor.withOpacity(0.05),
+              AppConstants.primaryColor.withOpacity(isDark ? 0.15 : 0.05),
               Theme.of(context).scaffoldBackgroundColor,
             ],
           ),
@@ -308,15 +310,24 @@ class _WashScreenState extends State<WashScreen> {
                   children: [
                     Text(
                       widget.washerName, 
-                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold, letterSpacing: -1),
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -1,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.location_on_rounded, size: 16, color: Colors.grey.shade500),
+                        Icon(Icons.location_on_rounded, size: 16, color: Theme.of(context).hintColor),
                         const SizedBox(width: 4),
-                        Text(widget.location, style: TextStyle(fontSize: 16, color: Colors.grey.shade600)),
+                        Text(
+                          widget.location, 
+                          style: TextStyle(
+                            fontSize: 16, 
+                            color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7)
+                          )
+                        ),
                       ],
                     ),
                     const SizedBox(height: 30),
@@ -339,8 +350,9 @@ class _WashScreenState extends State<WashScreen> {
     if (progress < 0) progress = 0;
     if (progress > 1) progress = 1;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     Color activeColor = AppConstants.primaryColor;
-    Color glowColor = activeColor.withOpacity(0.3);
+    Color glowColor = activeColor.withOpacity(isDark ? 0.4 : 0.3);
 
     return Center(
       child: Container(
@@ -350,7 +362,9 @@ class _WashScreenState extends State<WashScreen> {
           color: Theme.of(context).cardColor,
           boxShadow: [
             BoxShadow(
-              color: _isWashing ? glowColor : Colors.black.withOpacity(0.05),
+              color: _isWashing 
+                ? glowColor 
+                : (isDark ? Colors.black.withOpacity(0.3) : Colors.black.withOpacity(0.05)),
               blurRadius: _isWashing ? 40 : 20, 
               spreadRadius: _isWashing ? 10 : 0,
             )
@@ -364,8 +378,8 @@ class _WashScreenState extends State<WashScreen> {
               child: CircularProgressIndicator(
                 value: _isWashing ? progress : 1.0, 
                 strokeWidth: 14,
-                backgroundColor: Theme.of(context).dividerColor.withOpacity(0.05), 
-                color: _isWashing ? activeColor : Colors.grey.shade300, 
+                backgroundColor: Theme.of(context).dividerColor.withOpacity(isDark ? 0.15 : 0.05), 
+                color: _isWashing ? activeColor : (isDark ? Colors.grey.shade700 : Colors.grey.shade300), 
                 strokeCap: StrokeCap.round,
               ),
             ),
@@ -377,7 +391,7 @@ class _WashScreenState extends State<WashScreen> {
                   style: TextStyle(
                     fontSize: 72, 
                     fontWeight: FontWeight.bold, 
-                    color: _isWashing ? activeColor : Colors.grey.shade400, 
+                    color: _isWashing ? activeColor : (isDark ? Colors.grey.shade600 : Colors.grey.shade400), 
                     letterSpacing: -3
                   ),
                 ),

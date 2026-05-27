@@ -53,7 +53,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Theme.of(context).brightness == Brightness.dark ? Colors.black26 : Colors.black.withOpacity(0.05),
               blurRadius: 15,
               offset: const Offset(0, 5),
             )
@@ -64,7 +64,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
           onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
           decoration: InputDecoration(
             hintText: appProvider.translate('ค้นหาหอพัก...', 'Search dormitories...'),
-            hintStyle: TextStyle(color: Colors.grey.shade400),
+            hintStyle: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5)),
             prefixIcon: const Icon(Icons.search_rounded, color: AppConstants.primaryColor),
             suffixIcon: _searchQuery.isNotEmpty 
                 ? IconButton(
@@ -104,11 +104,11 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.search_off_rounded, size: 80, color: Colors.grey.shade300),
+                Icon(Icons.search_off_rounded, size: 80, color: Theme.of(context).dividerColor),
                 const SizedBox(height: 16),
                 Text(
                   appProvider.translate('ไม่พบหอพักที่คุณค้นหา', 'No dormitories found'),
-                  style: const TextStyle(color: Colors.grey, fontSize: 16),
+                  style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 16),
                 ),
               ],
             ),
@@ -176,7 +176,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.03),
+                        color: Theme.of(context).brightness == Brightness.dark ? Colors.black45 : Colors.black.withOpacity(0.03),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       )
@@ -192,15 +192,15 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
                           child: Container(
                             height: 160,
                             width: double.infinity,
-                            color: Colors.grey.shade100,
+                            color: Theme.of(context).dividerColor.withOpacity(0.1),
                             child: imageUrl.isNotEmpty
                                 ? CachedNetworkImage(
                                     imageUrl: imageUrl,
                                     fit: BoxFit.cover,
                                     placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                    errorWidget: (context, url, error) => const Icon(Icons.domain, size: 50, color: Colors.grey),
+                                    errorWidget: (context, url, error) => Icon(Icons.domain, size: 50, color: Theme.of(context).iconTheme.color?.withOpacity(0.5)),
                                   )
-                                : const Icon(Icons.domain, size: 50, color: Colors.grey),
+                                : Icon(Icons.domain, size: 50, color: Theme.of(context).iconTheme.color?.withOpacity(0.5)),
                           ),
                         ),
                       ),
@@ -224,7 +224,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
                                         const SizedBox(width: 4),
                                         Text(
                                           distanceText,
-                                          style: TextStyle(color: Colors.grey.shade600, fontSize: 13, fontWeight: FontWeight.w500),
+                                          style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13, fontWeight: FontWeight.w500),
                                         ),
                                       ],
                                     ),
