@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
+import 'notification_service.dart';
 import 'edit_profile_screen.dart'; 
 import 'topup_history_screen.dart'; 
 import 'settings_screen.dart';      
@@ -25,13 +26,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final User? currentUser = FirebaseAuth.instance.currentUser;
 
   Future<void> _signOut() async {
-    await FirebaseAuth.instance.signOut();
-    if (mounted) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const AuthGate()),
-        (route) => false,
-      );
+    try {
+      // 🧹 ล้างแจ้งเตือนทั้งหมดในเครื่องก่อนออกจากระบบ
+      await NotificationService().cancelAllNotifications();
+      // 🚪 ออกจากระบบ
+      await FirebaseAuth.instance.signOut();
+      
+      // 🔄 บังคับกลับไปหน้า Login ทันที
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (context) => const AuthGate()),
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      debugPrint("Error signing out: $e");
     }
   }
 

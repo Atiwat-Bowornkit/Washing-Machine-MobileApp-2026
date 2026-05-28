@@ -192,7 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _socialButton({required IconData icon, required Color color, required VoidCallback onPressed}) {
+  Widget _socialButton({required dynamic icon, required Color color, required VoidCallback onPressed}) {
     return InkWell(
       onTap: onPressed,
       borderRadius: BorderRadius.circular(50),
@@ -202,10 +202,12 @@ class _LoginScreenState extends State<LoginScreen> {
           shape: BoxShape.circle,
           color: Colors.white,
           boxShadow: [
-            BoxShadow(color: Colors.black12, blurRadius: 5, spreadRadius: 1),
+            BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
           ],
         ),
-        child: Icon(icon, color: color, size: 25),
+        child: icon is IconData 
+          ? Icon(icon, color: color, size: 25)
+          : FaIcon(icon, color: color, size: 25),
       ),
     );
   }

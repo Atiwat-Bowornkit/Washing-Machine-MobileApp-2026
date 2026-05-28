@@ -71,6 +71,12 @@ class NotificationService {
     );
   }
 
+  // ฟังก์ชันล้างแจ้งเตือนทั้งหมด (ใช้ตอน Logout)
+  Future<void> cancelAllNotifications() async {
+    await _notifications.cancelAll();
+    print("🧹 All local notifications cleared.");
+  }
+
   // ฟังก์ชันทดสอบ
   Future<void> showImmediateNotification() async {
     const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(

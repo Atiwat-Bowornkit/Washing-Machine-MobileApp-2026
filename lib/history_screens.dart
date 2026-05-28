@@ -197,7 +197,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                       }
                                     ),
                                   ),
-                                  _buildTimerBadge(finishTimestamp, appProvider),
+                                  _buildTimerBadge(finishTimestamp, appProvider, washerId, washerName, data['Current_User_ID']),
                                 ],
                               ),
                               const SizedBox(height: 12),
@@ -273,7 +273,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
-  Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider) {
+  Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider, String washerId, String washerName, String? userId) {
     return Row(
       children: [
         Container(
@@ -301,6 +301,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   finishTimestamp: finishTimestamp,
                   appProvider: appProvider,
                   style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                  washerId: washerId,
+                  washerName: washerName,
+                  userId: userId,
                 )
               else
                 const Text('00:00', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1)),
@@ -587,8 +590,19 @@ class LiveCountdownText extends StatefulWidget {
   final Timestamp finishTimestamp;
   final AppProvider appProvider;
   final TextStyle? style;
+  final String? washerId;
+  final String? washerName;
+  final String? userId;
 
-  const LiveCountdownText({super.key, required this.finishTimestamp, required this.appProvider, this.style});
+  const LiveCountdownText({
+    super.key, 
+    required this.finishTimestamp, 
+    required this.appProvider, 
+    this.style,
+    this.washerId,
+    this.washerName,
+    this.userId,
+  });
 
   @override
   State<LiveCountdownText> createState() => _LiveCountdownTextState();
@@ -597,12 +611,13 @@ class LiveCountdownText extends StatefulWidget {
 class _LiveCountdownTextState extends State<LiveCountdownText> {
   Timer? _timer;
   String _displayTime = "00:00";
+  bool _hasCleanedUp = false;
 
   @override
   void initState() {
     super.initState();
-    _calculateTime(); 
-    
+    _calculateTime();
+
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) _calculateTime();
     });
@@ -610,21 +625,30 @@ class _LiveCountdownTextState extends State<LiveCountdownText> {
 
   void _calculateTime() {
     Duration remaining = widget.finishTimestamp.toDate().difference(DateTime.now());
-    
+
     if (remaining.isNegative) {
       String finishedText = widget.appProvider.translate("เสร็จสิ้นแล้ว", "Finished");
       if (_displayTime != finishedText) {
         if (mounted) setState(() => _displayTime = finishedText);
       }
-      _timer?.cancel(); 
+      _timer?.cancel();
+
+      // 🚀 สั่งเคลียร์ Database ทันทีที่เวลานับถึง 0
+      if (!_hasCleanedUp && widget.washerId != null && widget.washerName != null) {
+        _hasCleanedUp = true;
+        widget.appProvider.forceCleanupWasher(
+          widget.washerId!, 
+          widget.washerName!, 
+          widget.userId,
+        );
+      }
     } else {
       String newTime = "${remaining.inMinutes.toString().padLeft(2, '0')}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}";
       if (_displayTime != newTime && mounted) {
-        setState(() => _displayTime = newTime); 
+        setState(() => _displayTime = newTime);
       }
     }
   }
-
   @override
   void dispose() {
     _timer?.cancel();

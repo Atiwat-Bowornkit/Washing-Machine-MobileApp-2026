@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
 import 'constants.dart';
+import 'app_provider.dart';
 
 class ReportIssueScreen extends StatefulWidget {
   final String washerId;
@@ -25,7 +27,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   final TextEditingController _detailController = TextEditingController();
   bool _isLoading = false;
 
-  Future<void> _submitReport() async {
+  Future<void> _submitReport(AppProvider appProvider) async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
@@ -44,14 +46,24 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ส่งรายงานปัญหาเรียบร้อยแล้ว ขอบคุณที่แจ้งให้ทราบครับ'), backgroundColor: Colors.green),
+          SnackBar(
+            content: Text(appProvider.translate('ส่งรายงานปัญหาเรียบร้อยแล้ว ขอบคุณที่แจ้งให้ทราบครับ', 'Report submitted successfully. Thank you for letting us know.')),
+            backgroundColor: AppConstants.successColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          ),
         );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text('${appProvider.translate('เกิดข้อผิดพลาด', 'Error')}: $e'),
+            backgroundColor: AppConstants.errorColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          ),
         );
       }
     } finally {
@@ -61,46 +73,75 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: AppConstants.backgroundColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text('แจ้งปัญหาเครื่องซักผ้า', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.white,
+        title: Text(
+          appProvider.translate('แจ้งปัญหาเครื่องซักผ้า', 'Report Washer Issue'),
+          style: TextStyle(
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -0.5,
+          ),
+        ),
+        backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black87),
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: Theme.of(context).iconTheme.color, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(25),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Machine Info Card
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10, offset: const Offset(0, 4))],
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+                      blurRadius: 15,
+                      offset: const Offset(0, 8),
+                    )
+                  ],
+                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
                 ),
                 child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(15)),
-                      child: const Icon(Icons.report_problem_rounded, color: Colors.redAccent, size: 30),
+                      decoration: BoxDecoration(
+                        color: AppConstants.errorColor.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(Icons.report_problem_rounded, color: AppConstants.errorColor, size: 28),
                     ),
-                    const SizedBox(width: 15),
+                    const SizedBox(width: 16),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(widget.washerName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                          Text('ID: ${widget.washerId}', style: const TextStyle(color: Colors.grey, fontSize: 14)),
+                          Text(
+                            widget.washerName,
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'ID: ${widget.washerId}',
+                            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13, fontWeight: FontWeight.w500),
+                          ),
                         ],
                       ),
                     ),
@@ -108,50 +149,104 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                 ),
               ),
               const SizedBox(height: 30),
-              const Text('หัวข้อปัญหา', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              
+              // Title Field
+              _buildSectionTitle(appProvider.translate('หัวข้อปัญหา', 'Issue Title')),
               const SizedBox(height: 10),
-              TextFormField(
+              _buildTextField(
                 controller: _titleController,
-                decoration: InputDecoration(
-                  hintText: 'เช่น เครื่องไม่ปั่น, เหรียญติด',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                ),
-                validator: (value) => value == null || value.isEmpty ? 'กรุณากรอกหัวข้อปัญหา' : null,
+                hint: appProvider.translate('เช่น เครื่องไม่ปั่น, เหรียญติด', 'e.g. Machine not spinning, Coin stuck'),
+                icon: Icons.title_rounded,
+                validator: (value) => value == null || value.isEmpty 
+                  ? appProvider.translate('กรุณาระบุหัวข้อปัญหา', 'Please enter issue title') 
+                  : null,
               ),
-              const SizedBox(height: 20),
-              const Text('รายละเอียดเพิ่มเติม', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 25),
+
+              // Detail Field
+              _buildSectionTitle(appProvider.translate('รายละเอียดเพิ่มเติม', 'More Details')),
               const SizedBox(height: 10),
-              TextFormField(
+              _buildTextField(
                 controller: _detailController,
+                hint: appProvider.translate('กรุณาอธิบายรายละเอียดปัญหาที่พบ...', 'Please describe the problem you encountered...'),
+                icon: Icons.description_rounded,
                 maxLines: 5,
-                decoration: InputDecoration(
-                  hintText: 'อธิบายปัญหาที่พบเพิ่มเติม...',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
-                ),
-                validator: (value) => value == null || value.isEmpty ? 'กรุณากรอกรายละเอียด' : null,
+                validator: (value) => value == null || value.isEmpty 
+                  ? appProvider.translate('กรุณาระบุรายละเอียด', 'Please enter details') 
+                  : null,
               ),
               const SizedBox(height: 40),
+
+              // Submit Button
               SizedBox(
                 width: double.infinity,
-                height: 55,
+                height: 60,
                 child: ElevatedButton(
+                  onPressed: _isLoading ? null : () => _submitReport(appProvider),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.redAccent,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                    backgroundColor: AppConstants.errorColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    elevation: 0,
                   ),
-                  onPressed: _isLoading ? null : _submitReport,
                   child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('ส่งรายงาน', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                      ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
+                      : Text(
+                          appProvider.translate('ส่งรายงาน', 'Submit Report'),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                        ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4),
+      child: Text(
+        title,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: -0.3),
+      ),
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      maxLines: maxLines,
+      validator: validator,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: Theme.of(context).hintColor.withOpacity(0.5), fontSize: 15),
+        prefixIcon: Padding(
+          padding: EdgeInsets.only(bottom: maxLines > 1 ? (maxLines * 15.0) : 0),
+          child: Icon(icon, color: AppConstants.primaryColor.withOpacity(0.7), size: 22),
+        ),
+        filled: true,
+        fillColor: Theme.of(context).cardColor,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: const BorderSide(color: AppConstants.primaryColor, width: 1.5),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       ),
     );
   }

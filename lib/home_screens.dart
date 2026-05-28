@@ -32,7 +32,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _getUserLocation(); 
-    _cleanupExpiredWashers();
   }
 
   Future<void> _getUserLocation() async {
@@ -46,55 +45,17 @@ class _HomeScreenState extends State<HomeScreen> {
       if (permission == LocationPermission.denied) return;
     }
     if (permission == LocationPermission.deniedForever) return;
-    Position position = await Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high);
+    LocationSettings locationSettings = const LocationSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 10,
+    );
+    Position position = await Geolocator.getCurrentPosition(locationSettings: locationSettings);
     if (mounted) setState(() => _currentPosition = position);
   }
 
   Future<void> _onRefresh() async {
     await _getUserLocation();
-    await _cleanupExpiredWashers();
     await Future.delayed(const Duration(milliseconds: 500));
-  }
-
-  Future<void> _cleanupExpiredWashers() async {
-    try {
-      QuerySnapshot snapshot = await FirebaseFirestore.instance
-          .collection(AppConstants.colWasher)
-          .where('Washer_status', isEqualTo: 'busy')
-          .get();
-      
-      for (var doc in snapshot.docs) {
-        var data = doc.data() as Map<String, dynamic>;
-        Timestamp? finishTime = data['Washer_finish_time'];
-        String? userId = data['Current_User_ID'];
-        String washerName = data['Washer_name'] ?? 'เครื่องซักผ้า';
-
-        if (finishTime != null && DateTime.now().isAfter(finishTime.toDate())) {
-          await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(doc.id).update({
-            'Washer_status': 'ready',
-            'Washer_command': 0, 
-            'Washer_finish_time': FieldValue.delete(),
-            'Current_User_ID': FieldValue.delete(),
-          });
-
-          if (userId != null) {
-            await FirebaseFirestore.instance
-                .collection(AppConstants.colUser)
-                .doc(userId)
-                .collection(AppConstants.colNotification)
-                .add({
-              'title': 'ซักผ้าเสร็จแล้ว! 👕',
-              'subtitle': 'เครื่อง $washerName ทำงานเสร็จเรียบร้อยแล้ว อย่าลืมมารับผ้านะครับ',
-              'timestamp': Timestamp.now(),
-              'type': 'wash',
-              'is_unread': true,
-            });
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('Error cleanup: $e');
-    }
   }
 
   @override
@@ -272,7 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           }
                                         ),
                                       ),
-                                      _buildTimerBadge(finishTimestamp, appProvider),
+                                      _buildTimerBadge(finishTimestamp, appProvider, washerId, washerName, data['Current_User_ID']),
                                     ],
                                   ),
                                   const SizedBox(height: 12),
@@ -350,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider) {
+  Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider, String washerId, String washerName, String? userId) {
     bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
@@ -379,6 +340,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   finishTimestamp: finishTimestamp,
                   appProvider: appProvider,
                   style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                  washerId: washerId,
+                  washerName: washerName,
+                  userId: userId,
                 )
               else
                 const Text('00:00', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1)),
