@@ -170,7 +170,7 @@ class _WashScreenState extends State<WashScreen> {
       if (appProvider.notificationsEnabled) {
         await NotificationService().scheduleNotification(
           888, 
-          appProvider.translate('ซักผ้าเสร็จแล้ว! 👕', 'Washing Finished! 👕'),       
+          appProvider.translate('ซักผ้าเสร็จแล้ว!', 'Washing Finished!'),       
           appProvider.translate(
             'เครื่อง ${widget.washerName} ทำงานเสร็จเรียบร้อยแล้ว อย่าลืมมารับผ้านะครับ',
             'Machine ${widget.washerName} has finished working. Don\'t forget to pick up your clothes.'
@@ -286,7 +286,7 @@ class _WashScreenState extends State<WashScreen> {
           .doc(currentUser!.uid)
           .collection(AppConstants.colNotification)
           .add({
-        'title': 'ซักผ้าเสร็จแล้ว! 👕',
+        'title': 'ซักผ้าเสร็จแล้ว!',
         'subtitle': 'เครื่อง ${widget.washerName} ทำงานเสร็จสิ้นแล้ว อย่าลืมมารับผ้านะครับ',
         'timestamp': Timestamp.now(),
         'type': 'wash',

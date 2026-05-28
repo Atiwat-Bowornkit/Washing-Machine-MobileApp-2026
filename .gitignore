@@ -6,6 +6,8 @@
 .DS_Store
 .atom/
 .build/
+build/
+android/app/build/
 .buildlog/
 .history
 .svn/

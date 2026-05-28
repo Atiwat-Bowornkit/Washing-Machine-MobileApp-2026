@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'home_screens.dart';
 
@@ -68,31 +67,6 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Google Sign-In Error: $e'), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  // ฟังก์ชัน Login ด้วย Facebook
-  Future<void> _signInWithFacebook() async {
-    setState(() => _isLoading = true);
-    try {
-      final LoginResult result = await FacebookAuth.instance.login();
-      if (result.status == LoginStatus.success) {
-        final OAuthCredential credential = FacebookAuthProvider.credential(result.accessToken!.tokenString);
-        UserCredential userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
-        await _ensureUserInFirestore(userCredential.user!);
-        
-        if (mounted) {
-          Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomeScreen()));
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Facebook Sign-In Error: $e'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -193,17 +167,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 // Social Login Buttons
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _socialButton(
                       icon: FontAwesomeIcons.google,
                       color: Colors.red,
                       onPressed: _signInWithGoogle,
-                    ),
-                    _socialButton(
-                      icon: FontAwesomeIcons.facebook,
-                      color: Colors.blue.shade800,
-                      onPressed: _signInWithFacebook,
                     ),
                   ],
                 ),

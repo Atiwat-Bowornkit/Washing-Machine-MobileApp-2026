@@ -49,7 +49,7 @@ class NotificationService {
       scheduledDate = now.add(const Duration(seconds: 5)); 
     }
 
-    print("🕒 ตั้งเวลาแจ้งเตือนที่: ${scheduledDate.toString()} (เวลาปัจจุบัน: ${now.toString()})");
+    print("ตั้งเวลาแจ้งเตือนที่: ${scheduledDate.toString()} (เวลาปัจจุบัน: ${now.toString()})");
 
     await _notifications.zonedSchedule(
       id,
@@ -80,6 +80,6 @@ class NotificationService {
       priority: Priority.max,
       icon: 'app_icon',
     );
-    await _notifications.show(999, 'ทดสอบด่วน 👕', 'ระบบพร้อมแล้ว!', const NotificationDetails(android: androidDetails));
+    await _notifications.show(999, 'ทดสอบด่วน ', 'ระบบพร้อมแล้ว!', const NotificationDetails(android: androidDetails));
   }
 }
