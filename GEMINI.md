@@ -40,6 +40,41 @@
 - [ ] **UI Enhancements**: เพิ่ม Animation, และ Dark Mode
 
 ## 📝 บันทึกกิจกรรม (Activity Log)
+- **28 พฤษภาคม 2026**:
+    - [x] **Dormitory Detail Progress Fix**: แก้ไขปัญหาหลอดเวลาซักไม่ขยับในหน้า `DormitoryDetailScreen` โดยการปรับจูน `BusyWasherProgress` ให้คำนวณสัดส่วนเวลาใหม่ทุกวินาทีให้สอดคล้องกับตัวเลข
+    - [x] **WashScreen Restoration (Polished Version)**: กู้คืนการปรับปรุงความสวยงามของ `WashScreen` (เงาฟุ้ง, มุมโค้งพรีเมียม, ชื่อหอพักใน AppBar) โดยยังคงรักษาเค้าโครงเดิมไว้ตามความต้องการของผู้ใช้
+    - [x] **Bug Fix: WashScreen Syntax**: แก้ไขปัญหาโค้ดซ้ำซ้อน (Duplicate method) จากการกู้คืนโค้ดในรอบก่อนหน้า
+    - [x] **Original Layout Visual Polish**: ปรับปรุงความสวยงามของ `WashScreen` โดยเพิ่มเงาและปรับขนาดองค์ประกอบให้ดูพรีเมียมขึ้นในเค้าโครงเดิม
+    - [x] **WashScreen Revert & Logic Preservation**:
+        - ย้อนกลับไปใช้เค้าโครงเดิม (หลอดตรง + การ์ดสีเทา) ตามความต้องการล่าสุด โดยยังคงฟังก์ชันการทำงานใหม่ๆ (Dynamic Duration จาก Firestore, Localization) ไว้ทั้งหมด
+        - นำตรรกะการดึงชื่อหอพัก (Dormitory Name) มาแสดงใน AppBar ออกเพื่อให้ตรงตาม Layout เดิมเป๊ะๆ
+    - [x] **WashScreen Layout Revert**: ย้อนกลับไปใช้เค้าโครงเดิม (Linear Progress Bar + Grey Status Card) ตามความต้องการของผู้ใช้ แต่ยังคงฟังก์ชันการทำงานล่าสุดไว้ (Dynamic Duration, Localization)
+    - [x] **Bug Fix: Pro-Max Compilation Errors**:
+        - แก้ไข Error `Type 'Timer' not found` โดยการเพิ่ม Import `dart:async` ใน `DormitoryDetailScreen`
+        - แก้ไข Error `Member not found: 'slate'` โดยการเปลี่ยนสีจาก `Colors.slate` (ซึ่งไม่มีใน Flutter standard) เป็น `Colors.blueGrey` ใน `WashScreen`
+        - แก้ไข Error `The method 'DateFormat' isn't defined` โดยการเพิ่ม Import `package:intl/intl.dart` ใน `WashScreen`
+    - [x] **Pro-Max UI & Real-time Enhancements**:
+        - **WashScreen**: อัปเกรดดีไซน์เป็นระดับ Pro-Max ด้วย Circular Progress Indicator ขนาดใหญ่, ระบบสี High-contrast, และ Layout แบบพรีเมียม (SliverAppBar + Bouncing Physics)
+        - **DormitoryDetailScreen**: เพิ่มระบบแสดงผล Real-time สำหรับเครื่องที่กำลังทำงาน โดยเพิ่มหลอดสถานะ (Progress Bar) และตัวเลขเวลานับถอยหลัง (Live Countdown) ลงในการ์ดเครื่องซักผ้าแต่ละเครื่องโดยตรง
+        - สร้าง Widget ใหม่ `BusyWasherTimer` และ `BusyWasherProgress` เพื่อการอัปเดตเวลาที่แม่นยำและประหยัดทรัพยากร
+    - [x] **Hot Reload & Run Troubleshooting**:
+        - แก้ไขปัญหา Hot Reload ไม่ทำงานเนื่องจาก Compilation Errors ใน `WashScreen`
+        - แก้ไขปัญหา `ProviderNotFoundException` และ Firebase Error ในระบบ Smoke Test
+        - ให้คำแนะนำการรันแอปบนเครื่องจริง (Physical Device) และการแยกแยะระหว่างการรันเทส (Test) กับการรันแอปจริง (Main App)
+    - [x] **WashScreen UI Overhaul**:
+        - ปรับปรุงหน้า `WashScreen` ใหม่ทั้งหมดตาม Design Mockup ใน `image.png`
+        - เปลี่ยนจาก Timer วงกลมเป็น Linear Progress Bar ภายใน Status Card สีเทา
+        - เพิ่มการแสดงข้อมูลแบรนด์เครื่องซักผ้า (`Washer_brand`) และน้ำหนักบรรจุสูงสุด (`Washer_maxload`)
+        - เพิ่มส่วนสรุปรายการ (Summary Section) แสดงรายละเอียดค่าบริการ
+        - ปรับปรุงส่วนท้ายด้วยปุ่ม "กลับไปยังหน้าแรก" (Cyan) และ "รายงานปัญหา" (Red Outlined) ขนาดใหญ่
+        - อัปเดตการดึงข้อมูลจาก Firestore ให้รองรับฟิลด์ใหม่ๆ ที่เพิ่มเข้ามา
+
+- **27 พฤษภาคม 2026**:
+    - [x] **UI/UX Enhancements**:
+        - **DormitoryDetailScreen**: เพิ่มปุ่มแจ้งปัญหา (Report Button) ที่มุมขวาบนของส่วนหัวหอพัก เพื่อให้ผู้ใช้สามารถแจ้งปัญหาทั่วไปในหอพักนั้นๆ ได้ทันที โดยไม่ต้องเลือกเครื่องซักผ้าก่อน
+        - **WashScreen**: นำปุ่มรายงานปัญหาออกจากหน้า Dashboard การซักผ้า เพื่อลดความซับซ้อนของ UI และย้ายไปเน้นที่หน้าหอพักแทน
+        - ปรับปรุง `ReportIssueScreen` ให้รองรับการรับข้อมูลแบบ General/Dormitory Level
+
 - **21 พฤษภาคม 2026**:
     - [x] **Security & Config**:
         - ย้าย Credentials ของ Supabase (URL/Anon Key) ไปไว้ในไฟล์ `.env` โดยใช้ `flutter_dotenv` เพื่อความปลอดภัย

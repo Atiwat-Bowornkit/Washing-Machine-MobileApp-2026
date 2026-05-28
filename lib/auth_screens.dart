@@ -191,12 +191,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     _socialButton(
-                      icon: FontAwesomeIcons.google,
+                      icon: Icons.email,
                       color: Colors.red,
                       onPressed: _signInWithGoogle,
                     ),
                     _socialButton(
-                      icon: FontAwesomeIcons.facebook,
+                      icon: Icons.facebook,
                       color: Colors.blue.shade800,
                       onPressed: _signInWithFacebook,
                     ),
