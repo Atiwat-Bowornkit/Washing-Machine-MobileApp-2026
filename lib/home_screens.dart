@@ -138,6 +138,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Timestamp? finishTimestamp = data['Washer_finish_time'];
                   var washerDuration = data['Washer_duration'] ?? 30;
 
+                  bool isDark = Theme.of(context).brightness == Brightness.dark;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: InkWell(
@@ -161,11 +162,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0EA5E9), 
+                          color: isDark ? const Color(0xFF075985) : const Color(0xFF0EA5E9), // Sky 800 for Dark, Sky 500 for Light
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF0EA5E9).withOpacity(0.3),
+                              color: (isDark ? Colors.black : const Color(0xFF0EA5E9)).withOpacity(isDark ? 0.4 : 0.3),
                               blurRadius: 12,
                               offset: const Offset(0, 6),
                             )

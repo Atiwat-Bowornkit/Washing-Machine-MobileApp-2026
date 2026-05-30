@@ -14,10 +14,17 @@ class TopupScreen extends StatefulWidget {
 
 class _TopupScreenState extends State<TopupScreen> {
   final User? currentUser = FirebaseAuth.instance.currentUser;
+  final TextEditingController _amountController = TextEditingController();
   int _selectedAmount = 0; 
   bool _isLoading = false;
 
   final List<int> _amountOptions = [50, 100, 200, 500, 1000];
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
+  }
 
   Future<void> _processTopup(AppProvider appProvider) async {
     if (_selectedAmount == 0) {
@@ -274,24 +281,27 @@ class _TopupScreenState extends State<TopupScreen> {
         centerTitle: true,
       ),
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildCurrentBalance(appProvider),
-            const SizedBox(height: 30),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 25),
-              child: Text(
-                appProvider.translate('เลือกจำนวนเงิน', 'Select Amount'), 
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildCurrentBalance(appProvider),
+              const SizedBox(height: 30),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 25),
+                child: Text(
+                  appProvider.translate('เลือกจำนวนเงิน', 'Select Amount'), 
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
+                ),
               ),
-            ),
-            const SizedBox(height: 15),
-            _buildAmountGrid(),
-            const Spacer(),
-            _buildConfirmButton(appProvider),
-            const SizedBox(height: 40),
-          ],
+              const SizedBox(height: 15),
+              _buildAmountGrid(),
+              _buildCustomAmountField(appProvider),
+              const SizedBox(height: 30),
+              _buildConfirmButton(appProvider),
+              const SizedBox(height: 40),
+            ],
+          ),
         ),
       ),
     );
@@ -357,7 +367,12 @@ class _TopupScreenState extends State<TopupScreen> {
         children: _amountOptions.map((amount) {
           bool isSelected = _selectedAmount == amount;
           return GestureDetector(
-            onTap: () => setState(() => _selectedAmount = amount),
+            onTap: () {
+              setState(() {
+                _selectedAmount = amount;
+                _amountController.text = amount.toString();
+              });
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               width: (MediaQuery.of(context).size.width - 65) / 2, 
@@ -381,6 +396,52 @@ class _TopupScreenState extends State<TopupScreen> {
             ),
           );
         }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildCustomAmountField(AppProvider appProvider) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            appProvider.translate('ระบุจำนวนเงิน', 'Enter other amount'),
+            style: TextStyle(fontSize: 14, color: Theme.of(context).hintColor, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _amountController,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            decoration: InputDecoration(
+              hintText: '0',
+              prefixText: '฿ ',
+              prefixStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.blueAccent),
+              filled: true,
+              fillColor: Theme.of(context).cardColor,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(20),
+                borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(20),
+                borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(20),
+                borderSide: const BorderSide(color: Colors.blueAccent, width: 2),
+              ),
+            ),
+            onChanged: (value) {
+              setState(() {
+                _selectedAmount = int.tryParse(value) ?? 0;
+              });
+            },
+          ),
+        ],
       ),
     );
   }

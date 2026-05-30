@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'wash_screen.dart'; 
 import 'navbar.dart';
 import 'app_provider.dart';
@@ -120,10 +121,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
               String dormId = data['Dormitory_ID'] ?? ''; 
               String washerName = data['Washer_name'] ?? 'Machine';
               String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
+              String maxLoad = data['Washer_maxload']?.toString() ?? '10';
               int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
               Timestamp? finishTimestamp = data['Washer_finish_time'];
               var washerDuration = data['Washer_duration'] ?? 30;
 
+              bool isDark = Theme.of(context).brightness == Brightness.dark;
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: InkWell(
@@ -147,11 +150,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0EA5E9), 
+                      color: isDark ? const Color(0xFF075985) : const Color(0xFF0EA5E9), // Sky 800 for Dark, Sky 500 for Light
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF0EA5E9).withOpacity(0.3),
+                          color: (isDark ? Colors.black : const Color(0xFF0EA5E9)).withOpacity(isDark ? 0.4 : 0.3),
                           blurRadius: 12,
                           offset: const Offset(0, 6),
                         )
@@ -192,6 +195,21 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                               washerName,
                                               style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w500),
                                             ),
+                                            const SizedBox(height: 6),
+                                            Row(
+                                              children: [
+                                                const Icon(Icons.location_on, color: Colors.white60, size: 12),
+                                                const SizedBox(width: 4),
+                                                Expanded(
+                                                  child: Text(
+                                                    '$location • $maxLoad kg',
+                                                    style: const TextStyle(color: Colors.white60, fontSize: 11),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ],
                                         );
                                       }
@@ -220,7 +238,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       ],
                     ),
-                  ),
+                  ).animate(onPlay: (controller) => controller.repeat()).shimmer(duration: 2500.ms, color: Colors.white.withOpacity(0.15)),
                 ),
               );
             },
@@ -231,12 +249,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildWasherIcon() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: 45,
       height: 60,
       decoration: BoxDecoration(
-        color: isDark ? Colors.blueGrey.shade800 : const Color(0xFFE2E8F0),
+        color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
@@ -244,7 +262,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Container(
             height: 10,
             decoration: BoxDecoration(
-              color: isDark ? Colors.blueGrey.shade700 : const Color(0xFFCBD5E1),
+              color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFCBD5E1),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
             ),
           ),
@@ -255,8 +273,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 height: 26,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark ? Colors.blue.shade900.withOpacity(0.5) : const Color(0xFFDBEAFE),
-                  border: Border.all(color: isDark ? Colors.blue.shade300 : const Color(0xFF94A3B8), width: 2),
+                  color: isDark ? Colors.white.withOpacity(0.2) : const Color(0xFFDBEAFE),
+                  border: Border.all(color: isDark ? Colors.white38 : const Color(0xFF94A3B8), width: 2),
                 ),
               ),
             ),
@@ -264,7 +282,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Container(
             height: 10,
             decoration: BoxDecoration(
-              color: isDark ? Colors.blueGrey.shade900 : const Color(0xFF94A3B8),
+              color: isDark ? Colors.white.withOpacity(0.15) : const Color(0xFF94A3B8),
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
             ),
           ),
@@ -274,21 +292,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider, String washerId, String washerName, String? userId) {
+    bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.2),
+            color: isDark ? Colors.white.withOpacity(0.2) : const Color(0xFFE0F2FE),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.water_drop_outlined, color: Colors.white, size: 16),
+          child: Icon(Icons.water_drop_outlined, color: isDark ? Colors.white : const Color(0xFF0284C7), size: 16),
         ),
         const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.white.withOpacity(0.15),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Colors.white24),
           ),
