@@ -213,18 +213,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     const SizedBox(width: 4),
                                                     Expanded(
                                                       child: Text(
-                                                        location,
+                                                        '$location • $maxLoad kg',
                                                         style: const TextStyle(color: Colors.white60, fontSize: 11),
                                                         maxLines: 1,
                                                         overflow: TextOverflow.ellipsis,
                                                       ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    const Icon(Icons.fitness_center, color: Colors.white60, size: 12),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      '$maxLoad kg',
-                                                      style: const TextStyle(color: Colors.white60, fontSize: 11),
                                                     ),
                                                   ],
                                                 ),

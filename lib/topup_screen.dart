@@ -1,9 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' hide User; // 🌟 แก้ไข: ซ่อน User ของ Supabase เพื่อลดความสับสนกับ Firebase
-import 'package:flutter_stripe/flutter_stripe.dart';
 import 'app_provider.dart';
 
 class TopupScreen extends StatefulWidget {
@@ -34,113 +33,189 @@ class _TopupScreenState extends State<TopupScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // 🌟 1. เรียก Edge Function เพื่อสร้าง PaymentIntent
-      final response = await Supabase.instance.client.functions.invoke(
-        'payment-sheet',
-        body: {'amount': _selectedAmount},
-      );
+      // 1. Create a Pending Transaction in Firestore
+      // In a real system, the Backend would generate a specific PromptPay QR string or Payload
+      final docRef = await FirebaseFirestore.instance.collection('TOPUP_HISTORY').add({
+        'User_ID': currentUser!.uid,
+        'Topup_amount': _selectedAmount,
+        'Topup_timestamp': Timestamp.now(),
+        'Topup_status': 'pending', 
+        'Topup_method': 'QR PromptPay',
+        'Reference_ID': DateTime.now().millisecondsSinceEpoch.toString(),
+      });
 
-      if (response.data == null || response.data['clientSecret'] == null) {
-        throw Exception('Failed to create payment intent');
+      setState(() => _isLoading = false);
+
+      // 2. Show QR Code and start listening for status change
+      if (mounted) {
+        _showQRCodeDialog(appProvider, docRef.id);
       }
-
-      final String clientSecret = response.data['clientSecret'];
-
-      // 🌟 2. เตรียม Stripe Payment Sheet
-      await Stripe.instance.initPaymentSheet(
-        paymentSheetParameters: SetupPaymentSheetParameters(
-          paymentIntentClientSecret: clientSecret,
-          merchantDisplayName: 'SakPhaJaw App',
-          allowsDelayedPaymentMethods: true, 
-          style: Theme.of(context).brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
-          appearance: PaymentSheetAppearance(
-            colors: PaymentSheetAppearanceColors(
-              primary: Colors.blueAccent.shade700,
-            ),
-            shapes: const PaymentSheetShape(
-              borderRadius: 12,
-              borderWidth: 0.5,
-            ),
-          ),
-          billingDetails: BillingDetails(
-            email: currentUser?.email, // ส่งอีเมลผู้ใช้ไปด้วยเพื่อช่วยให้ Stripe อนุมัติง่ายขึ้น
-          ),
-        ),
-      );
-
-      // 🌟 3. แสดง Payment Sheet
-      await Stripe.instance.presentPaymentSheet();
-
-      // 🌟 4. อัปเดตข้อมูลลง Firestore หลังจากจ่ายเงินสำเร็จ
-      await _updateUserBalance(appProvider);
-
     } catch (e) {
       setState(() => _isLoading = false);
-      
-      if (e is StripeException) {
-        // ถ้าผู้ใช้ยกเลิกการจ่ายเงิน ไม่ต้องโชว์ Error ใหญ่
-        if (e.error.code == FailureCode.Canceled) return;
-        
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Payment Error: ${e.error.localizedMessage}'), 
-          backgroundColor: Colors.red
-        ));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(appProvider.translate('เกิดข้อผิดพลาด: $e', 'An error occurred: $e')), 
-          backgroundColor: Colors.red
-        ));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Error: $e'),
+        backgroundColor: Colors.red,
+      ));
     }
   }
 
+  void _showQRCodeDialog(AppProvider appProvider, String transactionId) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false, // Prevent accidental close while waiting
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return StreamBuilder<DocumentSnapshot>(
+          stream: FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc(transactionId).snapshots(),
+          builder: (context, snapshot) {
+            bool isSuccess = false;
+            if (snapshot.hasData && snapshot.data!.exists) {
+              var data = snapshot.data!.data() as Map<String, dynamic>;
+              isSuccess = data['Topup_status'] == 'success';
+            }
+
+            // If backend updates status to success, automatically close and show success dialog
+            if (isSuccess) {
+              Future.delayed(const Duration(milliseconds: 1000), () {
+                if (Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                  _showSuccessDialog(appProvider);
+                }
+              });
+            }
+
+            return Container(
+              padding: const EdgeInsets.all(25),
+              decoration: BoxDecoration(
+                color: Theme.of(context).scaffoldBackgroundColor,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 50,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.withOpacity(0.3),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  const SizedBox(height: 25),
+                  Text(
+                    appProvider.translate('ชำระเงินผ่าน QR Code', 'Pay via QR Code'),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    appProvider.translate('สแกน QR Code ด้านล่างเพื่อชำระเงิน', 'Scan the QR code below to pay'),
+                    style: TextStyle(color: Theme.of(context).hintColor),
+                  ),
+                  const SizedBox(height: 30),
+                  
+                  // QR Section
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isSuccess ? Colors.green : Colors.blue.shade100, 
+                        width: 2
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Opacity(
+                              opacity: isSuccess ? 0.2 : 1.0,
+                              child: Image.network(
+                                // Real-looking PromptPay Mock QR (Using promptpay.io API for better visual)
+                                'https://promptpay.io/0812345678/$_selectedAmount.png',
+                                width: 220,
+                                height: 220,
+                                errorBuilder: (c, e, s) => Container(
+                                  width: 220,
+                                  height: 220,
+                                  color: Colors.grey.shade100,
+                                  child: const Icon(Icons.qr_code_2, size: 100, color: Colors.grey),
+                                ),
+                              ),
+                            ),
+                            if (isSuccess)
+                              const Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle_rounded, color: Colors.green, size: 80),
+                                  SizedBox(height: 10),
+                                  Text('ชำระเงินสำเร็จ', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 18)),
+                                ],
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 15),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Image.network('https://upload.wikimedia.org/wikipedia/commons/c/c5/PromptPay-logo.png', height: 30, errorBuilder: (c, e, s) => const Icon(Icons.payment)),
+                            const SizedBox(width: 10),
+                            Text(
+                              '฿$_selectedAmount.00',
+                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF162B55)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 30),
+                  
+                  if (!isSuccess) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(
+                          width: 15,
+                          height: 15,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blue),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          appProvider.translate('กำลังรอระบบยืนยันยอดเงิน...', 'Waiting for payment confirmation...'),
+                          style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.blue),
+                        ),
+                      ],
+                    ),
+                  ],
+                  
+                  const SizedBox(height: 30),
+                  TextButton(
+                    onPressed: isSuccess ? null : () => Navigator.pop(context),
+                    child: Text(
+                      appProvider.translate('ยกเลิก', 'Cancel'), 
+                      style: TextStyle(color: isSuccess ? Colors.grey : Colors.red)
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _updateUserBalance(AppProvider appProvider) async {
-    try {
-      DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
-      DocumentReference historyRef = FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc();
-
-      await FirebaseFirestore.instance.runTransaction((transaction) async {
-        DocumentSnapshot userSnap = await transaction.get(userRef);
-        
-        if (!userSnap.exists) {
-          throw Exception(appProvider.translate("ไม่พบข้อมูลผู้ใช้", "User data not found"));
-        }
-
-        var balanceData = (userSnap.data() as Map<String, dynamic>)['User_balance'] ?? 0;
-        int currentBalance = (balanceData is num) ? balanceData.toInt() : (int.tryParse(balanceData.toString()) ?? 0);
-
-        int newBalance = currentBalance + _selectedAmount;
-        transaction.update(userRef, {'User_balance': newBalance});
-
-        transaction.set(historyRef, {
-          'User_ID': currentUser!.uid,
-          'Topup_amount': _selectedAmount,
-          'Topup_timestamp': Timestamp.now(),
-          'Topup_status': 'success', 
-          'Topup_method': 'Stripe',
-        });
-
-        DocumentReference notifyRef = FirebaseFirestore.instance
-            .collection('USER')
-            .doc(currentUser!.uid)
-            .collection('NOTIFICATION')
-            .doc();
-        transaction.set(notifyRef, {
-          'title': appProvider.translate('เติมเงินสำเร็จ', 'Top-up Successful'),
-          'subtitle': appProvider.translate('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้าวอลเล็ตของคุณแล้ว', 'Amount ฿$_selectedAmount has been added to your wallet'),
-          'timestamp': Timestamp.now(),
-          'type': 'topup',
-          'is_unread': true,
-        });
-      });
-
-      if (mounted) {
-        setState(() => _isLoading = false);
-        _showSuccessDialog(appProvider);
-      }
-    } catch (e) {
-      throw Exception('Firestore Update Error: $e');
-    }
+    // This is no longer called by the UI Timer.
+    // In a real system, the balance is updated by a Cloud Function (Backend).
+    // For this prototype, if the status is success, we assume balance is already updated by backend.
+    // We just need to refresh UI.
+    setState(() {});
   }
 
   void _showSuccessDialog(AppProvider appProvider) {
@@ -159,7 +234,8 @@ class _TopupScreenState extends State<TopupScreen> {
             Text(
               appProvider.translate('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าแล้ว', '฿$_selectedAmount has been added to your wallet'),
               style: TextStyle(color: Theme.of(context).hintColor)
-            ),            const SizedBox(height: 25),
+            ),
+            const SizedBox(height: 25),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(

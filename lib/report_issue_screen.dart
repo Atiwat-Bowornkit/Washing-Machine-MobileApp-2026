@@ -27,8 +27,30 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   final TextEditingController _detailController = TextEditingController();
   bool _isLoading = false;
 
+  String? _selectedWasherId;
+  String? _selectedWasherName;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedWasherId = widget.washerId;
+    _selectedWasherName = widget.washerName;
+  }
+
   Future<void> _submitReport(AppProvider appProvider) async {
     if (!_formKey.currentState!.validate()) return;
+    
+    if (_selectedWasherId == null || _selectedWasherId == 'DORMITORY') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(appProvider.translate('กรุณาเลือกเครื่องซักผ้า', 'Please select a washing machine')),
+          backgroundColor: AppConstants.warningColor,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
     final user = FirebaseAuth.instance.currentUser;
@@ -36,7 +58,8 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     try {
       await FirebaseFirestore.instance.collection(AppConstants.colReport).add({
         'Dormitory_ID': widget.dormitoryId,
-        'Washer_ID': widget.washerId,
+        'Washer_ID': _selectedWasherId,
+        'Washer_Name': _selectedWasherName,
         'User_ID': user?.uid ?? 'anonymous',
         'Report_name': _titleController.text.trim(),
         'Report_detail': _detailController.text.trim(),
@@ -103,51 +126,8 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Machine Info Card
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                      blurRadius: 15,
-                      offset: const Offset(0, 8),
-                    )
-                  ],
-                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppConstants.errorColor.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Icon(Icons.report_problem_rounded, color: AppConstants.errorColor, size: 28),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.washerName,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'ID: ${widget.washerId}',
-                            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13, fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              // Machine Selection / Info
+              _buildWasherSelector(appProvider, isDark),
               const SizedBox(height: 30),
               
               // Title Field
@@ -201,6 +181,120 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildWasherSelector(AppProvider appProvider, bool isDark) {
+    if (widget.washerId != 'DORMITORY') {
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
+            )
+          ],
+          border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppConstants.errorColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.report_problem_rounded, color: AppConstants.errorColor, size: 28),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.washerName,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'ID: ${widget.washerId}',
+                    style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionTitle(appProvider.translate('เลือกเครื่องซักผ้าที่พบปัญหา', 'Select Washing Machine')),
+        const SizedBox(height: 10),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection(AppConstants.colWasher)
+              .where('Dormitory_ID', isEqualTo: widget.dormitoryId)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return Container(
+                height: 60,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              );
+            }
+            
+            var washers = snapshot.data?.docs ?? [];
+            
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _selectedWasherId == 'DORMITORY' ? null : _selectedWasherId,
+                  hint: Text(appProvider.translate('กรุณาเลือกเครื่องซักผ้า...', 'Select machine...')),
+                  isExpanded: true,
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppConstants.primaryColor),
+                  borderRadius: BorderRadius.circular(20),
+                  items: washers.map((doc) {
+                    var data = doc.data() as Map<String, dynamic>;
+                    String name = data['Washer_name'] ?? 'Machine';
+                    String location = data['Washer_location'] ?? '';
+                    return DropdownMenuItem<String>(
+                      value: doc.id,
+                      child: Text('$name ($location)'),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      var doc = washers.firstWhere((d) => d.id == val);
+                      var data = doc.data() as Map<String, dynamic>;
+                      setState(() {
+                        _selectedWasherId = val;
+                        _selectedWasherName = data['Washer_name'] ?? 'Machine';
+                      });
+                    }
+                  },
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 

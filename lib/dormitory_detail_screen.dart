@@ -340,18 +340,11 @@ class DormitoryDetailScreen extends StatelessWidget {
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
-                                  location,
+                                  '$location • $maxLoad kg',
                                   style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Icon(Icons.fitness_center_outlined, color: Theme.of(context).hintColor, size: 14),
-                              const SizedBox(width: 4),
-                              Text(
-                                '$maxLoad kg',
-                                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
                               ),
                             ],
                           ),
@@ -496,7 +489,7 @@ class _BusyWasherProgressState extends State<BusyWasherProgress> {
     final totalSeconds = widget.totalMinutes * 60;
     
     if (totalSeconds <= 0) {
-      if (mounted) setState(() => _progress = 1.0);
+  if (mounted) setState(() => _progress = 1.0);
       return;
     }
 

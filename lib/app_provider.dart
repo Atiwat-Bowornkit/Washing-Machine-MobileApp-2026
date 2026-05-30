@@ -72,7 +72,7 @@ class AppProvider extends ChangeNotifier {
         'Current_User_ID': FieldValue.delete(),
       });
 
-      if (userId != null) {
+      if (_notificationsEnabled && userId != null) {
         await FirebaseFirestore.instance
             .collection(AppConstants.colUser)
             .doc(userId)
