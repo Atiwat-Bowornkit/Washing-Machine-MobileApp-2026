@@ -18,8 +18,9 @@ class AppProvider extends ChangeNotifier {
 
   AppProvider() {
     _loadSettings();
-    _startGlobalCleanupListener();
-    _startCleanupTimer();
+    // 💡 ปิดระบบ Cleanup อัตโนมัติ เพราะ Backend (Firebase/ESP32) เป็นคนจัดการลบฟิลด์เอง
+    // _startGlobalCleanupListener();
+    // _startCleanupTimer();
   }
 
   @override
@@ -62,15 +63,18 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
-  // 🚀 ระบบบังคับเคลียร์สถานะทันที (ใครเห็นก่อนเคลียร์ก่อน)
+  // 🚀 ระบบจัดการเมื่อเครื่องซักเสร็จ (เหลือเพียงการแจ้งเตือน)
   Future<void> forceCleanupWasher(String washerId, String washerName, String? userId) async {
     try {
+      // 💡 ปิดการสั่ง Update/Delete เพราะ Backend จัดการแล้ว
+      /*
       await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(washerId).update({
         'Washer_status': 'ready',
         'Washer_command': 2, // สั่งหยุด
         'Washer_finish_time': FieldValue.delete(),
         'Current_User_ID': FieldValue.delete(),
       });
+      */
 
       if (_notificationsEnabled && userId != null) {
         await FirebaseFirestore.instance

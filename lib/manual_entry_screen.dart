@@ -30,6 +30,41 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
 
       if (doc.exists) {
         var data = doc.data() as Map<String, dynamic>;
+
+        // 🚀 MAINTENANCE CHECK
+        if (data['Washer_status'] == 'maintenance') {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง ไม่สามารถใช้งานได้', 'This machine is under maintenance and cannot be used')),
+                backgroundColor: AppConstants.errorColor,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              ),
+            );
+          }
+          return;
+        }
+
+        // 🚀 OFFLINE DETECTION
+        Timestamp? lastSeen = data['Washer_last_seen'];
+        if (lastSeen != null) {
+          final diff = DateTime.now().difference(lastSeen.toDate());
+          if (diff.inMinutes >= AppConstants.offlineThresholdMinutes) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
+                  backgroundColor: AppConstants.offlineColor,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                ),
+              );
+            }
+            return;
+          }
+        }
+
         if (mounted) {
           Navigator.pushReplacement(
             context,

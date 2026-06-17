@@ -10,7 +10,7 @@ import 'report_issue_screen.dart';
 import 'constants.dart';
 import 'app_provider.dart';
 
-class DormitoryDetailScreen extends StatelessWidget {
+class DormitoryDetailScreen extends StatefulWidget {
   final String dormName;
   final String dormId;
   final double lat;
@@ -25,6 +25,28 @@ class DormitoryDetailScreen extends StatelessWidget {
     required this.lng,
     this.imageUrl = '',
   });
+
+  @override
+  State<DormitoryDetailScreen> createState() => _DormitoryDetailScreenState();
+}
+
+class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
+  Timer? _refreshTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // 🚀 ตั้งเวลา Refresh UI ทุก 10 วินาที เพื่อเช็คสถานะ Offline แบบ Real-time
+    _refreshTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +81,7 @@ class DormitoryDetailScreen extends StatelessWidget {
       ),
       flexibleSpace: FlexibleSpaceBar(
         title: Text(
-          dormName,
+          widget.dormName,
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.bold,
@@ -71,10 +93,10 @@ class DormitoryDetailScreen extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Hero(
-              tag: 'dorm_image_$dormId',
-              child: imageUrl.isNotEmpty
+              tag: 'dorm_image_${widget.dormId}',
+              child: widget.imageUrl.isNotEmpty
                   ? CachedNetworkImage(
-                      imageUrl: imageUrl,
+                      imageUrl: widget.imageUrl,
                       fit: BoxFit.cover,
                     )
                   : Container(color: AppConstants.primaryColor),
@@ -92,7 +114,7 @@ class DormitoryDetailScreen extends StatelessWidget {
                 ),
               ),
             ),
-            // 🚩 Report Button (Pro-Max Glassmorphism Style from Secondary)
+            // 🚩 Report Button
             Positioned(
               top: MediaQuery.of(context).padding.top + 10,
               right: 15,
@@ -114,10 +136,9 @@ class DormitoryDetailScreen extends StatelessWidget {
                       onPressed: () async {
                         final appProvider = Provider.of<AppProvider>(context, listen: false);
                         
-                        // 🔍 Check if this dormitory has any washers
                         final washerCheck = await FirebaseFirestore.instance
                             .collection(AppConstants.colWasher)
-                            .where('Dormitory_ID', isEqualTo: dormId)
+                            .where('Dormitory_ID', isEqualTo: widget.dormId)
                             .limit(1)
                             .get();
 
@@ -142,7 +163,7 @@ class DormitoryDetailScreen extends StatelessWidget {
                               builder: (context) => ReportIssueScreen(
                                 washerId: 'DORMITORY',
                                 washerName: appProvider.translate('แจ้งปัญหาหอพัก / ทั่วไป', 'General / Dormitory Issue'),
-                                dormitoryId: dormId,
+                                dormitoryId: widget.dormId,
                               ),
                             ),
                           );
@@ -163,7 +184,7 @@ class DormitoryDetailScreen extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection(AppConstants.colWasher)
-          .where('Dormitory_ID', isEqualTo: dormId)
+          .where('Dormitory_ID', isEqualTo: widget.dormId)
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -199,29 +220,57 @@ class DormitoryDetailScreen extends StatelessWidget {
                 String name = data['Washer_name'] ?? 'Machine';
                 String status = data['Washer_status'] ?? 'ready';
                 int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
-                String location = data['Washer_location'] ?? dormName;
+                String location = data['Washer_location'] ?? widget.dormName;
                 String maxLoad = data['Washer_maxload']?.toString() ?? '10';
 
                 bool isBusy = status == 'busy';
+                bool isMaintenance = status == 'maintenance';
+                bool isExplicitOffline = status == 'offline';
                 Timestamp? finishTime = data['Washer_finish_time'];
+                Timestamp? lastSeen = data['Washer_last_seen'];
 
-                // 🚀 LOCAL OVERRIDE: ถ้าเห็นว่าเวลาหมดแล้ว ให้เปลี่ยนเป็นว่างทันทีบนหน้าจอ!
-                if (isBusy && finishTime != null) {
+                // 🚀 OFFLINE DETECTION: คำนวณอัตโนมัติจากเวลาที่เห็นล่าสุด
+                bool isCalculatedOffline = false;
+                if (lastSeen != null) {
+                  final difference = DateTime.now().difference(lastSeen.toDate());
+                  if (difference.inMinutes >= AppConstants.offlineThresholdMinutes) {
+                    isCalculatedOffline = true;
+                  }
+                }
+
+                // สรุปว่า Offline หรือไม่ (เป็น Offline ถ้า Database บอกว่าเป็น หรือ เวลาขาดหายนานเกินไป)
+                bool isOffline = isExplicitOffline || isCalculatedOffline;
+
+                // 🚀 LOCAL OVERRIDE (Timer Done)
+                if (isBusy && !isOffline && !isMaintenance && finishTime != null) {
                   if (DateTime.now().isAfter(finishTime.toDate())) {
                     isBusy = false;
                     status = 'ready';
-                    // สั่งเคลียร์ Database แบบเบื้องหลังไปด้วยเลย
-                    appProvider.forceCleanupWasher(washers[index].id, name, data['Current_User_ID']);
+                    // ไม่ต้องสั่งลบใน Database เพราะ Backend จัดการแล้ว
                   }
                 }
+
                 
-                // Robust parsing for Washer_duration from Secondary
                 dynamic durationData = data['Washer_duration'];
                 int durationMinutes = 30;
                 if (durationData is num) {
                   durationMinutes = durationData.toInt();
                 } else if (durationData is String) {
-                  durationMinutes = int.tryParse(durationData) ?? (double.tryParse(durationData)?.toInt() ?? 30);
+                  durationMinutes = int.tryParse(durationData) ?? 30;
+                }
+
+                Color statusColor = AppConstants.successColor;
+                IconData statusIcon = Icons.local_laundry_service_rounded;
+
+                if (isMaintenance) {
+                  statusColor = AppConstants.errorColor;
+                  statusIcon = Icons.build_circle_rounded;
+                } else if (isOffline) {
+                  statusColor = AppConstants.offlineColor;
+                  statusIcon = Icons.cloud_off_rounded;
+                } else if (isBusy) {
+                  statusColor = Colors.orange;
+                  statusIcon = Icons.local_laundry_service_rounded;
                 }
 
                 return Container(
@@ -240,10 +289,33 @@ class DormitoryDetailScreen extends StatelessWidget {
                   ),
                   child: InkWell(
                     onTap: () {
+                      if (isMaintenance) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
+                            backgroundColor: AppConstants.errorColor,
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                          ),
+                        );
+                        return;
+                      }
+
+                      if (isOffline) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
+                            backgroundColor: AppConstants.offlineColor,
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                          ),
+                        );
+                        return;
+                      }
+
                       final currentUid = FirebaseAuth.instance.currentUser?.uid;
                       final washerUserId = data['Current_User_ID'];
                       
-                      // Security Check from Main preserved
                       if (isBusy && washerUserId != currentUid) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
@@ -269,14 +341,10 @@ class DormitoryDetailScreen extends StatelessWidget {
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: isBusy ? Colors.orange.withOpacity(0.1) : AppConstants.primaryColor.withOpacity(0.1),
+                                  color: statusColor.withOpacity(0.1),
                                   borderRadius: BorderRadius.circular(18),
                                 ),
-                                child: Icon(
-                                  Icons.local_laundry_service_rounded,
-                                  color: isBusy ? Colors.orange : AppConstants.primaryColor,
-                                  size: 28,
-                                ),
+                                child: Icon(statusIcon, color: statusColor, size: 28),
                               ),
                               const SizedBox(width: 16),
                               Expanded(
@@ -291,31 +359,26 @@ class DormitoryDetailScreen extends StatelessWidget {
                                     Row(
                                       children: [
                                         Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: BoxDecoration(
-                                            color: isBusy ? Colors.orange : AppConstants.successColor,
-                                            shape: BoxShape.circle,
-                                          ),
+                                          width: 8, height: 8,
+                                          decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          isBusy 
-                                            ? appProvider.translate('กำลังทำงาน', 'In Use') 
-                                            : appProvider.translate('พร้อมใช้งาน • ฿$price', 'Ready • ฿$price'),
-                                          style: TextStyle(
-                                            color: isBusy ? Colors.orange : AppConstants.successColor, 
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 13,
-                                          ),
+                                          isMaintenance
+                                            ? appProvider.translate('ปิดปรับปรุง', 'Maintenance')
+                                            : (isOffline
+                                              ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
+                                              : (isBusy 
+                                                ? appProvider.translate('กำลังทำงาน', 'In Use') 
+                                                : appProvider.translate('พร้อมใช้งาน • ฿$price', 'Ready • ฿$price'))),
+                                          style: TextStyle(color: statusColor, fontWeight: FontWeight.w600, fontSize: 13),
                                         ),
                                       ],
                                     ),
                                   ],
                                 ),
                               ),
-                              // Live Timer from Secondary
-                              if (isBusy && finishTime != null)
+                              if (isBusy && !isOffline && !isMaintenance && finishTime != null)
                                 BusyWasherTimer(
                                   finishTime: finishTime, 
                                   appProvider: appProvider,
@@ -327,13 +390,11 @@ class DormitoryDetailScreen extends StatelessWidget {
                                 Icon(Icons.chevron_right_rounded, color: Theme.of(context).iconTheme.color?.withOpacity(0.3)),
                             ],
                           ),
-                          // Live Progress Bar from Secondary
-                          if (isBusy && finishTime != null) ...[
+                          if (isBusy && !isOffline && !isMaintenance && finishTime != null) ...[
                             const SizedBox(height: 16),
                             BusyWasherProgress(finishTime: finishTime, totalMinutes: durationMinutes),
                           ],
                           const SizedBox(height: 8),
-                          // Machine Info Row from Main
                           Row(
                             children: [
                               Icon(Icons.location_on_outlined, color: Theme.of(context).hintColor, size: 14),
@@ -368,7 +429,7 @@ class DormitoryDetailScreen extends StatelessWidget {
       MaterialPageRoute(
         builder: (context) => WashScreen(
           washerId: id,
-          dormitoryId: dormId,
+          dormitoryId: widget.dormId,
           washerName: name,
           location: loc,
           price: price,
@@ -380,7 +441,7 @@ class DormitoryDetailScreen extends StatelessWidget {
   }
 }
 
-// Support Classes from Secondary
+// Support Classes
 class BusyWasherTimer extends StatefulWidget {
   final Timestamp finishTime;
   final AppProvider appProvider;
@@ -419,16 +480,7 @@ class _BusyWasherTimerState extends State<BusyWasherTimer> {
       if (remaining.isNegative) {
         setState(() => _timeLeft = widget.appProvider.translate("เสร็จสิ้น", "Done"));
         timer.cancel();
-        
-        // 🚀 สั่งเคลียร์ Database ทันทีที่เวลานับถึง 0
-        if (!_hasCleanedUp) {
-          _hasCleanedUp = true;
-          widget.appProvider.forceCleanupWasher(
-            widget.washerId, 
-            widget.washerName, 
-            widget.userId,
-          );
-        }
+        // ไม่ต้องสั่งลบใน Database เพราะ Backend จัดการแล้ว
       } else {
         setState(() {
           _timeLeft = "${remaining.inMinutes.toString().padLeft(2, '0')}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}";
@@ -447,14 +499,8 @@ class _BusyWasherTimerState extends State<BusyWasherTimer> {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.orange.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Text(
-        _timeLeft,
-        style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 13),
-      ),
+      decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+      child: Text(_timeLeft, style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 13)),
     );
   }
 }
@@ -476,10 +522,8 @@ class _BusyWasherProgressState extends State<BusyWasherProgress> {
   void initState() {
     super.initState();
     _updateProgress();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) {
-        _updateProgress();
-      }
+    _timer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+      if (mounted) _updateProgress();
     });
   }
 
@@ -487,25 +531,15 @@ class _BusyWasherProgressState extends State<BusyWasherProgress> {
     final now = DateTime.now();
     final finish = widget.finishTime.toDate();
     final totalSeconds = widget.totalMinutes * 60;
-    
     if (totalSeconds <= 0) {
-  if (mounted) setState(() => _progress = 1.0);
+      if (mounted) setState(() => _progress = 1.0);
       return;
     }
-
     final remainingSeconds = finish.difference(now).inSeconds;
     double p = (totalSeconds - remainingSeconds) / totalSeconds;
-    
-    if (p < 0) p = 0;
-    if (p > 1) p = 1;
-    
-    if (mounted) {
-      setState(() => _progress = p);
-    }
-    
-    if (p >= 1.0) {
-      _timer?.cancel();
-    }
+    p = p.clamp(0.0, 1.0);
+    if (mounted) setState(() => _progress = p);
+    if (p >= 1.0) _timer?.cancel();
   }
 
   @override

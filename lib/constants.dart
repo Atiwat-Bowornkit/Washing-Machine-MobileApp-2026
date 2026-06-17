@@ -16,6 +16,7 @@ class AppConstants {
   static const Color successColor = Color(0xFF22C55E); // Green 500
   static const Color warningColor = Color(0xFFF59E0B); // Amber 500
   static const Color errorColor = Color(0xFFEF4444);   // Red 500
+  static const Color offlineColor = Color(0xFF94A3B8); // Slate 400 (Grey)
   
   static const Color backgroundColor = Color(0xFFF8FAFC); // Slate 50
   static const Color surfaceColor = Colors.white;
@@ -25,4 +26,7 @@ class AppConstants {
   // Standard Spacing
   static const double padding = 20.0;
   static const double borderRadius = 20.0;
+
+  // Machine Status Configuration
+  static const int offlineThresholdMinutes = 2;
 }

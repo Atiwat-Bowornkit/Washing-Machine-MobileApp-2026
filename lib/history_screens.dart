@@ -125,6 +125,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
               int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
               Timestamp? finishTimestamp = data['Washer_finish_time'];
               var washerDuration = data['Washer_duration'] ?? 30;
+              Timestamp? lastSeen = data['Washer_last_seen'];
+
+              // 🚀 OFFLINE DETECTION
+              bool isOffline = false;
+              if (lastSeen != null) {
+                final diff = DateTime.now().difference(lastSeen.toDate());
+                if (diff.inMinutes >= AppConstants.offlineThresholdMinutes) {
+                  isOffline = true;
+                }
+              }
 
               bool isDark = Theme.of(context).brightness == Brightness.dark;
               return Padding(
@@ -150,11 +160,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF075985) : const Color(0xFF0EA5E9), // Sky 800 for Dark, Sky 500 for Light
+                      color: isOffline 
+                          ? AppConstants.offlineColor 
+                          : (isDark ? const Color(0xFF075985) : const Color(0xFF0EA5E9)), 
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: (isDark ? Colors.black : const Color(0xFF0EA5E9)).withOpacity(isDark ? 0.4 : 0.3),
+                          color: (isOffline 
+                              ? AppConstants.offlineColor 
+                              : (isDark ? Colors.black : const Color(0xFF0EA5E9))).withOpacity(isDark ? 0.4 : 0.3),
                           blurRadius: 12,
                           offset: const Offset(0, 6),
                         )
@@ -163,7 +177,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _buildWasherIcon(),
+                        Stack(
+                          children: [
+                            _buildWasherIcon(),
+                            if (isOffline)
+                              Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.cloud_off_rounded, size: 10, color: AppConstants.offlineColor),
+                                ),
+                              ),
+                          ],
+                        ),
                         const SizedBox(width: 16),
                         Expanded(
                           child: Column(
@@ -184,11 +215,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                         return Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              displayDormName,
-                                              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    displayDormName,
+                                                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                if (isOffline)
+                                                  Container(
+                                                    margin: const EdgeInsets.only(left: 8),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.white24,
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      appProvider.translate('ออฟไลน์', 'OFFLINE'),
+                                                      style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
@@ -215,11 +265,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                       }
                                     ),
                                   ),
-                                  _buildTimerBadge(finishTimestamp, appProvider, washerId, washerName, data['Current_User_ID']),
+                                  if (!isOffline)
+                                    _buildTimerBadge(finishTimestamp, appProvider, washerId, washerName, data['Current_User_ID']),
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              if (finishTimestamp != null)
+                              if (finishTimestamp != null && !isOffline)
                                 LiveWashingProgress(
                                   finishTimestamp: finishTimestamp, 
                                   durationMinutes: washerDuration,
@@ -227,8 +278,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               else
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
-                                  child: const LinearProgressIndicator(
-                                    value: 0.0,
+                                  child: LinearProgressIndicator(
+                                    value: isOffline ? 0.0 : 0.0,
                                     minHeight: 8,
                                     backgroundColor: Colors.white24,
                                   ),
@@ -651,16 +702,7 @@ class _LiveCountdownTextState extends State<LiveCountdownText> {
         if (mounted) setState(() => _displayTime = finishedText);
       }
       _timer?.cancel();
-
-      // 🚀 สั่งเคลียร์ Database ทันทีที่เวลานับถึง 0
-      if (!_hasCleanedUp && widget.washerId != null && widget.washerName != null) {
-        _hasCleanedUp = true;
-        widget.appProvider.forceCleanupWasher(
-          widget.washerId!, 
-          widget.washerName!, 
-          widget.userId,
-        );
-      }
+      // ไม่ต้องสั่งลบใน Database เพราะ Backend จัดการแล้ว
     } else {
       String newTime = "${remaining.inMinutes.toString().padLeft(2, '0')}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}";
       if (_displayTime != newTime && mounted) {

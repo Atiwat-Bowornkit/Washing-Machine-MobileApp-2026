@@ -27,6 +27,23 @@ class _ScanScreenState extends State<ScanScreen> {
       
       if (doc.exists) {
         var data = doc.data() as Map<String, dynamic>;
+        
+        // 🚀 MAINTENANCE CHECK
+        if (data['Washer_status'] == 'maintenance') {
+          _showError(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง ไม่สามารถใช้งานได้', 'This machine is under maintenance and cannot be used'));
+          return;
+        }
+
+        // 🚀 OFFLINE DETECTION
+        Timestamp? lastSeen = data['Washer_last_seen'];
+        if (lastSeen != null) {
+          final diff = DateTime.now().difference(lastSeen.toDate());
+          if (diff.inMinutes >= AppConstants.offlineThresholdMinutes) {
+            _showError(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline'));
+            return;
+          }
+        }
+
         if (mounted) {
           Navigator.pushReplacement(
             context,

@@ -33,6 +33,7 @@ class TopupHistoryScreen extends StatelessWidget {
         stream: FirebaseFirestore.instance
             .collection(AppConstants.colTopupHistory)
             .where('User_ID', isEqualTo: currentUser?.uid)
+            .where('Topup_status', isEqualTo: 'success')
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {

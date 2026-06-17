@@ -35,9 +35,11 @@ class _LoginScreenState extends State<LoginScreen> {
           Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => const HomeScreen()));
         }
       } on FirebaseAuthException catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.message}'), backgroundColor: Colors.red),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error: ${e.message}'), backgroundColor: Colors.red),
+          );
+        }
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }
@@ -256,9 +258,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           Navigator.pop(context); // กลับไปหน้า Login
         }
       } on FirebaseAuthException catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.message}'), backgroundColor: Colors.red),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Error: ${e.message}'), backgroundColor: Colors.red),
+          );
+        }
       } finally {
         if (mounted) setState(() => _isLoading = false);
       }

@@ -58,11 +58,15 @@ class _TopupScreenState extends State<TopupScreen> {
         _showQRCodeDialog(appProvider, docRef.id);
       }
     } catch (e) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Error: $e'),
-        backgroundColor: Colors.red,
-      ));
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Error: $e'),
+          backgroundColor: Colors.red,
+        ));
+      } else {
+        _isLoading = false;
+      }
     }
   }
 
@@ -86,9 +90,11 @@ class _TopupScreenState extends State<TopupScreen> {
             // If backend updates status to success, automatically close and show success dialog
             if (isSuccess) {
               Future.delayed(const Duration(milliseconds: 1000), () {
-                if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                  _showSuccessDialog(appProvider);
+                if (context.mounted) {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                    _showSuccessDialog(appProvider);
+                  }
                 }
               });
             }
@@ -197,11 +203,32 @@ class _TopupScreenState extends State<TopupScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 20),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      ),
+                      onPressed: () => _simulatePaymentSuccess(transactionId, appProvider),
+                      icon: const Icon(Icons.check_circle_outline_rounded),
+                      label: Text(appProvider.translate('จำลองการชำระเงินสำเร็จ', 'Simulate Payment Success')),
+                    ),
                   ],
                   
                   const SizedBox(height: 30),
                   TextButton(
-                    onPressed: isSuccess ? null : () => Navigator.pop(context),
+                    onPressed: isSuccess ? null : () async {
+                      Navigator.pop(context);
+                      try {
+                        await FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc(transactionId).update({
+                          'Topup_status': 'cancelled',
+                        });
+                      } catch (e) {
+                        debugPrint('Error cancelling transaction: $e');
+                      }
+                    },
                     child: Text(
                       appProvider.translate('ยกเลิก', 'Cancel'), 
                       style: TextStyle(color: isSuccess ? Colors.grey : Colors.red)
@@ -215,6 +242,53 @@ class _TopupScreenState extends State<TopupScreen> {
         );
       },
     );
+  }
+
+  Future<void> _simulatePaymentSuccess(String transactionId, AppProvider appProvider) async {
+    if (currentUser == null) return;
+    
+    try {
+      DocumentReference userRef = FirebaseFirestore.instance.collection('USER').doc(currentUser!.uid);
+      DocumentReference topupRef = FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc(transactionId);
+      
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        // 1. Get user balance
+        DocumentSnapshot userSnap = await transaction.get(userRef);
+        var balanceData = (userSnap.data() as Map<String, dynamic>)['User_balance'] ?? 0;
+        int currentBalance = (balanceData is num) ? balanceData.toInt() : (int.tryParse(balanceData.toString()) ?? 0);
+        
+        // 2. Update status in TOPUP_HISTORY to success
+        transaction.update(topupRef, {'Topup_status': 'success'});
+        
+        // 3. Update User_balance
+        transaction.update(userRef, {'User_balance': currentBalance + _selectedAmount});
+        
+        // 4. Add Notification
+        DocumentReference notifyRef = FirebaseFirestore.instance
+            .collection('USER')
+            .doc(currentUser!.uid)
+            .collection('NOTIFICATION')
+            .doc();
+            
+        transaction.set(notifyRef, {
+          'title': 'เติมเงินสำเร็จ! 💰',
+          'subtitle': 'ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าของคุณแล้ว',
+          'timestamp': Timestamp.now(),
+          'type': 'topup',
+          'is_unread': true,
+        });
+      });
+      
+      debugPrint("✅ Simulated payment success and updated balance for transaction: $transactionId");
+    } catch (e) {
+      debugPrint("❌ Error simulating payment success: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Error: $e'),
+          backgroundColor: Colors.red,
+        ));
+      }
+    }
   }
 
   Future<void> _updateUserBalance(AppProvider appProvider) async {

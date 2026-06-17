@@ -38,7 +38,10 @@ class WashScreen extends StatefulWidget {
 
 class _WashScreenState extends State<WashScreen> {
   bool _isWashing = false;
+  bool _isStarting = false;
+  int _startCountdown = 5;
   Timer? _timer;
+  Timer? _startTimer;
   
   int _totalSeconds = 1800; // Default 30 minutes
   int _remainingSeconds = 1800; 
@@ -111,6 +114,7 @@ class _WashScreenState extends State<WashScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _startTimer?.cancel();
     super.dispose();
   }
 
@@ -123,12 +127,51 @@ class _WashScreenState extends State<WashScreen> {
 
   Future<void> _processPaymentAndStart() async {
     if (currentUser == null) return;
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
     try {
       DocumentSnapshot washerDoc = await FirebaseFirestore.instance
           .collection(AppConstants.colWasher)
           .doc(widget.washerId)
           .get();
       
+      if (washerDoc.exists) {
+        var data = washerDoc.data() as Map<String, dynamic>;
+        
+        // 🚀 MAINTENANCE CHECK
+        if (data['Washer_status'] == 'maintenance') {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง ไม่สามารถเริ่มทำงานได้', 'Machine is under maintenance, cannot start')),
+                backgroundColor: AppConstants.errorColor,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+              )
+            );
+          }
+          return;
+        }
+
+        // 🚀 OFFLINE DETECTION
+        Timestamp? lastSeen = data['Washer_last_seen'];
+        if (lastSeen != null) {
+          final diff = DateTime.now().difference(lastSeen.toDate());
+          if (diff.inMinutes >= AppConstants.offlineThresholdMinutes) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ ไม่สามารถเริ่มทำงานได้', 'Machine is offline, cannot start')),
+                  backgroundColor: AppConstants.offlineColor,
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                )
+              );
+            }
+            return;
+          }
+        }
+      }
+
       int durationMinutes = 30;
       if (washerDoc.exists) {
         var durationData = (washerDoc.data() as Map<String, dynamic>)['Washer_duration'];
@@ -139,7 +182,8 @@ class _WashScreenState extends State<WashScreen> {
         }
       }
 
-      DateTime finishTime = DateTime.now().add(Duration(minutes: durationMinutes)); 
+      // Add a 5-second starting delay so the countdown begins after the machine actually starts
+      DateTime finishTime = DateTime.now().add(Duration(minutes: durationMinutes)).add(const Duration(seconds: 5)); 
       Timestamp finishTimestamp = Timestamp.fromDate(finishTime);
 
       DocumentReference userRef = FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser!.uid);
@@ -186,11 +230,29 @@ class _WashScreenState extends State<WashScreen> {
       });
 
       setState(() {
-        _totalSeconds = durationMinutes * 60;
+        _isStarting = true;
+        _startCountdown = 5;
       });
-      _startTicking(finishTime);
 
-      final appProvider = Provider.of<AppProvider>(context, listen: false);
+      _startTimer?.cancel();
+      _startTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted) {
+          timer.cancel();
+          return;
+        }
+        setState(() {
+          _startCountdown--;
+          if (_startCountdown <= 0) {
+            timer.cancel();
+            _isStarting = false;
+            
+            _totalSeconds = durationMinutes * 60;
+            _startTicking(finishTime);
+          }
+        });
+      });
+
+      if (!mounted) return;
       if (appProvider.notificationsEnabled) {
         await NotificationService().scheduleNotification(
           888, 
@@ -204,9 +266,10 @@ class _WashScreenState extends State<WashScreen> {
       }
 
     } catch (e) {
-      final appProvider = Provider.of<AppProvider>(context, listen: false);
       if (e.toString().contains('เงินในวอลเล็ตไม่เพียงพอ')) {
-        _showInsufficientBalanceDialog(appProvider);
+        if (mounted) {
+          _showInsufficientBalanceDialog(appProvider);
+        }
       } else {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -361,44 +424,125 @@ class _WashScreenState extends State<WashScreen> {
             letterSpacing: -0.5,
           ),
         ),
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: IconButton(
-            icon: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.04), 
-                shape: BoxShape.circle
+        leading: _isStarting 
+            ? null // Hide back button during starting delay
+            : Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: IconButton(
+                  icon: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withOpacity(0.04), 
+                      shape: BoxShape.circle
+                    ),
+                    child: Icon(Icons.arrow_back_ios_new_rounded, color: Theme.of(context).iconTheme.color, size: 16),
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                ),
               ),
-              child: Icon(Icons.arrow_back_ios_new_rounded, color: Theme.of(context).iconTheme.color, size: 16),
-            ),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      body: _isStarting 
+          ? _buildStartingOverlay(appProvider)
+          : SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 20),
+                    // Machine Info Section
+                    _buildMachineInfo(appProvider),
+                    const SizedBox(height: 25),
+                    // Status Card with Linear Progress Bar
+                    _buildStatusCard(appProvider),
+                    const SizedBox(height: 30),
+                    // Summary Section
+                    _buildSummarySection(appProvider),
+                    const SizedBox(height: 35),
+                    // Action Buttons
+                    _buildActionButtons(appProvider),
+                    const SizedBox(height: 40),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildStartingOverlay(AppProvider appProvider) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 30),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const SizedBox(height: 60),
+          // Clean premium loader
+          Stack(
+            alignment: Alignment.center,
             children: [
-              const SizedBox(height: 20),
-              // Machine Info Section
-              _buildMachineInfo(appProvider),
-              const SizedBox(height: 25),
-              // Status Card with Linear Progress Bar
-              _buildStatusCard(appProvider),
-              const SizedBox(height: 30),
-              // Summary Section
-              _buildSummarySection(appProvider),
-              const SizedBox(height: 35),
-              // Action Buttons
-              _buildActionButtons(appProvider),
-              const SizedBox(height: 40),
+              SizedBox(
+                width: 160,
+                height: 160,
+                child: CircularProgressIndicator(
+                  value: (5 - _startCountdown) / 5,
+                  strokeWidth: 8,
+                  backgroundColor: isDark ? Colors.white12 : Colors.black.withOpacity(0.04),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF00EAFF)),
+                ),
+              ),
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white10 : Colors.grey.shade50,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.black.withOpacity(0.04), width: 1.5),
+                  boxShadow: isDark ? [] : [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 15,
+                      offset: const Offset(0, 5),
+                    )
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    '$_startCountdown',
+                    style: const TextStyle(
+                      fontSize: 48,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF00EAFF),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
-        ),
+          const SizedBox(height: 50),
+          Text(
+            appProvider.translate('กำลังเตรียมการทำงาน...', 'Preparing Machine...'),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 15),
+          Text(
+            appProvider.translate(
+              'ระบบกำลังส่งคำสั่งเริ่มทำงานไปยังเครื่องซักผ้า กรุณารอสักครู่',
+              'The system is sending the start command to the washing machine. Please wait.'
+            ),
+            style: TextStyle(
+              fontSize: 15,
+              color: isDark ? Colors.white60 : Colors.grey.shade600,
+              height: 1.5,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 80),
+        ],
       ),
     );
   }
@@ -617,9 +761,59 @@ class _WashScreenState extends State<WashScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                 elevation: 0,
               ),
-              onPressed: _isWashing 
+              onPressed: _isWashing
                   ? () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const HomeScreen()), (route) => false)
-                  : () => _showPaymentDialog(appProvider),
+                  : () async {
+                      // 🚀 Fetch fresh status before showing dialog
+                      try {
+                        DocumentSnapshot doc = await FirebaseFirestore.instance
+                            .collection(AppConstants.colWasher)
+                            .doc(widget.washerId)
+                            .get();
+                        if (doc.exists) {
+                          var data = doc.data() as Map<String, dynamic>;
+
+                          // 🚀 Check maintenance
+                          if (data['Washer_status'] == 'maintenance') {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
+                                  backgroundColor: AppConstants.errorColor,
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                                )
+                              );
+                            }
+                            return;
+                          }
+
+                          // 🚀 Check offline
+                          Timestamp? lastSeen = data['Washer_last_seen'];
+                          if (lastSeen != null) {
+                            final diff = DateTime.now().difference(lastSeen.toDate());
+                            if (diff.inMinutes >= AppConstants.offlineThresholdMinutes) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
+                                    backgroundColor: AppConstants.offlineColor,
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                                  )
+                                );
+                              }
+                              return;
+                            }
+                          }
+                        }
+                      } catch (e) {
+                        debugPrint('Error checking machine status: $e');
+                      }
+                      if (mounted) {
+                        _showPaymentDialog(appProvider);
+                      }
+                    },
               child: Text(
                 _isWashing 
                     ? appProvider.translate('กลับไปยังหน้าแรก', 'Return to Home') 
