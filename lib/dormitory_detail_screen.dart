@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'wash_screen.dart';
+import 'queue_screen.dart';
 import 'report_issue_screen.dart';
 import 'constants.dart';
 import 'app_provider.dart';
@@ -315,20 +316,20 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
 
                       final currentUid = FirebaseAuth.instance.currentUser?.uid;
                       final washerUserId = data['Current_User_ID'];
-                      
+
                       if (isBusy && washerUserId != currentUid) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(appProvider.translate('เครื่องนี้กำลังถูกใช้งานโดยผู้ใช้อื่น', 'This machine is being used by another user')),
-                            backgroundColor: AppConstants.warningColor,
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                            duration: const Duration(seconds: 2),
-                          ),
+                        _showJoinQueueSheet(
+                          context,
+                          appProvider,
+                          washerId: washers[index].id,
+                          name: name,
+                          location: location,
+                          price: price,
+                          finishTime: finishTime,
                         );
                         return;
                       }
-                      
+
                       _navigateToWash(context, washers[index].id, name, location, price, status, finishTime);
                     },
                     borderRadius: BorderRadius.circular(24),
@@ -420,6 +421,158 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _showJoinQueueSheet(
+    BuildContext context,
+    AppProvider appProvider, {
+    required String washerId,
+    required String name,
+    required String location,
+    required int price,
+    required Timestamp? finishTime,
+  }) {
+    // ตำแหน่งคิว/จำนวนคิว/ผ้าตกค้างยังเป็น mock ผูกกับตัวเครื่อง (deterministic) รอต่อ Firestore QUEUE จริง
+    final int queueTotal = (washerId.hashCode.abs() % 3) + 2;
+    final int myPosition = queueTotal;
+    final bool clothesDetected = washerId.hashCode.abs() % 2 == 0;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(24, 14, 24, 28),
+          decoration: BoxDecoration(
+            color: Theme.of(sheetContext).cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 5,
+                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: AppConstants.warningColor.withOpacity(0.1), borderRadius: BorderRadius.circular(16)),
+                    child: const Icon(Icons.local_laundry_service_rounded, color: AppConstants.warningColor, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, letterSpacing: -0.5)),
+                        Text(
+                          appProvider.translate('เครื่องนี้กำลังถูกใช้งานโดยผู้ใช้อื่น', 'Currently in use by another user'),
+                          style: TextStyle(fontSize: 12.5, color: Theme.of(sheetContext).hintColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(sheetContext).brightness == Brightness.dark ? Colors.white10 : Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(appProvider.translate('มีคิวรออยู่', 'People waiting'), style: TextStyle(color: Theme.of(sheetContext).hintColor, fontSize: 14)),
+                        Text(appProvider.translate('$queueTotal คิว', '$queueTotal in queue'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                      ],
+                    ),
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, thickness: 0.5)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(appProvider.translate('ลำดับคิวของคุณ', 'Your position'), style: TextStyle(color: Theme.of(sheetContext).hintColor, fontSize: 14)),
+                        Text(appProvider.translate('คิวที่ $myPosition', '#$myPosition'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppConstants.primaryColor)),
+                      ],
+                    ),
+                    if (clothesDetected) ...[
+                      const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, thickness: 0.5)),
+                      Row(
+                        children: [
+                          const Icon(Icons.warning_rounded, color: AppConstants.warningColor, size: 16),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              appProvider.translate('อาจมีผ้าตกค้างในเครื่องหลังซักเสร็จ', 'Clothes may be left in the machine after this cycle'),
+                              style: const TextStyle(color: AppConstants.warningColor, fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: Text(appProvider.translate('ปิด', 'Close'), style: TextStyle(color: Theme.of(sheetContext).hintColor, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppConstants.primaryColor,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        elevation: 0,
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => QueueScreen(
+                              washerId: washerId,
+                              dormitoryId: widget.dormId,
+                              washerName: name,
+                              location: location,
+                              price: price,
+                              currentFinishTime: finishTime,
+                              queuePosition: myPosition,
+                              queueTotal: queueTotal,
+                              clothesDetected: clothesDetected,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Text(appProvider.translate('จองคิว', 'Join Queue'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
