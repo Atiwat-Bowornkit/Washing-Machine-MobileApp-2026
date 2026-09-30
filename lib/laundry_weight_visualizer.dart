@@ -20,6 +20,15 @@ enum LoadLevel {
   }
 }
 
+extension LoadLevelColors on LoadLevel {
+  /// Solid accent colour for this level (green / yellow / red).
+  Color get accent => switch (this) {
+        LoadLevel.good => const Color(0xFF4ADE80),
+        LoadLevel.optimum => const Color(0xFFFACC15),
+        LoadLevel.critical => const Color(0xFFF87171),
+      };
+}
+
 /// Basket graphic that fills with layered "fabric" as [currentWeight] grows.
 ///
 /// * [currentWeight] and [maxCapacity] share the same unit (kg).
@@ -153,7 +162,7 @@ class _LevelLook {
     switch (level) {
       case LoadLevel.good:
         return _LevelLook(
-          fabric: const Color(0xFF4ADE80),
+          fabric: LoadLevel.good.accent,
           chipBackground:
               isDark ? const Color(0xFF14352A) : const Color(0xFFDCFCE7),
           chipForeground:
@@ -163,7 +172,7 @@ class _LevelLook {
         );
       case LoadLevel.optimum:
         return _LevelLook(
-          fabric: const Color(0xFFFACC15),
+          fabric: LoadLevel.optimum.accent,
           chipBackground:
               isDark ? const Color(0xFF3F3410) : const Color(0xFFFEF9C3),
           chipForeground:
@@ -173,7 +182,7 @@ class _LevelLook {
         );
       case LoadLevel.critical:
         return _LevelLook(
-          fabric: const Color(0xFFF87171),
+          fabric: LoadLevel.critical.accent,
           chipBackground:
               isDark ? const Color(0xFF451A1A) : const Color(0xFFFEE2E2),
           chipForeground:
