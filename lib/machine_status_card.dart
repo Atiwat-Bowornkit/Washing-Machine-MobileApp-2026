@@ -18,8 +18,9 @@ enum MachineStatus {
   }
 }
 
-class _StatusStyle {
-  const _StatusStyle({
+/// Colours, icon and short badge label shared by every view of a machine.
+class MachineStatusStyle {
+  const MachineStatusStyle({
     required this.background,
     required this.border,
     required this.foreground,
@@ -35,11 +36,11 @@ class _StatusStyle {
   final IconData icon;
   final String badge;
 
-  static _StatusStyle of(MachineStatus status, {required bool isDark}) {
+  static MachineStatusStyle of(MachineStatus status, {required bool isDark}) {
     switch (status) {
       case MachineStatus.available:
         return isDark
-            ? const _StatusStyle(
+            ? const MachineStatusStyle(
                 background: Color(0xFF12322A),
                 border: Color(0xFF1F5A49),
                 foreground: Color(0xFFD1FAE5),
@@ -47,7 +48,7 @@ class _StatusStyle {
                 icon: Icons.local_laundry_service_rounded,
                 badge: 'ว่าง',
               )
-            : const _StatusStyle(
+            : const MachineStatusStyle(
                 background: Color(0xFFDDF7EA),
                 border: Color(0xFFB7EBD2),
                 foreground: Color(0xFF0B5D3B),
@@ -57,7 +58,7 @@ class _StatusStyle {
               );
       case MachineStatus.washing:
         return isDark
-            ? const _StatusStyle(
+            ? const MachineStatusStyle(
                 background: Color(0xFF14294A),
                 border: Color(0xFF24457A),
                 foreground: Color(0xFFDBEAFE),
@@ -65,7 +66,7 @@ class _StatusStyle {
                 icon: Icons.waves_rounded,
                 badge: 'กำลังซัก',
               )
-            : const _StatusStyle(
+            : const MachineStatusStyle(
                 background: Color(0xFFDCEBFF),
                 border: Color(0xFFBBD7FB),
                 foreground: Color(0xFF123F80),
@@ -75,7 +76,7 @@ class _StatusStyle {
               );
       case MachineStatus.finished:
         return isDark
-            ? const _StatusStyle(
+            ? const MachineStatusStyle(
                 background: Color(0xFF41300F),
                 border: Color(0xFF6B4E1A),
                 foreground: Color(0xFFFEF3C7),
@@ -83,7 +84,7 @@ class _StatusStyle {
                 icon: Icons.check_circle_rounded,
                 badge: 'ซักเสร็จ',
               )
-            : const _StatusStyle(
+            : const MachineStatusStyle(
                 background: Color(0xFFFFEFCF),
                 border: Color(0xFFFBDDA0),
                 foreground: Color(0xFF7A3F00),
@@ -93,7 +94,7 @@ class _StatusStyle {
               );
       case MachineStatus.maintenance:
         return isDark
-            ? const _StatusStyle(
+            ? const MachineStatusStyle(
                 background: Color(0xFF2B323D),
                 border: Color(0xFF465061),
                 foreground: Color(0xFFE2E8F0),
@@ -101,7 +102,7 @@ class _StatusStyle {
                 icon: Icons.build_circle_rounded,
                 badge: 'ปิดปรับปรุง',
               )
-            : const _StatusStyle(
+            : const MachineStatusStyle(
                 background: Color(0xFFEBEEF2),
                 border: Color(0xFFD5DAE1),
                 foreground: Color(0xFF3B4452),
@@ -132,6 +133,7 @@ class MachineStatusCard extends StatelessWidget {
     this.timeRemaining = 0,
     this.onTap,
     this.iconBuilder,
+    this.compact,
   });
 
   static const double compactBreakpoint = 180;
@@ -141,17 +143,27 @@ class MachineStatusCard extends StatelessWidget {
   final int timeRemaining;
   final VoidCallback? onTap;
 
+  /// Forces the compact (`true`) or roomy (`false`) layout. When null the card
+  /// measures itself against [compactBreakpoint]. Set it explicitly when the
+  /// card lives somewhere that needs intrinsic sizing (`IntrinsicHeight`),
+  /// which cannot measure a `LayoutBuilder`.
+  final bool? compact;
+
   /// Replaces the default placeholder icon for a status. Receives the status
   /// and the colour the icon should use.
-  final Widget Function(BuildContext context, MachineStatus status, Color color)?
-      iconBuilder;
+  final Widget Function(
+    BuildContext context,
+    MachineStatus status,
+    Color color,
+  )?
+  iconBuilder;
 
   String get _message {
     switch (status) {
       case MachineStatus.available:
         return 'ว่างจ้า มาซักเลย!';
       case MachineStatus.washing:
-        return 'เหลืออีก ${_formatDuration(timeRemaining)}';
+        return 'เหลืออีก ${formatDuration(timeRemaining)}';
       case MachineStatus.finished:
         return 'ผ้าหอมฉุยรออยู่จ้า';
       case MachineStatus.maintenance:
@@ -159,7 +171,8 @@ class MachineStatusCard extends StatelessWidget {
     }
   }
 
-  static String _formatDuration(int minutes) {
+  /// Formats minutes as `25 นาที` or `1 ชั่วโมง 5 นาที` (negatives clamp to 0).
+  static String formatDuration(int minutes) {
     final m = minutes < 0 ? 0 : minutes;
     if (m < 60) return '$m นาที';
     final h = m ~/ 60;
@@ -170,11 +183,74 @@ class MachineStatusCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final style = _StatusStyle.of(status, isDark: isDark);
+    final style = MachineStatusStyle.of(status, isDark: isDark);
     final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(24);
 
-    final semanticsLabel = 'เครื่องซักผ้า $machineId, ${style.badge}, $_message';
+    final semanticsLabel =
+        'เครื่องซักผ้า $machineId, ${style.badge}, $_message';
+
+    Widget buildContent(bool compact) {
+      final pad = compact ? 14.0 : 20.0;
+      final iconBox = compact ? 44.0 : 56.0;
+
+      return Padding(
+        padding: EdgeInsets.all(pad),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _IconBadge(
+                  size: iconBox,
+                  background: style.iconBackground,
+                  child:
+                      iconBuilder?.call(context, status, style.foreground) ??
+                      Icon(
+                        style.icon,
+                        color: style.foreground,
+                        size: iconBox * 0.55,
+                      ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: _StatusPill(
+                      label: style.badge,
+                      color: style.foreground,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: compact ? 12 : 16),
+            Text(
+              machineId,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (textTheme.titleLarge ?? const TextStyle()).copyWith(
+                color: style.foreground,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _message,
+              style: (textTheme.bodyLarge ?? const TextStyle()).copyWith(
+                color: style.foreground,
+                fontWeight: status == MachineStatus.washing
+                    ? FontWeight.w600
+                    : FontWeight.w500,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Semantics(
       container: true,
@@ -200,75 +276,13 @@ class MachineStatusCard extends StatelessWidget {
             child: InkWell(
               borderRadius: radius,
               onTap: onTap,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compact = constraints.maxWidth < compactBreakpoint;
-                  final pad = compact ? 14.0 : 20.0;
-                  final iconBox = compact ? 44.0 : 56.0;
-
-                  return Padding(
-                    padding: EdgeInsets.all(pad),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _IconBadge(
-                              size: iconBox,
-                              background: style.iconBackground,
-                              child: iconBuilder?.call(
-                                    context,
-                                    status,
-                                    style.foreground,
-                                  ) ??
-                                  Icon(
-                                    style.icon,
-                                    color: style.foreground,
-                                    size: iconBox * 0.55,
-                                  ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Align(
-                                alignment: Alignment.topRight,
-                                child: _StatusPill(
-                                  label: style.badge,
-                                  color: style.foreground,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: compact ? 12 : 16),
-                        Text(
-                          machineId,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: (textTheme.titleLarge ?? const TextStyle())
-                              .copyWith(
-                            color: style.foreground,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _message,
-                          style: (textTheme.bodyLarge ?? const TextStyle())
-                              .copyWith(
-                            color: style.foreground,
-                            fontWeight: status == MachineStatus.washing
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
+              child: compact != null
+                  ? buildContent(compact!)
+                  : LayoutBuilder(
+                      builder: (context, constraints) => buildContent(
+                        constraints.maxWidth < compactBreakpoint,
+                      ),
                     ),
-                  );
-                },
-              ),
             ),
           ),
         ),
