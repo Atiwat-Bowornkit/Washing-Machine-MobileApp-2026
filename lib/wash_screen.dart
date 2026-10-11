@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +13,7 @@ import 'topup_screen.dart';
 import 'app_provider.dart';
 import 'notification_service.dart';
 import 'constants.dart';
+import 'animations.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -222,7 +225,7 @@ class _WashScreenState extends State<WashScreen> {
             .doc();
         transaction.set(notifyRef, {
           'title': 'เริ่มการซักผ้า',
-          'subtitle': 'เครื่อง ${widget.washerName} เริ่มทำงานแล้ว (฿${widget.price})',
+          'subtitle': 'เครื่องซักผ้า ${widget.washerName} เริ่มทำงานแล้ว ระบบได้หักเงินจากวอลเล็ตของท่านจำนวน ฿${widget.price}',
           'timestamp': Timestamp.now(),
           'type': 'wash',
           'is_unread': true,
@@ -256,10 +259,10 @@ class _WashScreenState extends State<WashScreen> {
       if (appProvider.notificationsEnabled) {
         await NotificationService().scheduleNotification(
           888, 
-          appProvider.translate('ซักผ้าเสร็จแล้ว!', 'Washing Finished!'),       
+          appProvider.translate('การซักผ้าเสร็จสิ้น', 'Wash Complete'),
           appProvider.translate(
-            'เครื่อง ${widget.washerName} ทำงานเสร็จเรียบร้อยแล้ว อย่าลืมมารับผ้านะครับ',
-            'Machine ${widget.washerName} has finished working. Don\'t forget to pick up your clothes.'
+            'เครื่องซักผ้า ${widget.washerName} ทำงานเสร็จสิ้นแล้ว กรุณารับผ้าของท่านที่เครื่อง',
+            'Washing machine ${widget.washerName} has finished. Please collect your laundry.'
           ), 
           finishTime,               
         );
@@ -288,73 +291,58 @@ class _WashScreenState extends State<WashScreen> {
   void _showInsufficientBalanceDialog(AppProvider appProvider) {
     showDialog(
       context: context,
-      builder: (context) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-          contentPadding: const EdgeInsets.all(25),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.cardRadius)),
+        contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(color: AppConstants.warningColor.withOpacity(0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.account_balance_wallet_outlined, color: AppConstants.warningColor, size: 28),
+            ).animate().scale(begin: const Offset(0.6, 0.6), duration: 400.ms, curve: Curves.easeOutBack),
+            const SizedBox(height: 16),
+            Text(
+              appProvider.translate('ยอดเงินไม่เพียงพอ', 'Insufficient Balance'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              appProvider.translate(
+                'เงินในวอลเล็ตไม่พอสำหรับการซักครั้งนี้ (฿${widget.price}) กรุณาเติมเงินก่อน',
+                'Your balance isn\'t enough for this wash (฿${widget.price}). Please top up first.'
+              ),
+              style: TextStyle(color: Theme.of(context).hintColor, fontSize: 14, height: 1.4),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        actions: [
+          Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppConstants.errorColor.withOpacity(0.1),
-                  shape: BoxShape.circle,
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(appProvider.translate('ไว้ทีหลัง', 'Later')),
                 ),
-                child: const Icon(Icons.account_balance_wallet_rounded, color: AppConstants.errorColor, size: 40),
               ),
-              const SizedBox(height: 24),
-              Text(
-                appProvider.translate('ยอดเงินไม่เพียงพอ', 'Insufficient Balance'),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                appProvider.translate(
-                  'เงินในวอลเล็ตของคุณไม่พอสำหรับการซักครั้งนี้ กรุณาเติมเงินก่อนทำรายการ', 
-                  'Your wallet balance is not enough for this wash. Please top up before proceeding.'
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.push(context, smoothRoute(const TopupScreen()));
+                  },
+                  child: Text(appProvider.translate('เติมเงิน', 'Top up')),
                 ),
-                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 15),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 30),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: Text(
-                        appProvider.translate('ไว้วันหลัง', 'Later'),
-                        style: TextStyle(color: Theme.of(context).hintColor, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppConstants.primaryColor,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        elevation: 0,
-                      ),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        Navigator.push(context, MaterialPageRoute(builder: (context) => const TopupScreen()));
-                      },
-                      child: Text(
-                        appProvider.translate('ไปเติมเงิน', 'Top-up Now'),
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -373,8 +361,8 @@ class _WashScreenState extends State<WashScreen> {
           .doc(currentUser!.uid)
           .collection(AppConstants.colNotification)
           .add({
-        'title': 'ซักผ้าเสร็จแล้ว!',
-        'subtitle': 'เครื่อง ${widget.washerName} ทำงานเสร็จสิ้นแล้ว อย่าลืมมารับผ้านะครับ',
+        'title': 'การซักผ้าเสร็จสิ้น',
+        'subtitle': 'เครื่องซักผ้า ${widget.washerName} ทำงานเสร็จสิ้นแล้ว กรุณารับผ้าของท่านที่เครื่อง',
         'timestamp': Timestamp.now(),
         'type': 'wash',
         'is_unread': true,
@@ -409,556 +397,522 @@ class _WashScreenState extends State<WashScreen> {
   @override
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
+    final dormName = _dormName.isNotEmpty ? _dormName : widget.location;
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          _dormName.isNotEmpty ? _dormName : widget.location,
-          style: TextStyle(
-            color: Theme.of(context).textTheme.bodyLarge?.color,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            letterSpacing: -0.5,
-          ),
-        ),
-        leading: _isStarting 
+        automaticallyImplyLeading: false,
+        leading: _isStarting
             ? null // Hide back button during starting delay
-            : Padding(
-                padding: const EdgeInsets.only(left: 12),
-                child: IconButton(
-                  icon: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.04), 
-                      shape: BoxShape.circle
-                    ),
-                    child: Icon(Icons.arrow_back_ios_new_rounded, color: Theme.of(context).iconTheme.color, size: 16),
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                ),
+            : IconButton(
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                onPressed: () => Navigator.pop(context),
+              ),
+        title: Column(
+          children: [
+            Text(widget.washerName),
+            Text(
+              dormName,
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, color: Theme.of(context).hintColor),
+            ),
+          ],
+        ),
+        actions: [
+          if (!_isStarting)
+            IconButton(
+              tooltip: appProvider.translate('แจ้งปัญหา', 'Report'),
+              icon: const Icon(Icons.flag_outlined, size: 22),
+              onPressed: _openReport,
+            ),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        child: _isStarting
+            ? _buildStartingOverlay(appProvider)
+            : ListView(
+                key: const ValueKey('content'),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                children: [
+                  _buildStatusCard(appProvider).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic),
+                  const SizedBox(height: 12),
+                  _buildSpecs(appProvider).animate().fadeIn(duration: 300.ms, delay: 100.ms),
+                  const SizedBox(height: 12),
+                  _buildMachineInfo(appProvider).animate().fadeIn(duration: 300.ms, delay: 160.ms),
+                  const SizedBox(height: 12),
+                  _buildReportRow(appProvider).animate().fadeIn(duration: 300.ms, delay: 220.ms),
+                ],
               ),
       ),
-      body: _isStarting 
-          ? _buildStartingOverlay(appProvider)
-          : SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 20),
-                    // Machine Info Section
-                    _buildMachineInfo(appProvider),
-                    const SizedBox(height: 25),
-                    // Status Card with Linear Progress Bar
-                    _buildStatusCard(appProvider),
-                    const SizedBox(height: 30),
-                    // Summary Section
-                    _buildSummarySection(appProvider),
-                    const SizedBox(height: 35),
-                    // Action Buttons
-                    _buildActionButtons(appProvider),
-                    const SizedBox(height: 40),
-                  ],
-                ),
-              ),
-            ),
+      bottomNavigationBar: _isStarting ? null : _buildActionBar(appProvider),
+    );
+  }
+
+  void _openReport() {
+    Navigator.push(
+      context,
+      smoothRoute(
+        ReportIssueScreen(
+          washerId: widget.washerId,
+          washerName: widget.washerName,
+          dormitoryId: widget.dormitoryId,
+        ),
+      ),
     );
   }
 
   Widget _buildStartingOverlay(AppProvider appProvider) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 30),
+    return Padding(
+      key: const ValueKey('starting'),
+      padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const SizedBox(height: 60),
-          // Clean premium loader
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox(
-                width: 160,
-                height: 160,
-                child: CircularProgressIndicator(
-                  value: (5 - _startCountdown) / 5,
-                  strokeWidth: 8,
-                  backgroundColor: isDark ? Colors.white12 : Colors.black.withOpacity(0.04),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF00EAFF)),
-                ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (child, animation) => ScaleTransition(
+              scale: Tween(begin: 0.7, end: 1.0).animate(animation),
+              child: FadeTransition(opacity: animation, child: child),
+            ),
+            child: Text(
+              '$_startCountdown',
+              key: ValueKey(_startCountdown),
+              style: const TextStyle(
+                fontSize: 64,
+                fontWeight: FontWeight.w600,
+                color: AppConstants.primaryColor,
+                fontFeatures: [FontFeature.tabularFigures()],
               ),
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white10 : Colors.grey.shade50,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.black.withOpacity(0.04), width: 1.5),
-                  boxShadow: isDark ? [] : [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 15,
-                      offset: const Offset(0, 5),
-                    )
-                  ],
-                ),
-                child: Center(
-                  child: Text(
-                    '$_startCountdown',
-                    style: const TextStyle(
-                      fontSize: 48,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF00EAFF),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 50),
+          const SizedBox(height: 20),
+          _buildProgressBar((5 - _startCountdown) / 5, AppConstants.primaryColor),
+          const SizedBox(height: 28),
           Text(
-            appProvider.translate('กำลังเตรียมการทำงาน...', 'Preparing Machine...'),
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            appProvider.translate('กำลังเริ่มเครื่อง', 'Starting the machine'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 8),
           Text(
             appProvider.translate(
-              'ระบบกำลังส่งคำสั่งเริ่มทำงานไปยังเครื่องซักผ้า กรุณารอสักครู่',
-              'The system is sending the start command to the washing machine. Please wait.'
+              'กำลังส่งคำสั่งไปยังเครื่องซักผ้า กรุณารอสักครู่',
+              'Sending the start command to the machine. Please wait.'
             ),
-            style: TextStyle(
-              fontSize: 15,
-              color: isDark ? Colors.white60 : Colors.grey.shade600,
-              height: 1.5,
-            ),
+            style: TextStyle(fontSize: 14, color: Theme.of(context).hintColor, height: 1.5),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 80),
+          const SizedBox(height: 60),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProgressBar(double value, Color color) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: value.clamp(0.0, 1.0)),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => LinearProgressIndicator(
+          value: v,
+          minHeight: 10,
+          backgroundColor: AppConstants.borderOf(context),
+          valueColor: AlwaysStoppedAnimation<Color>(color),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatusCard(AppProvider appProvider) {
+    double progress = _isWashing && _totalSeconds > 0 ? (1 - (_remainingSeconds / _totalSeconds)) : 0.0;
+    progress = progress.clamp(0.0, 1.0);
+    final color = _isWashing ? AppConstants.primaryColor : AppConstants.successColor;
+    final endsAt = DateFormat('HH:mm').format(DateTime.now().add(Duration(seconds: _remainingSeconds)));
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        border: Border.all(color: AppConstants.borderOf(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      key: ValueKey(_isWashing),
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+                    )
+                        .animate(onPlay: (c) => _isWashing ? c.repeat(reverse: true) : null)
+                        .fade(begin: 1, end: _isWashing ? 0.3 : 1, duration: 800.ms),
+                    const SizedBox(width: 8),
+                    Text(
+                      _isWashing ? appProvider.translate('กำลังซัก', 'Washing') : appProvider.translate('พร้อมใช้งาน', 'Ready'),
+                      style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              if (_isWashing)
+                Text(
+                  appProvider.translate('เสร็จประมาณ $endsAt น.', 'Ends at $endsAt'),
+                  style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            _isWashing
+                ? appProvider.translate('เหลือเวลา', 'Remaining')
+                : appProvider.translate('ใช้เวลาซัก', 'Wash time'),
+            style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor),
+          ),
+          Text(
+            _isWashing ? _formatTime(_remainingSeconds) : '${_totalSeconds ~/ 60}:00',
+            style: TextStyle(
+              fontSize: 40,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -1,
+              height: 1.2,
+              color: Theme.of(context).textTheme.bodyLarge?.color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildProgressBar(progress, color),
+          if (_isWashing) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(
+                  '${(progress * 100).round()}%',
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor, fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+                const Spacer(),
+                Text(
+                  '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}',
+                  style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSpecs(AppProvider appProvider) {
+    Widget cell(String label, String value) {
+      return Expanded(
+        child: Column(
+          children: [
+            Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget divider() => Container(width: 1, height: 32, color: AppConstants.borderOf(context));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        border: Border.all(color: AppConstants.borderOf(context)),
+      ),
+      child: Row(
+        children: [
+          cell(appProvider.translate('ราคา', 'Price'), '฿${widget.price}'),
+          divider(),
+          cell(appProvider.translate('ความจุ', 'Capacity'), '$_maxLoad kg'),
+          divider(),
+          cell(appProvider.translate('เวลา', 'Duration'), '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}'),
         ],
       ),
     );
   }
 
   Widget _buildMachineInfo(AppProvider appProvider) {
+    Widget row(IconData icon, String label, String value) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: Theme.of(context).hintColor),
+            const SizedBox(width: 10),
+            Text(label, style: TextStyle(fontSize: 14, color: Theme.of(context).hintColor)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          )
-        ],
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-      ),
-      child: Row(
-        children: [
-          // Washer Illustration
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.black.withOpacity(0.06), width: 1.5),
-            ),
-            child: const Icon(Icons.local_laundry_service_outlined, size: 65, color: Colors.black87),
-          ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.washerName,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, letterSpacing: -0.5),
-                ),
-                Text(
-                  _brand,
-                  style: TextStyle(fontSize: 15, color: Colors.grey.shade500, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _buildBadge('฿ ${widget.price}', AppConstants.primaryColor),
-                    _buildBadge('$_maxLoad kg', Colors.blueGrey),
-                    _buildBadge('${_totalSeconds ~/ 60} min', Colors.orange),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBadge(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color.withOpacity(0.8)),
-      ),
-    );
-  }
-
-  Widget _buildStatusCard(AppProvider appProvider) {
-    double progress = _isWashing ? (1 - (_remainingSeconds / _totalSeconds)) : 0.0;
-    if (progress < 0) progress = 0;
-    if (progress > 1) progress = 1;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(26),
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark 
-          ? Colors.blueGrey.withOpacity(0.1) 
-          : const Color(0xFFF1F5F9), 
-        borderRadius: BorderRadius.circular(32),
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        border: Border.all(color: AppConstants.borderOf(context)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: _isWashing ? AppConstants.primaryColor : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                if (!_isWashing) BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2))
-              ]
-            ),
-            child: Text(
-              _isWashing ? appProvider.translate('กำลังทำงาน', 'In Progress') : appProvider.translate('พร้อมใช้งาน', 'Ready'),
-              style: TextStyle(
-                color: _isWashing ? Colors.white : AppConstants.primaryColor, 
-                fontSize: 12, 
-                fontWeight: FontWeight.bold
-              ),
-            ),
-          ),
-          const SizedBox(height: 25),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                appProvider.translate('เวลาคงเหลือ', 'Remaining time'),
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.blueGrey.shade600),
-              ),
-              Text(
-                _isWashing ? _formatTime(_remainingSeconds) : '${_totalSeconds ~/ 60}:00',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 22, color: Theme.of(context).textTheme.bodyLarge?.color),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 12,
-              backgroundColor: Colors.black.withOpacity(0.05),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF00EAFF)),
-            ),
-          ),
-          if (_isWashing) ...[
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(
-                  appProvider.translate(
-                    'เสร็จประมาณ ${DateFormat('HH:mm').format(DateTime.now().add(Duration(seconds: _remainingSeconds)))}', 
-                    'Ends at ${DateFormat('HH:mm').format(DateTime.now().add(Duration(seconds: _remainingSeconds)))}'
-                  ),
-                  style: TextStyle(fontSize: 13, color: Colors.blueGrey.shade700, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ]
+          row(Icons.sell_outlined, appProvider.translate('ยี่ห้อ', 'Brand'), _brand),
+          row(Icons.location_on_outlined, appProvider.translate('ตำแหน่ง', 'Location'), widget.location),
+          row(Icons.domain_outlined, appProvider.translate('หอพัก', 'Dormitory'), _dormName.isNotEmpty ? _dormName : '-'),
         ],
       ),
     );
   }
 
-  Widget _buildSummarySection(AppProvider appProvider) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          appProvider.translate('สรุปรายการ', 'Summary'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5),
+  Widget _buildReportRow(AppProvider appProvider) {
+    return PressableScale(
+      pressedScale: 0.98,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+          side: BorderSide(color: AppConstants.borderOf(context)),
         ),
-        const SizedBox(height: 18),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(appProvider.translate('บริการเครื่องซักผ้า', 'Washing Service'), style: TextStyle(fontSize: 16, color: Theme.of(context).textTheme.bodyMedium?.color)),
-            Text('฿ ${widget.price}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '$_brand · $_maxLoad kg',
-          style: TextStyle(color: Colors.grey.shade500, fontSize: 14, fontWeight: FontWeight.w500),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 20),
-          child: Divider(height: 1, thickness: 1.2, color: Theme.of(context).dividerColor.withOpacity(0.1)),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(appProvider.translate('รวมทั้งสิ้น', 'Grand Total'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text(
-              '฿ ${widget.price}', 
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppConstants.primaryColor)
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionButtons(AppProvider appProvider) {
-    return Column(
-      children: [
-        SizedBox(
-          width: double.infinity,
-          height: 65,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF00EAFF).withOpacity(0.3),
-                  blurRadius: 15,
-                  offset: const Offset(0, 8),
-                )
-              ],
-            ),
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF00EAFF),
-                foregroundColor: Colors.black87,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                elevation: 0,
-              ),
-              onPressed: _isWashing
-                  ? () => Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const HomeScreen()), (route) => false)
-                  : () async {
-                      // 🚀 Fetch fresh status before showing dialog
-                      try {
-                        DocumentSnapshot doc = await FirebaseFirestore.instance
-                            .collection(AppConstants.colWasher)
-                            .doc(widget.washerId)
-                            .get();
-                        if (doc.exists) {
-                          var data = doc.data() as Map<String, dynamic>;
-
-                          // 🚀 Check maintenance
-                          if (data['Washer_status'] == 'maintenance') {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
-                                  backgroundColor: AppConstants.errorColor,
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                                )
-                              );
-                            }
-                            return;
-                          }
-
-                          // 🚀 Check offline
-                          Timestamp? lastSeen = data['Washer_last_seen'];
-                          if (lastSeen != null) {
-                            final diff = DateTime.now().difference(lastSeen.toDate());
-                            if (diff.inMinutes >= AppConstants.offlineThresholdMinutes) {
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
-                                    backgroundColor: AppConstants.offlineColor,
-                                    behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                                  )
-                                );
-                              }
-                              return;
-                            }
-                          }
-                        }
-                      } catch (e) {
-                        debugPrint('Error checking machine status: $e');
-                      }
-                      if (mounted) {
-                        _showPaymentDialog(appProvider);
-                      }
-                    },
-              child: Text(
-                _isWashing 
-                    ? appProvider.translate('กลับไปยังหน้าแรก', 'Return to Home') 
-                    : appProvider.translate('เริ่มซักผ้า (฿${widget.price})', 'Start Washing (฿${widget.price})'),
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        SizedBox(
-          width: double.infinity,
-          height: 60,
-          child: TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFFEF4444),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ReportIssueScreen(
-                    washerId: widget.washerId,
-                    washerName: widget.washerName,
-                    dormitoryId: widget.dormitoryId,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _openReport,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                const Icon(Icons.flag_outlined, size: 18, color: AppConstants.errorColor),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    appProvider.translate('พบปัญหากับเครื่องนี้? แจ้งปัญหา', 'Problem with this machine? Report it'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                   ),
                 ),
-              );
-            },
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.report_problem_rounded, size: 18),
-                const SizedBox(width: 8),
-                Text(
-                  appProvider.translate('รายงานปัญหา', 'Report Problem'),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor),
               ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
-  void _showPaymentDialog(AppProvider appProvider) {
-    showDialog(
+  Widget _buildActionBar(AppProvider appProvider) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(top: BorderSide(color: AppConstants.borderOf(context))),
+      ),
+      child: PressableScale(
+        pressedScale: 0.97,
+        child: SizedBox(
+          height: 52,
+          child: _isWashing
+              ? OutlinedButton(
+                  onPressed: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const HomeScreen()), (route) => false),
+                  child: Text(appProvider.translate('กลับหน้าแรก', 'Back to Home')),
+                )
+              : ElevatedButton(
+                  onPressed: () => _onStartPressed(appProvider),
+                  child: Text(appProvider.translate('เริ่มซักผ้า · ฿${widget.price}', 'Start washing · ฿${widget.price}')),
+                ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onStartPressed(AppProvider appProvider) async {
+    HapticFeedback.lightImpact();
+    // 🚀 Fetch fresh status before showing dialog
+    try {
+      DocumentSnapshot doc = await FirebaseFirestore.instance
+          .collection(AppConstants.colWasher)
+          .doc(widget.washerId)
+          .get();
+      if (doc.exists) {
+        var data = doc.data() as Map<String, dynamic>;
+
+        // 🚀 Check maintenance
+        if (data['Washer_status'] == 'maintenance') {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
+                backgroundColor: AppConstants.errorColor,
+              )
+            );
+          }
+          return;
+        }
+
+        // 🚀 Check offline
+        Timestamp? lastSeen = data['Washer_last_seen'];
+        if (lastSeen != null) {
+          final diff = DateTime.now().difference(lastSeen.toDate());
+          if (diff.inMinutes >= AppConstants.offlineThresholdMinutes) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
+                  backgroundColor: AppConstants.offlineColor,
+                )
+              );
+            }
+            return;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error checking machine status: $e');
+    }
+    if (mounted) {
+      _showPaymentSheet(appProvider);
+    }
+  }
+
+  void _showPaymentSheet(AppProvider appProvider) {
+    showModalBottomSheet(
       context: context,
-      builder: (context) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-        child: AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-          contentPadding: const EdgeInsets.all(25),
-          content: Column(
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        Widget row(String label, String value, {bool emphasize = false, Color? color}) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                Text(label, style: TextStyle(fontSize: 14, color: Theme.of(sheetContext).hintColor)),
+                const Spacer(),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: emphasize ? 18 : 14,
+                    fontWeight: emphasize ? FontWeight.w600 : FontWeight.w500,
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Container(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.of(sheetContext).padding.bottom),
+          decoration: BoxDecoration(
+            color: Theme.of(sheetContext).scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: AppConstants.borderOf(sheetContext), borderRadius: BorderRadius.circular(2)),
+              ),
+              const SizedBox(height: 20),
               Text(
                 appProvider.translate('ยืนยันการซักผ้า', 'Confirm Washing'),
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 20),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).brightness == Brightness.dark ? Colors.white10 : Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(20),
+                  color: Theme.of(sheetContext).cardColor,
+                  borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+                  border: Border.all(color: AppConstants.borderOf(sheetContext)),
                 ),
-                child: Column(
-                  children: [
-                    _buildDetailRow(Icons.local_laundry_service_rounded, appProvider.translate('เครื่อง', 'Machine'), widget.washerName),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8.0),
-                      child: Divider(height: 1, thickness: 0.5),
-                    ),
-                    _buildDetailRow(Icons.location_on_rounded, appProvider.translate('ตำแหน่ง', 'Location'), widget.location),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8.0),
-                      child: Divider(height: 1, thickness: 0.5),
-                    ),
-                    _buildDetailRow(Icons.timer_rounded, appProvider.translate('เวลาซัก', 'Duration'), '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}'),
-                  ],
+                child: StreamBuilder<DocumentSnapshot>(
+                  stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
+                  builder: (context, snapshot) {
+                    int? balance;
+                    if (snapshot.hasData && snapshot.data!.exists) {
+                      final raw = (snapshot.data!.data() as Map<String, dynamic>)['User_balance'] ?? 0;
+                      balance = raw is num ? raw.toInt() : int.tryParse(raw.toString());
+                    }
+                    final after = balance != null ? balance - widget.price : null;
+
+                    return Column(
+                      children: [
+                        row(appProvider.translate('เครื่อง', 'Machine'), widget.washerName),
+                        row(appProvider.translate('ตำแหน่ง', 'Location'), widget.location),
+                        row(appProvider.translate('เวลาซัก', 'Duration'), '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}'),
+                        const Divider(height: 20),
+                        row(appProvider.translate('ยอดเงินในวอลเล็ต', 'Wallet balance'), balance != null ? '฿$balance' : '-'),
+                        row(
+                          appProvider.translate('คงเหลือหลังชำระ', 'Balance after'),
+                          after != null ? '฿$after' : '-',
+                          color: after != null && after < 0 ? AppConstants.errorColor : null,
+                        ),
+                        const Divider(height: 20),
+                        row(appProvider.translate('ยอดชำระ', 'Total'), '฿${widget.price}', emphasize: true, color: AppConstants.primaryColor),
+                      ],
+                    );
+                  },
                 ),
               ),
-              const SizedBox(height: 24),
-              Text(
-                '฿${widget.price}',
-                style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: AppConstants.primaryColor),
-              ),
-              Text(
-                appProvider.translate('ยอดที่ต้องชำระ', 'Total Payment'),
-                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 14),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: Text(appProvider.translate('ยกเลิก', 'Cancel')),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
+                        Navigator.pop(sheetContext);
+                        _processPaymentAndStart();
+                      },
+                      child: Text(appProvider.translate('ชำระและเริ่มซัก', 'Pay & Start')),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          actions: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(context), 
-                    child: Text(
-                      appProvider.translate('ยกเลิก', 'Cancel'), 
-                      style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)
-                    )
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppConstants.primaryColor, 
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      elevation: 0,
-                    ),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _processPaymentAndStart();
-                    },
-                    child: Text(
-                      appProvider.translate('ชำระเงิน', 'Pay Now'), 
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)
-                    ),
-                  ),
-                ),
-              ],
-            )
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDetailRow(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: AppConstants.primaryColor.withOpacity(0.7)),
-        const SizedBox(width: 10),
-        Text(label, style: const TextStyle(fontSize: 14, color: Colors.grey)),
-        const Spacer(),
-        Text(value, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-      ],
+        );
+      },
     );
   }
 }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'home_screens.dart';
 import 'map_screen.dart';
@@ -7,6 +9,7 @@ import 'profile_screen.dart';
 import 'scan_screen.dart';
 import 'app_provider.dart';
 import 'constants.dart';
+import 'animations.dart';
 
 class CustomNavbar extends StatelessWidget {
   final int selectedIndex;
@@ -17,20 +20,14 @@ class CustomNavbar extends StatelessWidget {
     final appProvider = Provider.of<AppProvider>(context);
 
     return Container(
-      padding: const EdgeInsets.only(bottom: 10, top: 10),
+      padding: const EdgeInsets.only(bottom: 6, top: 6),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? 0.2 : 0.04),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
+        border: Border(top: BorderSide(color: AppConstants.borderOf(context))),
       ),
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -50,9 +47,12 @@ class CustomNavbar extends StatelessWidget {
     bool isSelected = selectedIndex == index;
     Color activeColor = AppConstants.primaryColor;
     
-    return InkWell(
+    return PressableScale(
+      pressedScale: 0.85,
+      child: InkWell(
       onTap: () {
         if (isSelected) return;
+        HapticFeedback.selectionClick();
         Widget screen;
         switch (index) {
           case 0: screen = const HomeScreen(); break;
@@ -61,60 +61,63 @@ class CustomNavbar extends StatelessWidget {
           case 4: screen = const ProfileScreen(); break;
           default: screen = const HomeScreen();
         }
-        Navigator.pushReplacement(context, PageRouteBuilder(
-          pageBuilder: (context, anim1, anim2) => screen, 
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-        ));
+        Navigator.pushReplacement(context, fadeRoute(screen));
       },
-      borderRadius: BorderRadius.circular(16),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              isSelected ? selectedIcon : unselectedIcon,
-              color: isSelected ? activeColor : Theme.of(context).hintColor.withOpacity(0.5),
-              size: 24,
-            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              decoration: BoxDecoration(
+                color: isSelected ? activeColor.withOpacity(0.12) : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                isSelected ? selectedIcon : unselectedIcon,
+                color: isSelected ? activeColor : Theme.of(context).hintColor,
+                size: 22,
+              ),
+            )
+                .animate(target: isSelected ? 1 : 0)
+                .scaleXY(begin: 1, end: 1.05, duration: 300.ms, curve: Curves.easeOutBack),
             const SizedBox(height: 4),
             Text(
               label,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? activeColor : Theme.of(context).hintColor.withOpacity(0.5),
+                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                color: isSelected ? activeColor : Theme.of(context).hintColor,
               ),
             ),
           ],
         ),
       ),
+      ),
     );
   }
 
   Widget _buildScanButton(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const ScanScreen())),
+    return PressableScale(
+      pressedScale: 0.85,
+      child: GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        Navigator.push(context, smoothRoute(const ScanScreen()));
+      },
       child: Container(
-        padding: const EdgeInsets.all(14),
+        width: 52,
+        height: 44,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [AppConstants.primaryColor, AppConstants.accentColor],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: AppConstants.primaryColor.withOpacity(0.3),
-              blurRadius: 15,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          color: AppConstants.primaryColor,
+          borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
         ),
-        child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 28),
+        child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 24),
+      ),
       ),
     );
   }

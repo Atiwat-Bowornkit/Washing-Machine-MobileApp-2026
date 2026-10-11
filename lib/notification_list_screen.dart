@@ -1,212 +1,318 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'app_provider.dart';
 import 'constants.dart';
 
 class NotificationListScreen extends StatelessWidget {
   const NotificationListScreen({super.key});
 
-  String _formatTimestamp(Timestamp timestamp) {
-    DateTime now = DateTime.now();
-    DateTime date = timestamp.toDate();
-    Duration diff = now.difference(date);
+  // การแจ้งเตือนเก่าใน Firestore อาจมีอิโมจิติดมา ตัดออกตอนแสดงผล
+  static final _emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true);
+  String _clean(dynamic text) => text.toString().replaceAll(_emoji, '').replaceAll(RegExp(r'\s{2,}'), ' ').trim();
 
-    if (diff.inMinutes < 1) return 'เมื่อสักครู่';
-    if (diff.inMinutes < 60) return '${diff.inMinutes} นาทีที่แล้ว';
-    if (diff.inHours < 24) return '${diff.inHours} ชั่วโมงที่แล้ว';
-    if (diff.inDays < 7) return '${diff.inDays} วันที่แล้ว';
-    return '${date.day}/${date.month}/${date.year}';
+  String _formatTime(Timestamp timestamp, AppProvider appProvider) {
+    DateTime date = timestamp.toDate();
+    Duration diff = DateTime.now().difference(date);
+
+    if (diff.inMinutes < 1) return appProvider.translate('เมื่อสักครู่', 'Just now');
+    if (diff.inMinutes < 60) return appProvider.translate('${diff.inMinutes} นาทีที่แล้ว', '${diff.inMinutes}m ago');
+    if (diff.inHours < 24) return appProvider.translate('${diff.inHours} ชั่วโมงที่แล้ว', '${diff.inHours}h ago');
+    return DateFormat('HH:mm').format(date);
+  }
+
+  String _dayLabel(Timestamp? timestamp, AppProvider appProvider) {
+    if (timestamp == null) return appProvider.translate('ไม่ระบุวันที่', 'Unknown date');
+    final dt = timestamp.toDate();
+    final now = DateTime.now();
+    final diff = DateTime(now.year, now.month, now.day).difference(DateTime(dt.year, dt.month, dt.day)).inDays;
+    if (diff == 0) return appProvider.translate('วันนี้', 'Today');
+    if (diff == 1) return appProvider.translate('เมื่อวาน', 'Yesterday');
+    if (diff < 7) return appProvider.translate('สัปดาห์นี้', 'This week');
+    return DateFormat('MMMM yyyy').format(dt);
   }
 
   IconData _getIcon(String type) {
     switch (type) {
-      case 'topup': return Icons.account_balance_wallet;
-      case 'wash': return Icons.local_laundry_service;
-      case 'system': return Icons.settings_suggest;
-      default: return Icons.notifications;
+      case 'topup': return Icons.account_balance_wallet_outlined;
+      case 'wash': return Icons.local_laundry_service_outlined;
+      case 'system': return Icons.campaign_outlined;
+      default: return Icons.notifications_none_rounded;
     }
   }
 
   Color _getIconColor(String type) {
     switch (type) {
-      case 'topup': return Colors.green;
-      case 'wash': return Colors.blueAccent;
-      case 'system': return Colors.orange;
-      default: return AppConstants.primaryColor;
+      case 'topup': return AppConstants.successColor;
+      case 'wash': return AppConstants.primaryColor;
+      case 'system': return AppConstants.warningColor;
+      default: return AppConstants.offlineColor;
     }
+  }
+
+  Future<void> _markAllRead(List<QueryDocumentSnapshot> docs) async {
+    final unread = docs.where((d) => (d.data() as Map<String, dynamic>)['is_unread'] == true).toList();
+    if (unread.isEmpty) return;
+    HapticFeedback.lightImpact();
+    final batch = FirebaseFirestore.instance.batch();
+    for (final doc in unread) {
+      batch.update(doc.reference, {'is_unread': false});
+    }
+    await batch.commit();
+  }
+
+  void _delete(BuildContext context, QueryDocumentSnapshot doc, AppProvider appProvider) {
+    final data = doc.data() as Map<String, dynamic>;
+    doc.reference.delete();
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(appProvider.translate('ลบการแจ้งเตือนแล้ว', 'Notification deleted')),
+        action: SnackBarAction(
+          label: appProvider.translate('เลิกทำ', 'Undo'),
+          onPressed: () => doc.reference.set(data),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final appProvider = Provider.of<AppProvider>(context);
     final user = FirebaseAuth.instance.currentUser;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios, color: isDark ? Colors.white : Colors.black87),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'การแจ้งเตือน', 
-          style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontWeight: FontWeight.bold)
-        ),
-        centerTitle: true,
-      ),
-      body: user == null 
-        ? const Center(child: Text('กรุณาเข้าสู่ระบบ'))
-        : StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection(AppConstants.colUser)
-                .doc(user.uid)
-                .collection(AppConstants.colNotification)
-                .orderBy('timestamp', descending: true)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Center(child: Text('เกิดข้อผิดพลาด: ${snapshot.error}'));
-              }
+    if (user == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(appProvider.translate('การแจ้งเตือน', 'Notifications'))),
+        body: Center(child: Text(appProvider.translate('กรุณาเข้าสู่ระบบ', 'Please sign in'))),
+      );
+    }
 
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection(AppConstants.colUser)
+          .doc(user.uid)
+          .collection(AppConstants.colNotification)
+          .orderBy('timestamp', descending: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        final unreadCount = docs.where((d) => (d.data() as Map<String, dynamic>)['is_unread'] == true).length;
 
-              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.notifications_off_outlined, size: 80, color: isDark ? Colors.white24 : Colors.grey.shade300),
-                      const SizedBox(height: 16),
-                      Text(
-                        'ยังไม่มีการแจ้งเตือนใหม่', 
-                        style: TextStyle(color: isDark ? Colors.white54 : Colors.grey.shade500, fontSize: 16)
-                      ),
-                    ],
+        return Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(appProvider.translate('การแจ้งเตือน', 'Notifications')),
+            actions: [
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: unreadCount > 0 ? 1 : 0,
+                child: TextButton(
+                  onPressed: unreadCount > 0 ? () => _markAllRead(docs) : null,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppConstants.primaryColor,
+                    textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
-                );
-              }
-
-              return ListView.builder(
-                padding: const EdgeInsets.all(20),
-                itemCount: snapshot.data!.docs.length,
-                itemBuilder: (context, index) {
-                  var doc = snapshot.data!.docs[index];
-                  var data = doc.data() as Map<String, dynamic>;
-                  
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 15),
-                    child: InkWell(
-                      onTap: () {
-                        if (data['is_unread'] == true) {
-                          doc.reference.update({'is_unread': false});
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(15),
-                      child: _buildNotificationItem(
-                        context: context,
-                        icon: _getIcon(data['type'] ?? ''),
-                        iconColor: _getIconColor(data['type'] ?? ''),
-                        title: data['title'] ?? 'การแจ้งเตือน',
-                        subtitle: data['subtitle'] ?? '',
-                        time: data['timestamp'] != null 
-                            ? _formatTimestamp(data['timestamp'] as Timestamp)
-                            : 'ไม่ระบุเวลา',
-                        isUnread: data['is_unread'] ?? false,
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
+                  child: Text(appProvider.translate('อ่านทั้งหมด', 'Mark all read')),
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
           ),
+          body: _buildBody(context, snapshot, docs, unreadCount, appProvider),
+        );
+      },
     );
   }
 
-  Widget _buildNotificationItem({
-    required BuildContext context,
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required String time,
-    required bool isUnread,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: isUnread 
-            ? AppConstants.primaryColor.withOpacity(isDark ? 0.15 : 0.05) 
-            : Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(15),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black26 : Colors.black.withOpacity(0.03), 
-            blurRadius: 10, 
-            offset: const Offset(0, 4)
-          )
-        ],
-        border: isUnread ? Border.all(color: AppConstants.primaryColor.withOpacity(0.2)) : null,
-      ),
+  Widget _buildBody(
+    BuildContext context,
+    AsyncSnapshot<QuerySnapshot> snapshot,
+    List<QueryDocumentSnapshot> docs,
+    int unreadCount,
+    AppProvider appProvider,
+  ) {
+    if (snapshot.hasError) {
+      return Center(child: Text('${appProvider.translate('เกิดข้อผิดพลาด', 'Error')}: ${snapshot.error}'));
+    }
+
+    if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (docs.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 60),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.notifications_none_rounded, size: 48, color: Theme.of(context).hintColor.withOpacity(0.4)),
+              const SizedBox(height: 12),
+              Text(
+                appProvider.translate('ยังไม่มีการแจ้งเตือน', 'No notifications yet'),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                appProvider.translate('การซักผ้าและการเติมเงินจะแสดงที่นี่', 'Washing and top-up updates will appear here'),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor),
+              ),
+            ],
+          ),
+        ).animate().fadeIn(duration: 300.ms),
+      );
+    }
+
+    // แทรกหัวข้อวันระหว่างรายการ
+    final children = <Widget>[];
+    String? lastDay;
+    for (final doc in docs) {
+      final data = doc.data() as Map<String, dynamic>;
+      final day = _dayLabel(data['timestamp'] as Timestamp?, appProvider);
+      if (day != lastDay) {
+        children.add(_buildDayHeader(context, day, isFirst: lastDay == null, unreadCount: unreadCount, appProvider: appProvider));
+        lastDay = day;
+      }
+      children.add(_buildItem(context, doc, appProvider));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+      children: [
+        for (var i = 0; i < children.length; i++)
+          children[i].animate().fadeIn(duration: 300.ms, delay: (i.clamp(0, 10) * 30).ms),
+      ],
+    );
+  }
+
+  Widget _buildDayHeader(BuildContext context, String label, {required bool isFirst, required int unreadCount, required AppProvider appProvider}) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(2, isFirst ? 8 : 20, 2, 8),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: iconColor.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: iconColor, size: 24),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor, letterSpacing: 0.2),
           ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title, 
-                        style: TextStyle(
-                          fontWeight: isUnread ? FontWeight.bold : FontWeight.w600, 
-                          fontSize: 16,
-                          color: isUnread 
-                              ? (isDark ? Colors.white : Colors.black87) 
-                              : (isDark ? Colors.white70 : Colors.black54),
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isUnread)
-                      Container(
-                        width: 10, height: 10,
-                        decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  subtitle, 
-                  style: TextStyle(
-                    color: isUnread 
-                        ? (isDark ? Colors.white70 : Colors.black87) 
-                        : (isDark ? Colors.white60 : Colors.grey.shade600), 
-                    fontSize: 14,
-                  )
-                ),
-                const SizedBox(height: 10),
-                Text(time, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-              ],
+          const Spacer(),
+          if (isFirst && unreadCount > 0)
+            Text(
+              appProvider.translate('ยังไม่อ่าน $unreadCount', '$unreadCount unread'),
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConstants.primaryColor),
             ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildItem(BuildContext context, QueryDocumentSnapshot doc, AppProvider appProvider) {
+    final data = doc.data() as Map<String, dynamic>;
+    final type = (data['type'] ?? '').toString();
+    final isUnread = data['is_unread'] == true;
+    final color = _getIconColor(type);
+    final subtitle = _clean(data['subtitle'] ?? '');
+    final time = data['timestamp'] != null
+        ? _formatTime(data['timestamp'] as Timestamp, appProvider)
+        : appProvider.translate('ไม่ระบุเวลา', 'Unknown time');
+
+    return Padding(
+      key: ValueKey(doc.id),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Dismissible(
+        key: ValueKey('dismiss_${doc.id}'),
+        direction: DismissDirection.endToStart,
+        onDismissed: (_) => _delete(context, doc, appProvider),
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: 20),
+          decoration: BoxDecoration(
+            color: AppConstants.errorColor.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+          ),
+          child: const Icon(Icons.delete_outline_rounded, color: AppConstants.errorColor),
+        ),
+        child: Material(
+          color: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+            side: BorderSide(color: isUnread ? AppConstants.primaryColor.withOpacity(0.35) : AppConstants.borderOf(context)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              if (isUnread) {
+                HapticFeedback.selectionClick();
+                doc.reference.update({'is_unread': false});
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                    child: Icon(_getIcon(type), color: color, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _clean(data['title'] ?? appProvider.translate('การแจ้งเตือน', 'Notification')),
+                                style: TextStyle(
+                                  fontWeight: isUnread ? FontWeight.w600 : FontWeight.w500,
+                                  fontSize: 15,
+                                  color: isUnread ? null : Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(0.75),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(time, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
+                          ],
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13.5, height: 1.4),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.only(left: 8, top: 6),
+                    width: isUnread ? 8 : 0,
+                    height: 8,
+                    decoration: const BoxDecoration(color: AppConstants.primaryColor, shape: BoxShape.circle),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
