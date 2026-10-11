@@ -10,9 +10,15 @@ import 'wash_screen.dart';
 import 'navbar.dart';
 import 'app_provider.dart';
 import 'constants.dart';
+import 'animations.dart';
+import 'package:flutter/services.dart';
+
+enum HistoryFilter { all, wash, topup }
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  final HistoryFilter initialFilter;
+
+  const HistoryScreen({super.key, this.initialFilter = HistoryFilter.all});
 
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -20,6 +26,16 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   final User? currentUser = FirebaseAuth.instance.currentUser;
+  late HistoryFilter _filter = widget.initialFilter;
+  late final Stream<QuerySnapshot> _usageStream = FirebaseFirestore.instance
+      .collection(AppConstants.colUsageHistory)
+      .where('User_ID', isEqualTo: currentUser?.uid)
+      .snapshots();
+  late final Stream<QuerySnapshot> _topupStream = FirebaseFirestore.instance
+      .collection(AppConstants.colTopupHistory)
+      .where('User_ID', isEqualTo: currentUser?.uid)
+      .where('Topup_status', isEqualTo: 'success')
+      .snapshots();
 
   @override
   Widget build(BuildContext context) {
@@ -31,10 +47,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
         automaticallyImplyLeading: false, 
-        title: Text(
-          appProvider.translate('ประวัติการใช้งาน', 'Usage History'), 
-          style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: -0.5)
-        ),
+        title: Text(appProvider.translate('ประวัติ', 'History')),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -53,13 +66,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(25, 30, 25, 15),
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
                 child: Text(
-                  appProvider.translate('ประวัติที่ผ่านมา', 'Past History'), 
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, letterSpacing: -0.5)
+                  appProvider.translate('ประวัติที่ผ่านมา', 'Past History'),
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.2)
                 ),
               ),
             ),
+            SliverToBoxAdapter(child: _buildFilterBar(appProvider)),
             _buildPastHistory(appProvider),
           ],
         ),
@@ -384,129 +398,280 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  Widget _buildFilterBar(AppProvider appProvider) {
+    final filters = [
+      (HistoryFilter.all, appProvider.translate('ทั้งหมด', 'All')),
+      (HistoryFilter.wash, appProvider.translate('ซักผ้า', 'Washing')),
+      (HistoryFilter.topup, appProvider.translate('เติมเงิน', 'Top-up')),
+    ];
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+        border: Border.all(color: AppConstants.borderOf(context)),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in filters)
+            Expanded(
+              child: GestureDetector(
+                onTap: () {
+                  if (_filter == value) return;
+                  HapticFeedback.selectionClick();
+                  setState(() => _filter = value);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _filter == value ? AppConstants.primaryColor : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: _filter == value ? Colors.white : Theme.of(context).hintColor,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPastHistory(AppProvider appProvider) {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection(AppConstants.colUsageHistory)
-          .where('User_ID', isEqualTo: currentUser?.uid)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator()));
-        
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return SliverFillRemaining(
-            hasScrollBody: false,
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+      stream: _usageStream,
+      builder: (context, usageSnap) {
+        return StreamBuilder<QuerySnapshot>(
+          stream: _topupStream,
+          builder: (context, topupSnap) {
+            final waiting = usageSnap.connectionState == ConnectionState.waiting || topupSnap.connectionState == ConnectionState.waiting;
+            if (waiting && !usageSnap.hasData && !topupSnap.hasData) {
+              return const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())));
+            }
+
+            // รวมประวัติซักผ้าและเติมเงินเป็นรายการเดียว เรียงจากใหม่ไปเก่า
+            final entries = <_HistoryEntry>[
+              if (_filter != HistoryFilter.topup)
+                for (final doc in usageSnap.data?.docs ?? <QueryDocumentSnapshot>[])
+                  _HistoryEntry.usage(doc),
+              if (_filter != HistoryFilter.wash)
+                for (final doc in topupSnap.data?.docs ?? <QueryDocumentSnapshot>[])
+                  _HistoryEntry.topup(doc),
+            ]..sort((a, b) {
+                if (a.time == null || b.time == null) return 0;
+                return b.time!.compareTo(a.time!);
+              });
+
+            if (entries.isEmpty) {
+              final message = switch (_filter) {
+                HistoryFilter.wash => appProvider.translate('คุณยังไม่มีประวัติการซักผ้า', 'No washing history yet'),
+                HistoryFilter.topup => appProvider.translate('ยังไม่มีประวัติการเติมเงิน', 'No top-up history yet'),
+                HistoryFilter.all => appProvider.translate('ยังไม่มีประวัติ', 'No history yet'),
+              };
+              return SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 40),
+                  child: Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.receipt_long_outlined, size: 48, color: Theme.of(context).hintColor.withOpacity(0.4)),
+                        const SizedBox(height: 12),
+                        Text(message, style: TextStyle(color: Theme.of(context).hintColor)),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            // แทรกหัวข้อวันที่ระหว่างรายการ
+            final children = <Widget>[];
+            String? lastDay;
+            for (final entry in entries) {
+              final day = _dayLabel(entry.time?.toDate(), appProvider);
+              if (day != lastDay) {
+                children.add(_buildDayHeader(day));
+                lastDay = day;
+              }
+              children.add(_buildHistoryTile(entry, appProvider));
+            }
+
+            return SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate(
+                  children
+                      .asMap()
+                      .entries
+                      .map((e) => e.value.animate().fadeIn(duration: 300.ms, delay: (e.key.clamp(0, 10) * 30).ms))
+                      .toList(),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _dayLabel(DateTime? dt, AppProvider appProvider) {
+    if (dt == null) return appProvider.translate('ไม่ระบุวันที่', 'Unknown date');
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(dt.year, dt.month, dt.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return appProvider.translate('วันนี้', 'Today');
+    if (diff == 1) return appProvider.translate('เมื่อวาน', 'Yesterday');
+    return DateFormat('d MMM yyyy').format(dt);
+  }
+
+  Widget _buildDayHeader(String label) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 16, 2, 8),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor, letterSpacing: 0.2),
+      ),
+    );
+  }
+
+  Widget _buildHistoryTile(_HistoryEntry entry, AppProvider appProvider) {
+    final isTopup = entry.isTopup;
+    final color = isTopup ? AppConstants.successColor : AppConstants.primaryColor;
+    final title = isTopup
+        ? appProvider.translate('เติมเงิน', 'Top-up')
+        : appProvider.translate('ซักผ้า', 'Washing');
+    final subtitle = [
+      if (entry.time != null) DateFormat('HH:mm').format(entry.time!.toDate()),
+      if (isTopup) (entry.data['Topup_method'] ?? 'PromptPay').toString(),
+    ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: PressableScale(
+        pressedScale: 0.98,
+        child: Material(
+          color: Theme.of(context).cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+            side: BorderSide(color: AppConstants.borderOf(context)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => isTopup
+                ? _showTopupDetail(context, entry.data, entry.id, appProvider)
+                : _showHistoryDetail(context, entry.data, entry.id, appProvider),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
                 children: [
-                  Icon(Icons.history_rounded, size: 64, color: Theme.of(context).dividerColor.withOpacity(0.3)),
-                  const SizedBox(height: 16),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                    child: Icon(
+                      isTopup ? Icons.account_balance_wallet_outlined : Icons.local_laundry_service_outlined,
+                      color: color,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                        if (subtitle.isNotEmpty)
+                          Text(subtitle, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5)),
+                      ],
+                    ),
+                  ),
                   Text(
-                    appProvider.translate('คุณยังไม่มีประวัติการซักผ้า', 'No washing history yet'), 
-                    style: TextStyle(color: Theme.of(context).hintColor, fontWeight: FontWeight.w500)
+                    '${isTopup ? '+' : '−'}฿${entry.amount}',
+                    style: TextStyle(
+                      color: isTopup ? AppConstants.successColor : Theme.of(context).textTheme.bodyLarge?.color,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ),
             ),
-          );
-        }
-
-        var historyDocs = snapshot.data!.docs;
-        historyDocs.sort((a, b) {
-          var timeA = (a.data() as Map<String, dynamic>)['UsageHistory_timestamp'] as Timestamp?;
-          var timeB = (b.data() as Map<String, dynamic>)['UsageHistory_timestamp'] as Timestamp?;
-          if (timeA == null || timeB == null) return 0;
-          return timeB.compareTo(timeA);
-        });
-
-        return SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 25.0),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                var doc = historyDocs[index];
-                var data = doc.data() as Map<String, dynamic>;
-                int price = data['UsageHistory_price'] ?? 0;
-                Timestamp? timestamp = data['UsageHistory_timestamp'];
-                
-                String dateString = appProvider.translate('ไม่ระบุเวลา', 'Unknown time');
-                if (timestamp != null) {
-                  DateTime dt = timestamp.toDate();
-                  dateString = DateFormat('dd MMM yyyy HH:mm').format(dt);
-                }
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.02), 
-                        blurRadius: 10, 
-                        offset: const Offset(0, 4)
-                      )
-                    ],
-                  ),
-                  child: InkWell(
-                    onTap: () => _showHistoryDetail(context, data, doc.id, appProvider),
-                    borderRadius: BorderRadius.circular(24),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: AppConstants.successColor.withOpacity(0.1), 
-                              borderRadius: BorderRadius.circular(16)
-                            ),
-                            child: const Icon(Icons.check_circle_rounded, color: AppConstants.successColor),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  appProvider.translate('ซักผ้าสำเร็จ', 'Washing Successful'), 
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, letterSpacing: -0.5)
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  children: [
-                                    Icon(Icons.calendar_today_rounded, size: 12, color: Theme.of(context).hintColor),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      dateString, 
-                                      style: TextStyle(
-                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6), 
-                                        fontSize: 13, 
-                                        fontWeight: FontWeight.w500
-                                      )
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            '-฿$price', 
-                            style: const TextStyle(color: AppConstants.errorColor, fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5)
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-              childCount: historyDocs.length,
-            ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  void _showTopupDetail(BuildContext context, Map<String, dynamic> data, String docId, AppProvider appProvider) {
+    Timestamp? timestamp = data['Topup_timestamp'];
+    String fullDate = timestamp != null ? DateFormat('dd MMMM yyyy, HH:mm:ss').format(timestamp.toDate()) : '-';
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.of(context).padding.bottom),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 36, height: 4,
+              decoration: BoxDecoration(color: AppConstants.borderOf(context), borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(height: 20),
+            Text(appProvider.translate('รายละเอียดการเติมเงิน', 'Top-up Details'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+                border: Border.all(color: AppConstants.borderOf(context)),
+              ),
+              child: Column(
+                children: [
+                  _buildDetailRow(appProvider.translate('สถานะ', 'Status'), appProvider.translate('สำเร็จ', 'Completed'), isSuccess: true, context: context),
+                  const Divider(height: 28),
+                  _buildDetailRow(appProvider.translate('ช่องทาง', 'Method'), (data['Topup_method'] ?? 'PromptPay').toString(), context: context),
+                  const SizedBox(height: 12),
+                  _buildDetailRow(appProvider.translate('เวลาที่ทำรายการ', 'Date/Time'), fullDate, context: context),
+                  const SizedBox(height: 12),
+                  _buildDetailRow(appProvider.translate('รหัสอ้างอิง', 'Reference'), (data['Reference_ID'] ?? docId).toString().toUpperCase(), isSmall: true, context: context),
+                  const Divider(height: 28),
+                  _buildDetailRow(appProvider.translate('ยอดเติม', 'Amount'), '฿${data['Topup_amount'] ?? 0}', isBold: true, color: AppConstants.successColor, context: context),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(appProvider.translate('ปิด', 'Close')),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -791,4 +956,26 @@ class _LiveWashingProgressState extends State<LiveWashingProgress> {
       ),
     );
   }
+}
+
+class _HistoryEntry {
+  final String id;
+  final Map<String, dynamic> data;
+  final bool isTopup;
+  final Timestamp? time;
+  final int amount;
+
+  _HistoryEntry._(this.id, this.data, this.isTopup, this.time, this.amount);
+
+  factory _HistoryEntry.usage(QueryDocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return _HistoryEntry._(doc.id, data, false, data['UsageHistory_timestamp'] as Timestamp?, _toInt(data['UsageHistory_price']));
+  }
+
+  factory _HistoryEntry.topup(QueryDocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return _HistoryEntry._(doc.id, data, true, data['Topup_timestamp'] as Timestamp?, _toInt(data['Topup_amount']));
+  }
+
+  static int _toInt(dynamic v) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);
 }

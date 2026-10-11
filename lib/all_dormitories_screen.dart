@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'animations.dart';
 import 'app_provider.dart';
 import 'constants.dart';
 import 'dormitory_detail_screen.dart';
@@ -27,13 +29,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(
-          appProvider.translate('หอพักทั้งหมด', 'All Dormitories'),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
-        centerTitle: true,
+        title: Text(appProvider.translate('หอพักทั้งหมด', 'All Dormitories')),
       ),
       body: Column(
         children: [
@@ -46,38 +42,23 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
 
   Widget _buildSearchBar(AppProvider appProvider) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(25, 10, 25, 20),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(context).brightness == Brightness.dark ? Colors.black26 : Colors.black.withOpacity(0.05),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            )
-          ],
-        ),
-        child: TextField(
-          controller: _searchController,
-          onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
-          decoration: InputDecoration(
-            hintText: appProvider.translate('ค้นหาหอพัก...', 'Search dormitories...'),
-            hintStyle: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.5)),
-            prefixIcon: const Icon(Icons.search_rounded, color: AppConstants.primaryColor),
-            suffixIcon: _searchQuery.isNotEmpty 
-                ? IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 20),
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                  )
-                : null,
-            border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 15),
-          ),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
+        decoration: InputDecoration(
+          hintText: appProvider.translate('ค้นหาหอพัก', 'Search dormitories'),
+          hintStyle: TextStyle(color: Theme.of(context).hintColor),
+          prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).hintColor, size: 20),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
         ),
       ),
     );
@@ -104,7 +85,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.search_off_rounded, size: 80, color: Theme.of(context).dividerColor),
+                Icon(Icons.search_off_rounded, size: 48, color: Theme.of(context).hintColor.withOpacity(0.4)),
                 const SizedBox(height: 16),
                 Text(
                   appProvider.translate('ไม่พบหอพักที่คุณค้นหา', 'No dormitories found'),
@@ -137,7 +118,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
         }
 
         return ListView.builder(
-          padding: const EdgeInsets.symmetric(horizontal: 25),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           itemCount: filteredDorms.length,
           itemBuilder: (context, index) {
             var dormData = filteredDorms[index].data() as Map<String, dynamic>;
@@ -157,97 +138,81 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
             }
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 20),
-              child: InkWell(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => DormitoryDetailScreen(
-                    dormName: dormName,
-                    dormId: dormId,
-                    lat: lat,
-                    lng: lng,
-                    imageUrl: imageUrl,
-                  ))
-                ),
-                borderRadius: BorderRadius.circular(24),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).brightness == Brightness.dark ? Colors.black45 : Colors.black.withOpacity(0.03),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      )
-                    ],
+              padding: const EdgeInsets.only(bottom: 12),
+              child: PressableScale(
+                pressedScale: 0.98,
+                child: Material(
+                  color: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+                    side: BorderSide(color: AppConstants.borderOf(context)),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Hero(
-                        tag: 'dorm_image_$dormId',
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                          child: Container(
-                            height: 160,
-                            width: double.infinity,
-                            color: Theme.of(context).dividerColor.withOpacity(0.1),
-                            child: imageUrl.isNotEmpty
-                                ? CachedNetworkImage(
-                                    imageUrl: imageUrl,
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                    errorWidget: (context, url, error) => Icon(Icons.domain, size: 50, color: Theme.of(context).iconTheme.color?.withOpacity(0.5)),
-                                  )
-                                : Icon(Icons.domain, size: 50, color: Theme.of(context).iconTheme.color?.withOpacity(0.5)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.push(
+                      context,
+                      smoothRoute(DormitoryDetailScreen(
+                        dormName: dormName,
+                        dormId: dormId,
+                        lat: lat,
+                        lng: lng,
+                        imageUrl: imageUrl,
+                      )),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Hero(
+                          tag: 'dorm_image_$dormId',
+                          child: AspectRatio(
+                            aspectRatio: 2.2,
+                            child: Container(
+                              color: Theme.of(context).dividerColor.withOpacity(0.4),
+                              child: imageUrl.isNotEmpty
+                                  ? CachedNetworkImage(
+                                      imageUrl: imageUrl,
+                                      fit: BoxFit.cover,
+                                      placeholder: (context, url) => const SizedBox.shrink(),
+                                      errorWidget: (context, url, error) => Icon(Icons.domain, size: 36, color: Theme.of(context).hintColor),
+                                    )
+                                  : Icon(Icons.domain, size: 36, color: Theme.of(context).hintColor),
+                            ),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    dormName,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, letterSpacing: -0.5),
-                                  ),
-                                  if (distanceText.isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.location_on_rounded, size: 14, color: AppConstants.primaryColor),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          distanceText,
-                                          style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 13, fontWeight: FontWeight.w500),
-                                        ),
-                                      ],
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 10, 14),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      dormName,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
+                                    if (distanceText.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        distanceText,
+                                        style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
+                                      ),
+                                    ],
                                   ],
-                                ],
+                                ),
                               ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: AppConstants.primaryColor.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Icon(Icons.arrow_forward_ios_rounded, color: AppConstants.primaryColor, size: 16),
-                            ),
-                          ],
+                              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withOpacity(0.6)),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            );
+            ).animate().fadeIn(duration: 400.ms, delay: (index.clamp(0, 8) * 60).ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic);
           },
         );
       },

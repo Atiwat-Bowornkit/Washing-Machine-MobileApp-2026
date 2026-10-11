@@ -5,6 +5,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'animations.dart';
 import 'wash_screen.dart';
 import 'report_issue_screen.dart';
 import 'constants.dart';
@@ -118,59 +121,49 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
             Positioned(
               top: MediaQuery.of(context).padding.top + 10,
               right: 15,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppConstants.errorColor.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppConstants.errorColor.withOpacity(0.3), width: 1.5),
-                    ),
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(Icons.report_problem_rounded, color: Colors.white, size: 20),
-                      onPressed: () async {
-                        final appProvider = Provider.of<AppProvider>(context, listen: false);
-                        
-                        final washerCheck = await FirebaseFirestore.instance
-                            .collection(AppConstants.colWasher)
-                            .where('Dormitory_ID', isEqualTo: widget.dormId)
-                            .limit(1)
-                            .get();
+              child: CircleAvatar(
+                radius: 20,
+                backgroundColor: Colors.black.withOpacity(0.3),
+                child: IconButton(
+                  tooltip: 'Report',
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.flag_outlined, color: Colors.white, size: 19),
+                  onPressed: () async {
+                    final appProvider = Provider.of<AppProvider>(context, listen: false);
+                    
+                    final washerCheck = await FirebaseFirestore.instance
+                        .collection(AppConstants.colWasher)
+                        .where('Dormitory_ID', isEqualTo: widget.dormId)
+                        .limit(1)
+                        .get();
 
-                        if (washerCheck.docs.isEmpty) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(appProvider.translate('ไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines in this dormitory')),
-                                backgroundColor: Colors.orange,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              ),
-                            );
-                          }
-                          return;
-                        }
+                    if (washerCheck.docs.isEmpty) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(appProvider.translate('ไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines in this dormitory')),
+                            backgroundColor: Colors.orange,
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        );
+                      }
+                      return;
+                    }
 
-                        if (context.mounted) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => ReportIssueScreen(
-                                washerId: 'DORMITORY',
-                                washerName: appProvider.translate('แจ้งปัญหาหอพัก / ทั่วไป', 'General / Dormitory Issue'),
-                                dormitoryId: widget.dormId,
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                  ),
+                    if (context.mounted) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ReportIssueScreen(
+                            washerId: 'DORMITORY',
+                            washerName: appProvider.translate('แจ้งปัญหาหอพัก / ทั่วไป', 'General / Dormitory Issue'),
+                            dormitoryId: widget.dormId,
+                          ),
+                        ),
+                      );
+                    }
+                  },
                 ),
               ),
             ),
@@ -212,7 +205,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
         final washers = snapshot.data!.docs;
 
         return SliverPadding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) {
@@ -273,147 +266,155 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                   statusIcon = Icons.local_laundry_service_rounded;
                 }
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Theme.of(context).brightness == Brightness.dark ? Colors.black45 : Colors.black.withOpacity(0.03),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      )
-                    ],
-                    border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05)),
-                  ),
-                  child: InkWell(
-                    onTap: () {
-                      if (isMaintenance) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
-                            backgroundColor: AppConstants.errorColor,
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                          ),
-                        );
-                        return;
-                      }
+                final statusLabel = isMaintenance
+                    ? appProvider.translate('ปิดปรับปรุง', 'Maintenance')
+                    : (isOffline
+                        ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
+                        : (isBusy
+                            ? appProvider.translate('กำลังทำงาน', 'In Use')
+                            : appProvider.translate('พร้อมใช้งาน', 'Ready')));
+                final isUnavailable = isMaintenance || isOffline;
 
-                      if (isOffline) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
-                            backgroundColor: AppConstants.offlineColor,
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                          ),
-                        );
-                        return;
-                      }
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: PressableScale(
+                    pressedScale: 0.98,
+                    child: Material(
+                      color: Theme.of(context).cardColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+                        side: BorderSide(color: AppConstants.borderOf(context)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                      onTap: () {
+                        if (isMaintenance) {
+                          HapticFeedback.mediumImpact();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
+                              backgroundColor: AppConstants.errorColor,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                            ),
+                          );
+                          return;
+                        }
 
-                      final currentUid = FirebaseAuth.instance.currentUser?.uid;
-                      final washerUserId = data['Current_User_ID'];
+                        if (isOffline) {
+                          HapticFeedback.mediumImpact();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
+                              backgroundColor: AppConstants.offlineColor,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                            ),
+                          );
+                          return;
+                        }
+
+                        final currentUid = FirebaseAuth.instance.currentUser?.uid;
+                        final washerUserId = data['Current_User_ID'];
                       
-                      if (isBusy && washerUserId != currentUid) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(appProvider.translate('เครื่องนี้กำลังถูกใช้งานโดยผู้ใช้อื่น', 'This machine is being used by another user')),
-                            backgroundColor: AppConstants.warningColor,
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                        return;
-                      }
-                      
-                      _navigateToWash(context, washers[index].id, name, location, price, status, finishTime);
-                    },
-                    borderRadius: BorderRadius.circular(24),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: statusColor.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(18),
-                                ),
-                                child: Icon(statusIcon, color: statusColor, size: 28),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                        if (isBusy && washerUserId != currentUid) {
+                          HapticFeedback.mediumImpact();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(appProvider.translate('เครื่องนี้กำลังถูกใช้งานโดยผู้ใช้อื่น', 'This machine is being used by another user')),
+                              backgroundColor: AppConstants.warningColor,
+                              behavior: SnackBarBehavior.floating,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                          return;
+                        }
+
+                        HapticFeedback.selectionClick();
+                        _navigateToWash(context, washers[index].id, name, location, price, status, finishTime);
+                      },
+                        child: Opacity(
+                          opacity: isUnavailable ? 0.6 : 1,
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              children: [
+                                Row(
                                   children: [
-                                    Text(
-                                      name,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17, letterSpacing: -0.5),
+                                    Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withOpacity(0.1),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(statusIcon, color: statusColor, size: 22),
                                     ),
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Container(
-                                          width: 8, height: 8,
-                                          decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          isMaintenance
-                                            ? appProvider.translate('ปิดปรับปรุง', 'Maintenance')
-                                            : (isOffline
-                                              ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
-                                              : (isBusy 
-                                                ? appProvider.translate('กำลังทำงาน', 'In Use') 
-                                                : appProvider.translate('พร้อมใช้งาน • ฿$price', 'Ready • ฿$price'))),
-                                          style: TextStyle(color: statusColor, fontWeight: FontWeight.w600, fontSize: 13),
-                                        ),
-                                      ],
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            name,
+                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 6, height: 6,
+                                                decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                child: Text(
+                                                  '$statusLabel · $location · $maxLoad kg',
+                                                  style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
                                     ),
+                                    const SizedBox(width: 8),
+                                    if (isBusy && !isOffline && !isMaintenance && finishTime != null)
+                                      BusyWasherTimer(
+                                        finishTime: finishTime,
+                                        appProvider: appProvider,
+                                        washerId: washers[index].id,
+                                        washerName: name,
+                                        userId: data['Current_User_ID'],
+                                      )
+                                    else if (!isUnavailable && !isBusy)
+                                      Text(
+                                        '฿$price',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 16,
+                                          fontFeatures: [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
                                   ],
                                 ),
-                              ),
-                              if (isBusy && !isOffline && !isMaintenance && finishTime != null)
-                                BusyWasherTimer(
-                                  finishTime: finishTime, 
-                                  appProvider: appProvider,
-                                  washerId: washers[index].id,
-                                  washerName: name,
-                                  userId: data['Current_User_ID'],
-                                )
-                              else
-                                Icon(Icons.chevron_right_rounded, color: Theme.of(context).iconTheme.color?.withOpacity(0.3)),
-                            ],
+                                if (isBusy && !isOffline && !isMaintenance && finishTime != null) ...[
+                                  const SizedBox(height: 12),
+                                  BusyWasherProgress(finishTime: finishTime, totalMinutes: durationMinutes),
+                                ],
+                              ],
+                            ),
                           ),
-                          if (isBusy && !isOffline && !isMaintenance && finishTime != null) ...[
-                            const SizedBox(height: 16),
-                            BusyWasherProgress(finishTime: finishTime, totalMinutes: durationMinutes),
-                          ],
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Icon(Icons.location_on_outlined, color: Theme.of(context).hintColor, size: 14),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  '$location • $maxLoad kg',
-                                  style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                );
+                ).animate().fadeIn(duration: 400.ms, delay: (index.clamp(0, 8) * 60).ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic);
               },
               childCount: washers.length,
             ),
@@ -426,8 +427,8 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
   void _navigateToWash(BuildContext context, String id, String name, String loc, int price, String status, dynamic finishTime) {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => WashScreen(
+      smoothRoute(
+        WashScreen(
           washerId: id,
           dormitoryId: widget.dormId,
           washerName: name,
@@ -497,10 +498,14 @@ class _BusyWasherTimerState extends State<BusyWasherTimer> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: Colors.orange.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
-      child: Text(_timeLeft, style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 13)),
+    return Text(
+      _timeLeft,
+      style: const TextStyle(
+        color: Colors.orange,
+        fontWeight: FontWeight.w600,
+        fontSize: 16,
+        fontFeatures: [FontFeature.tabularFigures()],
+      ),
     );
   }
 }
@@ -551,12 +556,12 @@ class _BusyWasherProgressState extends State<BusyWasherProgress> {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(4),
       child: LinearProgressIndicator(
         value: _progress,
-        minHeight: 8,
-        backgroundColor: const Color(0xFF00EAFF).withOpacity(0.05),
-        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF00EAFF)),
+        minHeight: 4,
+        backgroundColor: Colors.orange.withOpacity(0.12),
+        valueColor: const AlwaysStoppedAnimation<Color>(Colors.orange),
       ),
     );
   }

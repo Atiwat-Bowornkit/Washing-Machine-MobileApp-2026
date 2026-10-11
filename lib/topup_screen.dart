@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'app_provider.dart';
+import 'animations.dart';
+import 'constants.dart';
 
 class TopupScreen extends StatefulWidget {
   const TopupScreen({super.key});
@@ -15,6 +19,7 @@ class TopupScreen extends StatefulWidget {
 class _TopupScreenState extends State<TopupScreen> {
   final User? currentUser = FirebaseAuth.instance.currentUser;
   final TextEditingController _amountController = TextEditingController();
+  final FocusNode _amountFocus = FocusNode();
   int _selectedAmount = 0; 
   bool _isLoading = false;
 
@@ -23,6 +28,7 @@ class _TopupScreenState extends State<TopupScreen> {
   @override
   void dispose() {
     _amountController.dispose();
+    _amountFocus.dispose();
     super.dispose();
   }
 
@@ -71,6 +77,8 @@ class _TopupScreenState extends State<TopupScreen> {
   }
 
   void _showQRCodeDialog(AppProvider appProvider, String transactionId) {
+    bool successHandled = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -88,153 +96,166 @@ class _TopupScreenState extends State<TopupScreen> {
             }
 
             // If backend updates status to success, automatically close and show success dialog
-            if (isSuccess) {
+            if (isSuccess && !successHandled) {
+              successHandled = true;
+              HapticFeedback.mediumImpact();
               Future.delayed(const Duration(milliseconds: 1000), () {
-                if (context.mounted) {
-                  if (Navigator.canPop(context)) {
-                    Navigator.pop(context);
-                    _showSuccessDialog(appProvider);
-                  }
+                if (context.mounted && Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                  _showSuccessDialog(appProvider);
                 }
               });
             }
 
+            final border = AppConstants.borderOf(context);
+
             return Container(
-              padding: const EdgeInsets.all(25),
+              padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
               decoration: BoxDecoration(
                 color: Theme.of(context).scaffoldBackgroundColor,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 50,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(color: border, borderRadius: BorderRadius.circular(2)),
                   ),
-                  const SizedBox(height: 25),
+                  const SizedBox(height: 20),
                   Text(
-                    appProvider.translate('ชำระเงินผ่าน QR Code', 'Pay via QR Code'),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                    appProvider.translate('ชำระเงินผ่าน PromptPay', 'Pay with PromptPay'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 4),
                   Text(
-                    appProvider.translate('สแกน QR Code ด้านล่างเพื่อชำระเงิน', 'Scan the QR code below to pay'),
-                    style: TextStyle(color: Theme.of(context).hintColor),
+                    appProvider.translate('สแกน QR ด้วยแอปธนาคารของคุณ', 'Scan with your banking app'),
+                    style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13.5),
                   ),
-                  const SizedBox(height: 30),
-                  
+                  const SizedBox(height: 20),
+
                   // QR Section
-                  Container(
-                    padding: const EdgeInsets.all(20),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isSuccess ? Colors.green : Colors.blue.shade100, 
-                        width: 2
-                      ),
+                      borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+                      border: Border.all(color: isSuccess ? AppConstants.successColor : AppConstants.borderLight, width: isSuccess ? 2 : 1),
                     ),
                     child: Column(
                       children: [
                         Stack(
                           alignment: Alignment.center,
                           children: [
-                            Opacity(
-                              opacity: isSuccess ? 0.2 : 1.0,
+                            AnimatedOpacity(
+                              duration: const Duration(milliseconds: 300),
+                              opacity: isSuccess ? 0.1 : 1.0,
                               child: Image.network(
                                 // Real-looking PromptPay Mock QR (Using promptpay.io API for better visual)
                                 'https://promptpay.io/0812345678/$_selectedAmount.png',
-                                width: 220,
-                                height: 220,
+                                width: 200,
+                                height: 200,
                                 errorBuilder: (c, e, s) => Container(
-                                  width: 220,
-                                  height: 220,
-                                  color: Colors.grey.shade100,
-                                  child: const Icon(Icons.qr_code_2, size: 100, color: Colors.grey),
+                                  width: 200,
+                                  height: 200,
+                                  color: AppConstants.backgroundColor,
+                                  child: const Icon(Icons.qr_code_2, size: 96, color: AppConstants.offlineColor),
                                 ),
                               ),
                             ),
                             if (isSuccess)
-                              const Column(
+                              Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.check_circle_rounded, color: Colors.green, size: 80),
-                                  SizedBox(height: 10),
-                                  Text('ชำระเงินสำเร็จ', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 18)),
+                                  const Icon(Icons.check_circle_rounded, color: AppConstants.successColor, size: 64)
+                                      .animate()
+                                      .scale(begin: const Offset(0.4, 0.4), duration: 450.ms, curve: Curves.easeOutBack),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    appProvider.translate('ชำระเงินสำเร็จ', 'Payment received'),
+                                    style: const TextStyle(color: AppConstants.successColor, fontWeight: FontWeight.w600, fontSize: 16),
+                                  ).animate().fadeIn(delay: 150.ms),
                                 ],
                               ),
                           ],
                         ),
-                        const SizedBox(height: 15),
+                        const SizedBox(height: 12),
+                        Divider(color: AppConstants.borderLight, height: 1),
+                        const SizedBox(height: 12),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Image.network('https://upload.wikimedia.org/wikipedia/commons/c/c5/PromptPay-logo.png', height: 30, errorBuilder: (c, e, s) => const Icon(Icons.payment)),
-                            const SizedBox(width: 10),
+                            Text(
+                              appProvider.translate('ยอดชำระ', 'Amount'),
+                              style: const TextStyle(color: AppConstants.offlineColor, fontSize: 13),
+                            ),
+                            const Spacer(),
                             Text(
                               '฿$_selectedAmount.00',
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xFF162B55)),
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w600,
+                                color: AppConstants.ink,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
                             ),
                           ],
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 30),
-                  
-                  if (!isSuccess) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.blue),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          appProvider.translate('กำลังรอระบบยืนยันยอดเงิน...', 'Waiting for payment confirmation...'),
-                          style: const TextStyle(fontWeight: FontWeight.w500, color: Colors.blue),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                      ),
-                      onPressed: () => _simulatePaymentSuccess(transactionId, appProvider),
-                      icon: const Icon(Icons.check_circle_outline_rounded),
-                      label: Text(appProvider.translate('จำลองการชำระเงินสำเร็จ', 'Simulate Payment Success')),
-                    ),
-                  ],
-                  
-                  const SizedBox(height: 30),
-                  TextButton(
-                    onPressed: isSuccess ? null : () async {
-                      Navigator.pop(context);
-                      try {
-                        await FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc(transactionId).update({
-                          'Topup_status': 'cancelled',
-                        });
-                      } catch (e) {
-                        debugPrint('Error cancelling transaction: $e');
-                      }
-                    },
-                    child: Text(
-                      appProvider.translate('ยกเลิก', 'Cancel'), 
-                      style: TextStyle(color: isSuccess ? Colors.grey : Colors.red)
-                    ),
+                  const SizedBox(height: 20),
+
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: isSuccess
+                        ? const SizedBox(height: 20)
+                        : Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 1.5, color: AppConstants.primaryColor),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                appProvider.translate('กำลังรอยืนยันการชำระเงิน', 'Waiting for payment confirmation'),
+                                style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13.5),
+                              ),
+                            ],
+                          ),
                   ),
                   const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: isSuccess ? null : () async {
+                            Navigator.pop(context);
+                            try {
+                              await FirebaseFirestore.instance.collection('TOPUP_HISTORY').doc(transactionId).update({
+                                'Topup_status': 'cancelled',
+                              });
+                            } catch (e) {
+                              debugPrint('Error cancelling transaction: $e');
+                            }
+                          },
+                          style: OutlinedButton.styleFrom(foregroundColor: AppConstants.errorColor),
+                          child: Text(appProvider.translate('ยกเลิก', 'Cancel')),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: isSuccess ? null : () => _simulatePaymentSuccess(transactionId, appProvider),
+                          child: Text(appProvider.translate('จำลองชำระเงินสำเร็จ', 'Simulate payment')),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             );
@@ -271,8 +292,8 @@ class _TopupScreenState extends State<TopupScreen> {
             .doc();
             
         transaction.set(notifyRef, {
-          'title': 'เติมเงินสำเร็จ! 💰',
-          'subtitle': 'ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าของคุณแล้ว',
+          'title': 'เติมเงินสำเร็จ',
+          'subtitle': 'ระบบได้เพิ่มยอดเงินจำนวน ฿$_selectedAmount เข้าสู่วอลเล็ตของท่านเรียบร้อยแล้ว',
           'timestamp': Timestamp.now(),
           'type': 'topup',
           'is_unread': true,
@@ -304,38 +325,52 @@ class _TopupScreenState extends State<TopupScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.cardRadius)),
+        contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 80),
-            const SizedBox(height: 20),
-            Text(appProvider.translate('เติมเงินสำเร็จ!', 'Top-up Successful!'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 10),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: AppConstants.successColor.withOpacity(0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.check_rounded, color: AppConstants.successColor, size: 36),
+            ).animate().scale(begin: const Offset(0.5, 0.5), duration: 450.ms, curve: Curves.easeOutBack),
+            const SizedBox(height: 16),
             Text(
-              appProvider.translate('ยอดเงิน ฿$_selectedAmount ถูกเพิ่มเข้ากระเป๋าแล้ว', '฿$_selectedAmount has been added to your wallet'),
-              style: TextStyle(color: Theme.of(context).hintColor)
+              appProvider.translate('เติมเงินสำเร็จ', 'Top-up Successful'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 25),
+            const SizedBox(height: 6),
+            Text(
+              appProvider.translate('เพิ่ม ฿$_selectedAmount เข้ากระเป๋าแล้ว', '฿$_selectedAmount has been added to your wallet'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).hintColor, fontSize: 14),
+            ),
+            const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blueAccent.shade700,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
                 onPressed: () {
-                  Navigator.pop(context); 
-                  Navigator.pop(context); 
+                  Navigator.pop(context);
+                  Navigator.pop(context);
                 },
-                child: Text(appProvider.translate('กลับสู่หน้าหลัก', 'Back to Home'), style: const TextStyle(color: Colors.white, fontSize: 16)),
+                child: Text(appProvider.translate('กลับสู่หน้าหลัก', 'Back to Home')),
               ),
-            )
+            ),
           ],
         ),
       ),
     );
+  }
+
+  void _selectPreset(int amount) {
+    HapticFeedback.selectionClick();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _selectedAmount = amount;
+      _amountController.text = amount.toString();
+    });
   }
 
   @override
@@ -345,202 +380,298 @@ class _TopupScreenState extends State<TopupScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(icon: Icon(Icons.arrow_back_ios, color: Theme.of(context).iconTheme.color), onPressed: () => Navigator.pop(context)),
-        title: Text(
-          appProvider.translate('เติมเงิน', 'Top-up'), 
-          style: TextStyle(color: Theme.of(context).textTheme.titleLarge?.color, fontWeight: FontWeight.bold)
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          onPressed: () => Navigator.pop(context),
         ),
-        centerTitle: true,
+        title: Text(appProvider.translate('เติมเงิน', 'Top-up')),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildCurrentBalance(appProvider),
-              const SizedBox(height: 30),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 25),
-                child: Text(
-                  appProvider.translate('เลือกจำนวนเงิน', 'Select Amount'), 
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)
-                ),
-              ),
-              const SizedBox(height: 15),
-              _buildAmountGrid(),
-              _buildCustomAmountField(appProvider),
-              const SizedBox(height: 30),
-              _buildConfirmButton(appProvider),
-              const SizedBox(height: 40),
-            ],
-          ),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: [
+            _buildCurrentBalance(appProvider).animate().fadeIn(duration: 300.ms),
+            _buildSectionLabel(appProvider.translate('เลือกจำนวนเงิน', 'Select Amount')),
+            _buildAmountGrid(appProvider).animate().fadeIn(duration: 300.ms, delay: 80.ms),
+            _buildSectionLabel(appProvider.translate('หรือระบุจำนวนเอง', 'Or enter an amount')),
+            _buildCustomAmountField(appProvider).animate().fadeIn(duration: 300.ms, delay: 140.ms),
+            _buildSectionLabel(appProvider.translate('ช่องทางชำระเงิน', 'Payment Method')),
+            _buildPaymentMethod(appProvider).animate().fadeIn(duration: 300.ms, delay: 200.ms),
+          ],
         ),
       ),
+      bottomNavigationBar: _buildConfirmButton(appProvider),
+    );
+  }
+
+  Widget _buildSectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 24, 2, 10),
+      child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
     );
   }
 
   Widget _buildCurrentBalance(AppProvider appProvider) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 25, vertical: 10),
-      padding: const EdgeInsets.all(25),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 15, offset: const Offset(0, 5))],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(15)),
-                  child: Icon(Icons.account_balance_wallet, color: Colors.blueAccent.shade700, size: 28),
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance.collection('USER').doc(currentUser?.uid).snapshots(),
+      builder: (context, snapshot) {
+        int balance = 0;
+        if (snapshot.hasData && snapshot.data!.exists) {
+          var data = snapshot.data!.data() as Map<String, dynamic>;
+          final raw = data['User_balance'] ?? 0;
+          balance = raw is num ? raw.toInt() : (int.tryParse(raw.toString()) ?? 0);
+        }
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+            border: Border.all(color: AppConstants.borderOf(context)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appProvider.translate('ยอดเงินปัจจุบัน', 'Current Balance'),
+                      style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '฿$balance',
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 15),
-                Flexible(
-                  child: Text(
-                    appProvider.translate('ยอดเงินปัจจุบัน', 'Current Balance'), 
-                    style: TextStyle(fontSize: 16, color: Theme.of(context).hintColor),
-                    overflow: TextOverflow.ellipsis,
+              ),
+              // แสดงยอดหลังเติม เมื่อเลือกจำนวนเงินแล้ว
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(begin: const Offset(0.1, 0), end: Offset.zero).animate(animation),
+                    child: child,
                   ),
                 ),
-              ],
+                child: _selectedAmount > 0
+                    ? Column(
+                        key: ValueKey(_selectedAmount),
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            appProvider.translate('หลังเติม', 'After top-up'),
+                            style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '฿${balance + _selectedAmount}',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              color: AppConstants.primaryColor,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      )
+                    : const SizedBox.shrink(key: ValueKey(0)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAmountGrid(AppProvider appProvider) {
+    return GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.7,
+      children: [
+        for (final amount in _amountOptions) _buildAmountTile(amount),
+        _buildOtherAmountTile(appProvider),
+      ],
+    );
+  }
+
+  Widget _buildAmountTile(int amount) {
+    final isSelected = _selectedAmount == amount;
+    final border = AppConstants.borderOf(context);
+
+    return PressableScale(
+      pressedScale: 0.94,
+      child: GestureDetector(
+        onTap: () => _selectPreset(amount),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: isSelected ? AppConstants.primaryColor.withOpacity(0.08) : Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+            border: Border.all(color: isSelected ? AppConstants.primaryColor : border, width: isSelected ? 1.5 : 1),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            '฿$amount',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? AppConstants.primaryColor : Theme.of(context).textTheme.bodyLarge?.color,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(width: 10),
-          StreamBuilder<DocumentSnapshot>(
-            stream: FirebaseFirestore.instance.collection('USER').doc(currentUser?.uid).snapshots(),
-            builder: (context, snapshot) {
-              String balance = '0';
-              if (snapshot.hasData && snapshot.data!.exists) {
-                var data = snapshot.data!.data() as Map<String, dynamic>;
-                balance = data['User_balance']?.toString() ?? '0';
-              }
-              return Text(
-                '฿$balance', 
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              );
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildAmountGrid() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25),
-      child: Wrap(
-        spacing: 15,
-        runSpacing: 15,
-        children: _amountOptions.map((amount) {
-          bool isSelected = _selectedAmount == amount;
-          return GestureDetector(
-            onTap: () {
-              setState(() {
-                _selectedAmount = amount;
-                _amountController.text = amount.toString();
-              });
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: (MediaQuery.of(context).size.width - 65) / 2, 
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              decoration: BoxDecoration(
-                color: isSelected ? Colors.blueAccent.shade700 : Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: isSelected ? Colors.blueAccent.shade700 : Theme.of(context).dividerColor.withOpacity(0.1), width: 2),
-                boxShadow: isSelected ? [BoxShadow(color: Colors.blueAccent.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))] : [],
-              ),
-              child: Center(
-                child: Text(
-                  '฿$amount',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: isSelected ? Colors.white : Theme.of(context).textTheme.bodyLarge?.color,
-                  ),
-                ),
-              ),
+  Widget _buildOtherAmountTile(AppProvider appProvider) {
+    final isCustom = _selectedAmount > 0 && !_amountOptions.contains(_selectedAmount);
+
+    return PressableScale(
+      pressedScale: 0.94,
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          _amountFocus.requestFocus();
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            color: isCustom ? AppConstants.primaryColor.withOpacity(0.08) : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
+            border: Border.all(
+              color: isCustom ? AppConstants.primaryColor : AppConstants.borderOf(context),
+              width: isCustom ? 1.5 : 1,
             ),
-          );
-        }).toList(),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            appProvider.translate('ระบุเอง', 'Custom'),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: isCustom ? AppConstants.primaryColor : Theme.of(context).hintColor,
+            ),
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildCustomAmountField(AppProvider appProvider) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return TextField(
+      controller: _amountController,
+      focusNode: _amountFocus,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+      decoration: InputDecoration(
+        hintText: '0',
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 16, right: 8),
+          child: Text('฿', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor)),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+        suffixIcon: _amountController.text.isNotEmpty
+            ? IconButton(
+                icon: Icon(Icons.close_rounded, size: 18, color: Theme.of(context).hintColor),
+                onPressed: () => setState(() {
+                  _amountController.clear();
+                  _selectedAmount = 0;
+                }),
+              )
+            : null,
+      ),
+      onChanged: (value) {
+        setState(() {
+          _selectedAmount = int.tryParse(value) ?? 0;
+        });
+      },
+    );
+  }
+
+  Widget _buildPaymentMethod(AppProvider appProvider) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        border: Border.all(color: AppConstants.primaryColor, width: 1.5),
+      ),
+      child: Row(
         children: [
-          Text(
-            appProvider.translate('ระบุจำนวนเงิน', 'Enter other amount'),
-            style: TextStyle(fontSize: 14, color: Theme.of(context).hintColor, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _amountController,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            decoration: InputDecoration(
-              hintText: '0',
-              prefixText: '฿ ',
-              prefixStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.blueAccent),
-              filled: true,
-              fillColor: Theme.of(context).cardColor,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
-                borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
-                borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(20),
-                borderSide: const BorderSide(color: Colors.blueAccent, width: 2),
-              ),
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFF113566),
+              borderRadius: BorderRadius.circular(10),
             ),
-            onChanged: (value) {
-              setState(() {
-                _selectedAmount = int.tryParse(value) ?? 0;
-              });
-            },
+            child: const Icon(Icons.qr_code_2_rounded, color: Colors.white, size: 22),
           ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('PromptPay', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                Text(
+                  appProvider.translate('สแกนจ่ายผ่านแอปธนาคาร', 'Scan to pay with any banking app'),
+                  style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.check_circle_rounded, color: AppConstants.primaryColor, size: 20),
         ],
       ),
     );
   }
 
   Widget _buildConfirmButton(AppProvider appProvider) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25),
-      child: SizedBox(
-        width: double.infinity,
-        height: 65,
-        child: ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: _selectedAmount > 0 ? Colors.green : Colors.grey.shade300,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            elevation: _selectedAmount > 0 ? 5 : 0,
+    final enabled = _selectedAmount > 0 && !_isLoading;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        border: Border(top: BorderSide(color: AppConstants.borderOf(context))),
+      ),
+      child: PressableScale(
+        enabled: enabled,
+        pressedScale: 0.97,
+        child: SizedBox(
+          height: 52,
+          child: ElevatedButton(
+            onPressed: enabled ? () => _processTopup(appProvider) : null,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: _isLoading
+                  ? const SizedBox(
+                      key: ValueKey('loading'),
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : Text(
+                      _selectedAmount > 0
+                          ? '${appProvider.translate('เติมเงิน', 'Top up')} ฿$_selectedAmount'
+                          : appProvider.translate('เลือกจำนวนเงิน', 'Select an amount'),
+                      key: ValueKey(_selectedAmount),
+                    ),
+            ),
           ),
-          onPressed: (_selectedAmount > 0 && !_isLoading) ? () => _processTopup(appProvider) : null,
-          child: _isLoading 
-            ? const CircularProgressIndicator(color: Colors.white)
-            : Text(
-                _selectedAmount > 0 
-                  ? '${appProvider.translate('ยืนยันการเติมเงิน', 'Confirm Top-up')} ฿$_selectedAmount' 
-                  : appProvider.translate('กรุณาเลือกจำนวนเงิน', 'Please select an amount'),
-                style: TextStyle(color: _selectedAmount > 0 ? Colors.white : Colors.grey.shade600, fontSize: 18, fontWeight: FontWeight.bold),
-              ),
         ),
       ),
     );

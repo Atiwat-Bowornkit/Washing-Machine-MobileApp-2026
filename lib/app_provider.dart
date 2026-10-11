@@ -82,8 +82,8 @@ class AppProvider extends ChangeNotifier {
             .doc(userId)
             .collection(AppConstants.colNotification)
             .add({
-          'title': 'ซักผ้าเสร็จแล้ว! 👕',
-          'subtitle': 'เครื่อง $washerName ทำงานเสร็จเรียบร้อยแล้ว อย่าลืมมารับผ้านะครับ',
+          'title': 'การซักผ้าเสร็จสิ้น',
+          'subtitle': 'เครื่องซักผ้า $washerName ทำงานเสร็จสิ้นแล้ว กรุณารับผ้าของท่านที่เครื่อง',
           'timestamp': Timestamp.now(),
           'type': 'wash',
           'is_unread': true,

@@ -2,6 +2,8 @@
 #include <WiFi.h>
 #include <Firebase_ESP_Client.h>
 #include "addons/TokenHelper.h"
+#include <HX711.h>   // ไลบรารี "HX711" โดย bogde
+#include <time.h>
 
 // 🌟 ตั้งค่า WiFi
 #define WIFI_SSID "Ruri"
@@ -16,6 +18,24 @@ const String WASHER_ID = "9RQXPbPJWmp9GGpsFQUw";
 
 const int relayPower = 33; 
 const int relayStart = 32; 
+
+// 🌟 Load cell (HX711)
+const int LOADCELL_DOUT_PIN = 16;
+const int LOADCELL_SCK_PIN = 17;
+// ปรับค่า calibration: วางของน้ำหนักที่รู้ค่า (กรัม) แล้วปรับจนค่าที่อ่านได้ตรง
+// calibration = (ค่าดิบที่อ่านได้ - ค่า tare) / น้ำหนักจริง(กรัม)
+const float LOADCELL_CALIBRATION = 420.0;
+const unsigned long WEIGHT_READ_INTERVAL_MS = 2000;   // อ่านน้ำหนักในเครื่อง (ไม่เสียโควตา Firestore)
+const float WEIGHT_CHANGE_GRAMS = 20.0;               // ส่งขึ้น Firestore เมื่อน้ำหนักเปลี่ยนเกินค่านี้
+const unsigned long HEARTBEAT_INTERVAL_MS = 30000;    // อัปเดต Washer_last_seen อย่างน้อยทุก 30 วินาที (แอปถือว่าออฟไลน์ที่ 2 นาที)
+const unsigned long WIFI_TIMEOUT_MS = 20000;
+const unsigned long NTP_TIMEOUT_MS = 15000;
+
+HX711 scale;
+unsigned long weightReadMillis = 0;
+unsigned long lastPublishMillis = 0;
+float lastPublishedWeight = -1;   // -1 = ยังไม่เคยส่ง
+bool scaleTared = false;          // false = HX711 ยังไม่พร้อม/ยังไม่ได้ tare
 
 unsigned long dataMillis = 0;
 bool isMachineRunning = false;
@@ -40,26 +60,126 @@ void performStopSequence() {
   digitalWrite(relayPower, HIGH); delay(600); digitalWrite(relayPower, LOW);  
 }
 
+bool timeSynced() {
+  return time(nullptr) > 1700000000;
+}
+
+// เวลาปัจจุบันรูปแบบ RFC3339 (UTC) สำหรับ Firestore timestampValue
+String nowIso() {
+  time_t now = time(nullptr);
+  struct tm t;
+  gmtime_r(&now, &t);
+  char buf[25];
+  strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &t);
+  return String(buf);
+}
+
+// tare แบบมี timeout (scale.tare() ตรงๆ จะค้างตลอดไปถ้า HX711 ไม่ตอบ)
+bool tryTareScale() {
+  if (!scale.wait_ready_timeout(1000)) return false;
+  scale.tare();
+  scaleTared = true;
+  return true;
+}
+
+// อ่านน้ำหนัก (กรัม) เฉลี่ยหลายครั้ง; คืน -1 ถ้าอ่านไม่ได้
+float readWeightGrams() {
+  if (!scaleTared && !tryTareScale()) return -1;  // ยังไม่เคย tare สำเร็จ ลองใหม่
+  if (!scale.wait_ready_timeout(1000)) return -1;
+  float w = scale.get_units(5);
+  if (w < 0) w = 0;  // กันค่าติดลบจาก noise
+  return w;
+}
+
+// ส่ง heartbeat (Washer_last_seen) และน้ำหนักไป Firestore
+// weight < 0 = ไม่มีค่าน้ำหนัก ส่งเฉพาะ heartbeat
+bool publishSensorData(float weight) {
+  String ts = nowIso();
+  String documentPath = "WASHER/" + WASHER_ID;
+
+  FirebaseJson updateData;
+  String mask = "Washer_last_seen";
+  updateData.set("fields/Washer_last_seen/timestampValue", ts);
+  if (weight >= 0) {
+    updateData.set("fields/Load_cell_weight/doubleValue", (double)weight);
+    updateData.set("fields/Load_cell_updated_at/timestampValue", ts);
+    mask += ",Load_cell_weight,Load_cell_updated_at";
+  }
+
+  if (Firebase.Firestore.patchDocument(&fbdo, PROJECT_ID, "", documentPath.c_str(), updateData.raw(), mask.c_str())) {
+    if (weight >= 0) Serial.printf("📤 Weight: %.1f g\n", weight);
+    else Serial.println("📤 Heartbeat only (HX711 not ready)");
+    return true;
+  }
+  Serial.println("❌ Sensor update failed: " + fbdo.errorReason());
+  return false;
+}
+
+// อ่านน้ำหนักเป็นระยะ แต่เขียน Firestore เมื่อน้ำหนักเปลี่ยนมากพอ หรือครบรอบ heartbeat
+void handleSensors() {
+  if (millis() - weightReadMillis < WEIGHT_READ_INTERVAL_MS && weightReadMillis != 0) return;
+  weightReadMillis = millis();
+
+  float weight = readWeightGrams();
+  if (weight < 0) Serial.println("⚠️ HX711 not ready");
+
+  bool heartbeatDue = lastPublishMillis == 0 || millis() - lastPublishMillis >= HEARTBEAT_INTERVAL_MS;
+  bool weightChanged = weight >= 0 &&
+                       (lastPublishedWeight < 0 || fabsf(weight - lastPublishedWeight) >= WEIGHT_CHANGE_GRAMS);
+
+  if (!heartbeatDue && !weightChanged) return;
+
+  if (publishSensorData(weight)) {
+    lastPublishMillis = millis();
+    if (weight >= 0) lastPublishedWeight = weight;
+  }
+}
+
 void setup() {
   Serial.begin(115200);
+  delay(500);
+  Serial.println("\n=== Washer ESP32 boot ===");
   pinMode(relayPower, OUTPUT);
   pinMode(relayStart, OUTPUT);
   digitalWrite(relayPower, LOW);
   digitalWrite(relayStart, LOW);
 
+  scale.begin(LOADCELL_DOUT_PIN, LOADCELL_SCK_PIN);
+  scale.set_scale(LOADCELL_CALIBRATION);
+  if (tryTareScale()) {  // เริ่มระบบตอนไม่มีผ้าในเครื่อง/ถัง
+    Serial.println("✅ HX711 ready (tared)");
+  } else {
+    Serial.println("⚠️ HX711 not responding - check wiring/power (will retry later)");
+  }
+
+  WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   Serial.print("Connecting to WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
+  unsigned long wifiStart = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - wifiStart < WIFI_TIMEOUT_MS) {
     Serial.print(".");
     delay(500);
   }
-  Serial.println("\n✅ WiFi Connected!");
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.println("\n✅ WiFi Connected!");
+  } else {
+    // 1=ไม่พบ SSID, 4=เชื่อมต่อล้มเหลว (รหัสผ่านผิด/สัญญาณ), 6=หลุดการเชื่อมต่อ
+    Serial.printf("\n⚠️ WiFi timeout (status=%d) - will keep retrying in background\n", WiFi.status());
+  }
+
+  // ซิงค์เวลาผ่าน NTP (ใช้ทำ timestamp) ถ้าไม่สำเร็จจะลองใหม่ใน loop
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  unsigned long ntpStart = millis();
+  while (!timeSynced() && millis() - ntpStart < NTP_TIMEOUT_MS) delay(200);
+  if (!timeSynced()) Serial.println("⚠️ NTP not synced yet - sensor upload paused until it is");
 
   config.api_key = API_KEY;
   config.token_status_callback = tokenStatusCallback;
 
   if (Firebase.signUp(&config, &auth, "", "")) {
     Serial.println("✅ Firebase Authenticated");
+  } else {
+    Serial.printf("❌ Firebase signUp failed: %s\n", config.signer.signupError.message.c_str());
   }
 
   Firebase.begin(&config, &auth);
@@ -67,6 +187,18 @@ void setup() {
 }
 
 void loop() {
+  // NTP ยังไม่สำเร็จ → ลองตั้งค่าใหม่เป็นระยะ และยังไม่ส่งข้อมูลเซนเซอร์ (timestamp จะผิด)
+  static unsigned long ntpRetryMillis = 0;
+  if (!timeSynced() && WiFi.status() == WL_CONNECTED && millis() - ntpRetryMillis > 10000) {
+    ntpRetryMillis = millis();
+    configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  }
+
+  // 📤 น้ำหนักจาก Load cell + heartbeat Washer_last_seen
+  if (Firebase.ready() && timeSynced()) {
+    handleSensors();
+  }
+
   // ตรวจสอบคำสั่งจาก Firestore ทุกๆ 3 วินาที
   if (Firebase.ready() && (millis() - dataMillis > 3000 || dataMillis == 0)){
     dataMillis = millis();
