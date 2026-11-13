@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'home_screens.dart'; 
 import 'auth_screens.dart'; 
+import 'ui_kit.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -15,9 +16,7 @@ class AuthGate extends StatelessWidget {
         builder: (context, snapshot) {
           
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: Colors.blueAccent),
-            );
+            return const AppLoadingView();
           }
 
           if (snapshot.hasData) {

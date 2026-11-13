@@ -10,6 +10,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'dormitory_detail_screen.dart';
 import 'navbar.dart';
 import 'constants.dart';
+import 'dorm_location.dart';
 import 'app_provider.dart';
 
 class MapScreen extends StatefulWidget {
@@ -57,8 +58,9 @@ class _MapScreenState extends State<MapScreen> {
     
     for (var doc in snapshot.docs) {
       var data = doc.data() as Map<String, dynamic>;
-      double lat = double.tryParse(data['Dormitory_lat']?.toString() ?? '0') ?? 0;
-      double lng = double.tryParse(data['Dormitory_lng']?.toString() ?? '0') ?? 0;
+      final loc = DormLocation.fromDoc(data);
+      double lat = loc.lat;
+      double lng = loc.lng;
       String name = data['Dormitory_name'] ?? 'Dormitory';
 
       if (lat != 0 && lng != 0) {
@@ -116,6 +118,7 @@ class _MapScreenState extends State<MapScreen> {
     textPainter.text = TextSpan(
       text: title,
       style: const TextStyle(
+        fontFamily: AppConstants.fontFamily,
         fontSize: 32.0,
         fontWeight: FontWeight.bold,
         color: Colors.white,
@@ -137,8 +140,9 @@ class _MapScreenState extends State<MapScreen> {
     final appProvider = Provider.of<AppProvider>(context, listen: false);
     String name = data['Dormitory_name'] ?? 'Unknown';
     String imageUrl = data['Dormitory_image_url'] ?? '';
-    double lat = double.tryParse(data['Dormitory_lat']?.toString() ?? '0') ?? 0;
-    double lng = double.tryParse(data['Dormitory_lng']?.toString() ?? '0') ?? 0;
+    final loc = DormLocation.fromDoc(data);
+    double lat = loc.lat;
+    double lng = loc.lng;
 
     String distanceText = '';
     if (_currentPosition != null && lat != 0 && lng != 0) {

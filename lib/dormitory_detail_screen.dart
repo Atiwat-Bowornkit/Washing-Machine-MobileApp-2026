@@ -9,8 +9,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'animations.dart';
 import 'wash_screen.dart';
+import 'queue_screen.dart';
 import 'report_issue_screen.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
 import 'app_provider.dart';
 
 class DormitoryDetailScreen extends StatefulWidget {
@@ -180,24 +182,32 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
           .where('Dormitory_ID', isEqualTo: widget.dormId)
           .snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return SliverFillRemaining(
+            hasScrollBody: false,
+            child: StateView.error(
+              title: appProvider.translate('โหลดรายการเครื่องไม่สำเร็จ', 'Could not load machines'),
+              message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
+              retryLabel: appProvider.translate('ลองใหม่', 'Retry'),
+              onRetry: () => setState(() {}),
+            ),
+          );
+        }
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SliverFillRemaining(child: Center(child: CircularProgressIndicator()));
+          return const SliverSkeletonList(
+            item: WasherTileSkeleton(),
+            count: 3,
+            padding: EdgeInsets.fromLTRB(20, 20, 20, 32),
+          );
         }
 
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
           return SliverFillRemaining(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.local_laundry_service_outlined, size: 64, color: Colors.grey.shade300),
-                  const SizedBox(height: 16),
-                  Text(
-                    appProvider.translate('ไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines'),
-                    style: const TextStyle(color: Colors.grey, fontSize: 16),
-                  ),
-                ],
-              ),
+            hasScrollBody: false,
+            child: StateView(
+              icon: Icons.local_laundry_service_outlined,
+              title: appProvider.translate('ยังไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines yet'),
+              message: appProvider.translate('เครื่องซักผ้าของหอนี้จะแสดงที่นี่เมื่อเปิดให้บริการ', 'Machines will appear here once available'),
             ),
           );
         }
@@ -214,7 +224,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                 String status = data['Washer_status'] ?? 'ready';
                 int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
                 String location = data['Washer_location'] ?? widget.dormName;
-                String maxLoad = data['Washer_maxload']?.toString() ?? '10';
+                String washerTypeId = (data['Washer_Type_ID'] as String?) ?? '';
 
                 bool isBusy = status == 'busy';
                 bool isMaintenance = status == 'maintenance';
@@ -244,13 +254,8 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                 }
 
                 
-                dynamic durationData = data['Washer_duration'];
-                int durationMinutes = 30;
-                if (durationData is num) {
-                  durationMinutes = durationData.toInt();
-                } else if (durationData is String) {
-                  durationMinutes = int.tryParse(durationData) ?? 30;
-                }
+                final int durationSeconds = AppConstants.washDurationSeconds(data['Washer_duration']);
+                final int durationMinutes = (durationSeconds / 60).ceil();
 
                 Color statusColor = AppConstants.successColor;
                 IconData statusIcon = Icons.local_laundry_service_rounded;
@@ -266,13 +271,19 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                   statusIcon = Icons.local_laundry_service_rounded;
                 }
 
-                final statusLabel = isMaintenance
+                final int queueCount = (data['Queue_count'] as num?)?.toInt() ?? 0;
+                final bool clothesDetected = data['Clothes_detected'] == true;
+
+                String statusLabel = isMaintenance
                     ? appProvider.translate('ปิดปรับปรุง', 'Maintenance')
                     : (isOffline
                         ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
                         : (isBusy
                             ? appProvider.translate('กำลังทำงาน', 'In Use')
                             : appProvider.translate('พร้อมใช้งาน', 'Ready')));
+                if (!isMaintenance && !isOffline && !isBusy && clothesDetected) {
+                  statusLabel += appProvider.translate(' · มีผ้าค้าง', ' · Laundry left');
+                }
                 final isUnavailable = isMaintenance || isOffline;
 
                 return Padding(
@@ -317,17 +328,10 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                         final currentUid = FirebaseAuth.instance.currentUser?.uid;
                         final washerUserId = data['Current_User_ID'];
                       
-                        if (isBusy && washerUserId != currentUid) {
-                          HapticFeedback.mediumImpact();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(appProvider.translate('เครื่องนี้กำลังถูกใช้งานโดยผู้ใช้อื่น', 'This machine is being used by another user')),
-                              backgroundColor: AppConstants.warningColor,
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                              duration: const Duration(seconds: 2),
-                            ),
-                          );
+                        // เครื่องถูกใช้งานโดยคนอื่น หรือมีคิวรออยู่ → ไปหน้าคิว (ดูคิว / จองคิว / เริ่มซักเมื่อถึงคิว)
+                        if ((isBusy && washerUserId != currentUid) || (!isBusy && queueCount > 0)) {
+                          HapticFeedback.selectionClick();
+                          _openQueue(context, washers[index].id, name, location, price, durationMinutes);
                           return;
                         }
 
@@ -371,11 +375,25 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                                               ),
                                               const SizedBox(width: 6),
                                               Flexible(
-                                                child: Text(
-                                                  '$statusLabel · $location · $maxLoad kg',
-                                                  style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                child: FutureBuilder<DocumentSnapshot?>(
+                                                  future: washerTypeId.isNotEmpty
+                                                      ? FirebaseFirestore.instance
+                                                          .collection(AppConstants.colWasherType)
+                                                          .doc(washerTypeId)
+                                                          .get()
+                                                      : Future<DocumentSnapshot?>.value(null),
+                                                  builder: (context, typeSnap) {
+                                                    String maxLoad = '10';
+                                                    if (typeSnap.hasData && typeSnap.data?.exists == true) {
+                                                      maxLoad = ((typeSnap.data!.data() as Map<String, dynamic>)['Capacity_kg'])?.toString() ?? '10';
+                                                    }
+                                                    return Text(
+                                                      '$statusLabel · $location · $maxLoad kg',
+                                                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    );
+                                                  },
                                                 ),
                                               ),
                                             ],
@@ -405,7 +423,47 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                                 ),
                                 if (isBusy && !isOffline && !isMaintenance && finishTime != null) ...[
                                   const SizedBox(height: 12),
-                                  BusyWasherProgress(finishTime: finishTime, totalMinutes: durationMinutes),
+                                  BusyWasherProgress(finishTime: finishTime, totalSeconds: durationSeconds),
+                                ],
+                                // 📅 จองคิว / จองเครื่องล่วงหน้า (ได้ทุกสถานะ ยกเว้นปิดปรับปรุง/ออฟไลน์)
+                                if (!isUnavailable) ...[
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.people_alt_outlined, size: 15, color: Theme.of(context).hintColor),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        queueCount > 0
+                                            ? appProvider.translate(
+                                                'คิว $queueCount/${AppConstants.maxQueuePerWasher}',
+                                                'Queue $queueCount/${AppConstants.maxQueuePerWasher}')
+                                            : appProvider.translate('ยังไม่มีคิว', 'No queue'),
+                                        style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
+                                      ),
+                                      const Spacer(),
+                                      SizedBox(
+                                        height: 32,
+                                        child: OutlinedButton.icon(
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: AppConstants.primaryColor,
+                                            side: BorderSide(color: AppConstants.primaryColor.withOpacity(0.4)),
+                                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                                            visualDensity: VisualDensity.compact,
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                          ),
+                                          onPressed: () {
+                                            HapticFeedback.selectionClick();
+                                            _openQueue(context, washers[index].id, name, location, price, durationMinutes);
+                                          },
+                                          icon: const Icon(Icons.event_available_rounded, size: 16),
+                                          label: Text(
+                                            appProvider.translate('จองคิว', 'Reserve'),
+                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
                               ],
                             ),
@@ -421,6 +479,20 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
           ),
         );
       },
+    );
+  }
+
+  void _openQueue(BuildContext context, String id, String name, String loc, int price, int durationMinutes) {
+    Navigator.push(
+      context,
+      smoothRoute(QueueScreen(
+        washerId: id,
+        washerName: name,
+        dormitoryId: widget.dormId,
+        location: loc,
+        price: price,
+        durationMinutes: durationMinutes,
+      )),
     );
   }
 
@@ -512,8 +584,8 @@ class _BusyWasherTimerState extends State<BusyWasherTimer> {
 
 class BusyWasherProgress extends StatefulWidget {
   final Timestamp finishTime;
-  final int totalMinutes;
-  const BusyWasherProgress({super.key, required this.finishTime, required this.totalMinutes});
+  final int totalSeconds;
+  const BusyWasherProgress({super.key, required this.finishTime, required this.totalSeconds});
 
   @override
   State<BusyWasherProgress> createState() => _BusyWasherProgressState();
@@ -535,7 +607,7 @@ class _BusyWasherProgressState extends State<BusyWasherProgress> {
   void _updateProgress() {
     final now = DateTime.now();
     final finish = widget.finishTime.toDate();
-    final totalSeconds = widget.totalMinutes * 60;
+    final totalSeconds = widget.totalSeconds;
     if (totalSeconds <= 0) {
       if (mounted) setState(() => _progress = 1.0);
       return;

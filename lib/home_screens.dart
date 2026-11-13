@@ -8,11 +8,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'dormitory_detail_screen.dart';
+import 'dorm_location.dart';
 import 'topup_screen.dart';
 import 'navbar.dart'; 
 import 'notification_list_screen.dart';
 import 'profile_screen.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
 import 'app_provider.dart';
 import 'wash_screen.dart';
 import 'history_screens.dart';
@@ -155,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   String dormId = data['Dormitory_ID'] ?? '';
                   String washerName = data['Washer_name'] ?? 'Machine';
                   String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
-                  String maxLoad = data['Washer_maxload']?.toString() ?? '10';
+                  String washerTypeId = (data['Washer_Type_ID'] as String?) ?? '';
                   int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
                   Timestamp? finishTimestamp = data['Washer_finish_time'];
                   var washerDuration = data['Washer_duration'] ?? 30;
@@ -213,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           String displayDormName = appProvider.translate('กำลังโหลด...', 'Loading...');
                                           if (dormSnap.hasData && dormSnap.data!.exists) {
                                             var dormData = dormSnap.data!.data() as Map<String, dynamic>;
-                                            displayDormName = dormData['Dromitory_name'] ?? dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุหอพัก', 'Unknown Dorm');
+                                            displayDormName = dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุหอพัก', 'Unknown Dorm');
                                           }
                                           return Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,13 +227,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                               const SizedBox(height: 2),
-                                              Text(
-                                                isOffline
-                                                    ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
-                                                    : '$location · $maxLoad kg',
-                                                style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12.5),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
+                                              FutureBuilder<DocumentSnapshot?>(
+                                                future: washerTypeId.isNotEmpty
+                                                    ? FirebaseFirestore.instance
+                                                        .collection(AppConstants.colWasherType)
+                                                        .doc(washerTypeId)
+                                                        .get()
+                                                    : Future<DocumentSnapshot?>.value(null),
+                                                builder: (context, typeSnap) {
+                                                  String maxLoad = '10';
+                                                  if (typeSnap.hasData && typeSnap.data?.exists == true) {
+                                                    maxLoad = ((typeSnap.data!.data() as Map<String, dynamic>)['Capacity_kg'])?.toString() ?? '10';
+                                                  }
+                                                  return Text(
+                                                    isOffline
+                                                        ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
+                                                        : '$location · $maxLoad kg',
+                                                    style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12.5),
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                  );
+                                                },
                                               ),
                                             ],
                                           );
@@ -540,7 +556,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextButton.styleFrom(
                 foregroundColor: AppConstants.primaryColor,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                textStyle: const TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 14, fontWeight: FontWeight.w600),
               ),
               child: Text(appProvider.translate('ดูทั้งหมด', 'See All')),
             ),
@@ -554,22 +570,29 @@ class _HomeScreenState extends State<HomeScreen> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection(AppConstants.colDormitory).snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return SliverFillRemaining(
+            hasScrollBody: false,
+            child: StateView.error(
+              title: appProvider.translate('โหลดข้อมูลหอพักไม่สำเร็จ', 'Could not load dormitories'),
+              message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
+              retryLabel: appProvider.translate('ลองใหม่', 'Retry'),
+              onRetry: () => setState(() {}),
+            ),
+          );
+        }
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SliverFillRemaining(child: Center(child: CircularProgressIndicator()));
+          return const SliverSkeletonList(item: DormRowSkeleton(), count: 4);
         }
 
         var dorms = snapshot.data?.docs.toList() ?? [];
         if (dorms.isEmpty) {
           return SliverFillRemaining(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.domain_disabled, size: 48, color: Theme.of(context).hintColor.withOpacity(0.4)),
-                  const SizedBox(height: 12),
-                  Text(appProvider.translate('ไม่มีข้อมูลหอพักในขณะนี้', 'No dormitory data'), style: TextStyle(color: Theme.of(context).hintColor, fontSize: 15)),
-                ],
-              ),
+            hasScrollBody: false,
+            child: StateView(
+              icon: Icons.domain_disabled_rounded,
+              title: appProvider.translate('ยังไม่มีหอพักในระบบ', 'No dormitories yet'),
+              message: appProvider.translate('หอพักที่เปิดให้บริการจะแสดงที่นี่', 'Dormitories using the service will appear here'),
             ),
           );
         }
@@ -578,10 +601,12 @@ class _HomeScreenState extends State<HomeScreen> {
           dorms.sort((a, b) {
             var dataA = a.data() as Map<String, dynamic>;
             var dataB = b.data() as Map<String, dynamic>;
-            double latA = double.tryParse(dataA['Dormitory_lat']?.toString() ?? '0') ?? 0;
-            double lngA = double.tryParse(dataA['Dormitory_lng']?.toString() ?? '0') ?? 0;
-            double latB = double.tryParse(dataB['Dormitory_lat']?.toString() ?? '0') ?? 0;
-            double lngB = double.tryParse(dataB['Dormitory_lng']?.toString() ?? '0') ?? 0;
+            final locA = DormLocation.fromDoc(dataA);
+            final locB = DormLocation.fromDoc(dataB);
+            double latA = locA.lat;
+            double lngA = locA.lng;
+            double latB = locB.lat;
+            double lngB = locB.lng;
             double distA = Geolocator.distanceBetween(_currentPosition!.latitude, _currentPosition!.longitude, latA, lngA);
             double distB = Geolocator.distanceBetween(_currentPosition!.latitude, _currentPosition!.longitude, latB, lngB);
             return distA.compareTo(distB);
@@ -597,8 +622,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 String dormName = dormData['Dormitory_name'] ?? appProvider.translate('ไม่ระบุ', 'Unknown');
                 String dormAddress = dormData['Dormitory_address'] ?? appProvider.translate('ไม่มีข้อมูลที่อยู่', 'No address info');
                 String imageUrl = dormData['Dormitory_image_url'] ?? '';
-                double lat = double.tryParse(dormData['Dormitory_lat']?.toString() ?? '0') ?? 0;
-                double lng = double.tryParse(dormData['Dormitory_lng']?.toString() ?? '0') ?? 0;
+                final dormLoc = DormLocation.fromDoc(dormData);
+                double lat = dormLoc.lat;
+                double lng = dormLoc.lng;
 
                 String distanceText = '';
                 if (_currentPosition != null && lat != 0 && lng != 0) {

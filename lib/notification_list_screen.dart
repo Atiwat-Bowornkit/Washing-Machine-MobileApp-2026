@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'app_provider.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
 
 class NotificationListScreen extends StatelessWidget {
   const NotificationListScreen({super.key});
@@ -40,6 +41,8 @@ class NotificationListScreen extends StatelessWidget {
     switch (type) {
       case 'topup': return Icons.account_balance_wallet_outlined;
       case 'wash': return Icons.local_laundry_service_outlined;
+      case 'queue': return Icons.people_alt_outlined;
+      case 'clothes_left': return Icons.checkroom_outlined;
       case 'system': return Icons.campaign_outlined;
       default: return Icons.notifications_none_rounded;
     }
@@ -49,6 +52,8 @@ class NotificationListScreen extends StatelessWidget {
     switch (type) {
       case 'topup': return AppConstants.successColor;
       case 'wash': return AppConstants.primaryColor;
+      case 'queue': return AppConstants.primaryColor;
+      case 'clothes_left': return AppConstants.warningColor;
       case 'system': return AppConstants.warningColor;
       default: return AppConstants.offlineColor;
     }
@@ -99,7 +104,7 @@ class NotificationListScreen extends StatelessWidget {
           .collection(AppConstants.colUser)
           .doc(user.uid)
           .collection(AppConstants.colNotification)
-          .orderBy('timestamp', descending: true)
+          .orderBy('created_at', descending: true)
           .snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
@@ -121,7 +126,7 @@ class NotificationListScreen extends StatelessWidget {
                   onPressed: unreadCount > 0 ? () => _markAllRead(docs) : null,
                   style: TextButton.styleFrom(
                     foregroundColor: AppConstants.primaryColor,
-                    textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    textStyle: const TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                   child: Text(appProvider.translate('อ่านทั้งหมด', 'Mark all read')),
                 ),
@@ -143,34 +148,26 @@ class NotificationListScreen extends StatelessWidget {
     AppProvider appProvider,
   ) {
     if (snapshot.hasError) {
-      return Center(child: Text('${appProvider.translate('เกิดข้อผิดพลาด', 'Error')}: ${snapshot.error}'));
+      debugPrint('Notification stream error: ${snapshot.error}');
+      return StateView.error(
+        title: appProvider.translate('โหลดการแจ้งเตือนไม่สำเร็จ', 'Could not load notifications'),
+        message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
+      );
     }
 
     if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-      return const Center(child: CircularProgressIndicator());
+      return const SkeletonList(item: ListTileSkeleton(), count: 5, spacing: 8);
     }
 
     if (docs.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 60),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.notifications_none_rounded, size: 48, color: Theme.of(context).hintColor.withOpacity(0.4)),
-              const SizedBox(height: 12),
-              Text(
-                appProvider.translate('ยังไม่มีการแจ้งเตือน', 'No notifications yet'),
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                appProvider.translate('การซักผ้าและการเติมเงินจะแสดงที่นี่', 'Washing and top-up updates will appear here'),
-                style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor),
-              ),
-            ],
-          ),
-        ).animate().fadeIn(duration: 300.ms),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 60),
+        child: StateView(
+          icon: Icons.notifications_none_rounded,
+          title: appProvider.translate('ยังไม่มีการแจ้งเตือน', 'No notifications yet'),
+          message: appProvider.translate(
+              'การซักผ้า คิว และการเติมเงินจะแสดงที่นี่', 'Washing, queue and top-up updates will appear here'),
+        ),
       );
     }
 
@@ -179,7 +176,7 @@ class NotificationListScreen extends StatelessWidget {
     String? lastDay;
     for (final doc in docs) {
       final data = doc.data() as Map<String, dynamic>;
-      final day = _dayLabel(data['timestamp'] as Timestamp?, appProvider);
+      final day = _dayLabel(data['created_at'] as Timestamp?, appProvider);
       if (day != lastDay) {
         children.add(_buildDayHeader(context, day, isFirst: lastDay == null, unreadCount: unreadCount, appProvider: appProvider));
         lastDay = day;
@@ -222,8 +219,8 @@ class NotificationListScreen extends StatelessWidget {
     final isUnread = data['is_unread'] == true;
     final color = _getIconColor(type);
     final subtitle = _clean(data['subtitle'] ?? '');
-    final time = data['timestamp'] != null
-        ? _formatTime(data['timestamp'] as Timestamp, appProvider)
+    final time = data['created_at'] != null
+        ? _formatTime(data['created_at'] as Timestamp, appProvider)
         : appProvider.translate('ไม่ระบุเวลา', 'Unknown time');
 
     return Padding(

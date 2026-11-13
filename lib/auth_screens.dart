@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'home_screens.dart';
+import 'constants.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -114,7 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
                   decoration: InputDecoration(
                     labelText: 'email',
-                    labelStyle: const TextStyle(color: Colors.grey),
+                    labelStyle: const TextStyle(fontFamily: AppConstants.fontFamily, color: Colors.grey),
                     prefixIcon: const Icon(Icons.email),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
@@ -130,7 +131,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
                   decoration: InputDecoration(
                     labelText: 'Password',
-                    labelStyle: const TextStyle(color: Colors.grey),
+                    labelStyle: const TextStyle(fontFamily: AppConstants.fontFamily, color: Colors.grey),
                     prefixIcon: const Icon(Icons.lock),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
@@ -279,7 +280,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         backgroundColor: Colors.transparent, 
         elevation: 0,
         iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black),
-        titleTextStyle: TextStyle(color: isDark ? Colors.white : Colors.black, fontSize: 20, fontWeight: FontWeight.bold),
+        titleTextStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: isDark ? Colors.white : Colors.black, fontSize: 20, fontWeight: FontWeight.bold),
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -295,7 +296,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
                   decoration: InputDecoration(
                     labelText: 'Username',
-                    labelStyle: const TextStyle(color: Colors.grey),
+                    labelStyle: const TextStyle(fontFamily: AppConstants.fontFamily, color: Colors.grey),
                     prefixIcon: const Icon(Icons.person),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
@@ -312,7 +313,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
                   decoration: InputDecoration(
                     labelText: 'Email',
-                    labelStyle: const TextStyle(color: Colors.grey),
+                    labelStyle: const TextStyle(fontFamily: AppConstants.fontFamily, color: Colors.grey),
                     prefixIcon: const Icon(Icons.email),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,
@@ -329,7 +330,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
                   decoration: InputDecoration(
                     labelText: 'password',
-                    labelStyle: const TextStyle(color: Colors.grey),
+                    labelStyle: const TextStyle(fontFamily: AppConstants.fontFamily, color: Colors.grey),
                     prefixIcon: const Icon(Icons.lock),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(15)),
                     filled: true,

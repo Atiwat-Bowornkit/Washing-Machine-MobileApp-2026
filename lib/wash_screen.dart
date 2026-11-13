@@ -14,6 +14,9 @@ import 'app_provider.dart';
 import 'notification_service.dart';
 import 'constants.dart';
 import 'animations.dart';
+import 'queue_service.dart';
+import 'queue_screen.dart';
+import 'washer_service.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -90,19 +93,42 @@ class _WashScreenState extends State<WashScreen> {
       
       if (doc.exists && mounted) {
         var data = doc.data() as Map<String, dynamic>;
-        var durationData = data['Washer_duration'] ?? 30;
+        final int durationSeconds = AppConstants.washDurationSeconds(data['Washer_duration']);
         
-        int durationMinutes = 30;
-        if (durationData is num) {
-          durationMinutes = durationData.toInt();
-        } else if (durationData is String) {
-          durationMinutes = int.tryParse(durationData) ?? (double.tryParse(durationData)?.toInt() ?? 30);
+        // Fetch WASHER_BRAND using Washer_Brand_ID
+        String brandName = 'Unknown Brand';
+        final brandId = data['Washer_Brand_ID'] as String?;
+        if (brandId != null && brandId.isNotEmpty) {
+          try {
+            final brandDoc = await FirebaseFirestore.instance
+                .collection(AppConstants.colWasherBrand)
+                .doc(brandId)
+                .get();
+            if (brandDoc.exists) {
+              brandName = (brandDoc.data() as Map<String, dynamic>)['Brand_name']?.toString() ?? brandName;
+            }
+          } catch (_) {}
         }
-        
+
+        // Fetch WASHER_TYPE using Washer_Type_ID
+        String maxLoad = '10.5';
+        final typeId = data['Washer_Type_ID'] as String?;
+        if (typeId != null && typeId.isNotEmpty) {
+          try {
+            final typeDoc = await FirebaseFirestore.instance
+                .collection(AppConstants.colWasherType)
+                .doc(typeId)
+                .get();
+            if (typeDoc.exists) {
+              maxLoad = (typeDoc.data() as Map<String, dynamic>)['Capacity_kg']?.toString() ?? maxLoad;
+            }
+          } catch (_) {}
+        }
+
         setState(() {
-          _totalSeconds = durationMinutes * 60;
-          _brand = data['Washer_brand'] ?? 'LG Smart ThinQ';
-          _maxLoad = data['Washer_maxload']?.toString() ?? '10.5';
+          _totalSeconds = durationSeconds;
+          _brand = brandName;
+          _maxLoad = maxLoad;
           
           if (!_isWashing) {
             _remainingSeconds = _totalSeconds;
@@ -119,6 +145,15 @@ class _WashScreenState extends State<WashScreen> {
     _timer?.cancel();
     _startTimer?.cancel();
     super.dispose();
+  }
+
+  /// "30 นาที" หรือ "10 วินาที" (กรณีตั้งเวลาสั้นไว้ทดสอบ)
+  String _durationLabel(AppProvider appProvider) {
+    if (_totalSeconds < 60) return '$_totalSeconds ${appProvider.translate('วินาที', 'sec')}';
+    final m = _totalSeconds ~/ 60, s = _totalSeconds % 60;
+    return s == 0
+        ? '$m ${appProvider.translate('นาที', 'min')}'
+        : '$m ${appProvider.translate('นาที', 'min')} $s ${appProvider.translate('วินาที', 'sec')}';
   }
 
   String _formatTime(int seconds) {
@@ -175,18 +210,24 @@ class _WashScreenState extends State<WashScreen> {
         }
       }
 
-      int durationMinutes = 30;
-      if (washerDoc.exists) {
-        var durationData = (washerDoc.data() as Map<String, dynamic>)['Washer_duration'];
-        if (durationData is num) {
-          durationMinutes = durationData.toInt();
-        } else if (durationData is String) {
-          durationMinutes = int.tryParse(durationData) ?? (double.tryParse(durationData)?.toInt() ?? 30);
+      // 🚦 QUEUE CHECK: ถ้ามีคิวรออยู่ เฉพาะคิวแรกเท่านั้นที่เริ่มซักได้
+      // (ผ้าค้างในเครื่องไม่ล็อคการใช้งาน — แค่แจ้งเตือน)
+      final queueDocs = await QueueService.fetchQueue(widget.washerId);
+      DocumentReference? myQueueRef;
+      if (queueDocs.isNotEmpty) {
+        if (queueDocs.first.data()['Queue_User_ID'] != currentUser!.uid) {
+          if (mounted) _showQueueRequired(appProvider, queueDocs.length);
+          return;
         }
+        myQueueRef = queueDocs.first.reference;
       }
 
+      // Washer_duration เป็นนาที (ทศนิยมได้ เช่น 0.17 ≈ 10 วินาที สำหรับทดสอบ)
+      final int durationSeconds = AppConstants.washDurationSeconds(
+          washerDoc.exists ? (washerDoc.data() as Map<String, dynamic>)['Washer_duration'] : null);
+
       // Add a 5-second starting delay so the countdown begins after the machine actually starts
-      DateTime finishTime = DateTime.now().add(Duration(minutes: durationMinutes)).add(const Duration(seconds: 5)); 
+      DateTime finishTime = DateTime.now().add(Duration(seconds: durationSeconds)).add(const Duration(seconds: 5)); 
       Timestamp finishTimestamp = Timestamp.fromDate(finishTime);
 
       DocumentReference userRef = FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser!.uid);
@@ -197,25 +238,46 @@ class _WashScreenState extends State<WashScreen> {
         var balanceData = (userSnap.data() as Map<String, dynamic>)['User_balance'] ?? 0;
         int currentBalance = (balanceData is num) ? balanceData.toInt() : (int.tryParse(balanceData.toString()) ?? 0);
 
+        DocumentSnapshot washerSnap = await transaction.get(washerRef);
+        final washerData = (washerSnap.data() as Map<String, dynamic>?) ?? {};
+        // กันสองคนกดเริ่มพร้อมกัน (ถ้าเลยเวลาซักเสร็จแล้วแต่สถานะยังค้าง busy ให้เริ่มได้)
+        final Timestamp? runningUntil = washerData['Washer_finish_time'] as Timestamp?;
+        if (washerData['Washer_status'] == 'busy' &&
+            runningUntil != null &&
+            runningUntil.toDate().isAfter(DateTime.now())) {
+          throw Exception('เครื่องนี้กำลังถูกใช้งานอยู่');
+        }
+
+        DocumentSnapshot? myQueueSnap;
+        if (myQueueRef != null) myQueueSnap = await transaction.get(myQueueRef);
+
         if (currentBalance < widget.price) throw Exception('เงินในวอลเล็ตไม่เพียงพอ');
         
         transaction.update(userRef, {'User_balance': currentBalance - widget.price});
-        
-        transaction.update(washerRef, {
+
+        DocumentReference historyRef = FirebaseFirestore.instance.collection(AppConstants.colUsageHistory).doc();
+
+        final Map<String, dynamic> washerUpdate = {
           'Washer_status': 'busy',               
           'Washer_command': 1,                   
           'Washer_finish_time': finishTimestamp, 
           'Current_User_ID': currentUser!.uid, 
-        });
+          'Current_Usage_ID': historyRef.id, // ESP32 ใช้เขียนสรุปเซนเซอร์ของรอบนี้
+        };
+        // ใช้สิทธิ์คิวแล้ว → ลบคิวของตัวเองออก
+        if (myQueueSnap != null && myQueueSnap.exists) {
+          final queueCount = (washerData['Queue_count'] as num?)?.toInt() ?? 1;
+          transaction.delete(myQueueSnap.reference);
+          washerUpdate['Queue_count'] = queueCount > 0 ? queueCount - 1 : 0;
+        }
+        transaction.update(washerRef, washerUpdate);
 
-        DocumentReference historyRef = FirebaseFirestore.instance.collection(AppConstants.colUsageHistory).doc();
         transaction.set(historyRef, {
           'User_ID': currentUser!.uid,
           'Washer_ID': widget.washerId,
-          'Washer_name': widget.washerName,
           'UsageHistory_price': widget.price,
-          'UsageHistory_timestamp': Timestamp.now(),
-          'UsageHistory_duration': durationMinutes,
+          'created_at': Timestamp.now(),
+          'UsageHistory_duration': double.parse((durationSeconds / 60).toStringAsFixed(2)),
         });
 
         DocumentReference notifyRef = FirebaseFirestore.instance
@@ -226,11 +288,13 @@ class _WashScreenState extends State<WashScreen> {
         transaction.set(notifyRef, {
           'title': 'เริ่มการซักผ้า',
           'subtitle': 'เครื่องซักผ้า ${widget.washerName} เริ่มทำงานแล้ว ระบบได้หักเงินจากวอลเล็ตของท่านจำนวน ฿${widget.price}',
-          'timestamp': Timestamp.now(),
+          'created_at': Timestamp.now(),
           'type': 'wash',
           'is_unread': true,
         });
       });
+
+      if (myQueueRef != null) QueueService.renumber(widget.washerId);
 
       setState(() {
         _isStarting = true;
@@ -249,7 +313,7 @@ class _WashScreenState extends State<WashScreen> {
             timer.cancel();
             _isStarting = false;
             
-            _totalSeconds = durationMinutes * 60;
+            _totalSeconds = durationSeconds;
             _startTicking(finishTime);
           }
         });
@@ -286,6 +350,31 @@ class _WashScreenState extends State<WashScreen> {
         }
       }
     }
+  }
+
+  void _showQueueRequired(AppProvider appProvider, int queueLength) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(appProvider.translate(
+          'เครื่องนี้มีคิวรออยู่ $queueLength คิว กรุณาจองคิวก่อนใช้งาน',
+          'This machine has $queueLength in queue. Please join the queue first.',
+        )),
+        backgroundColor: AppConstants.warningColor,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      ),
+    );
+    Navigator.pushReplacement(
+      context,
+      smoothRoute(QueueScreen(
+        washerId: widget.washerId,
+        washerName: widget.washerName,
+        dormitoryId: widget.dormitoryId,
+        location: widget.location,
+        price: widget.price,
+        durationMinutes: (_totalSeconds / 60).ceil(),
+      )),
+    );
   }
 
   void _showInsufficientBalanceDialog(AppProvider appProvider) {
@@ -347,27 +436,12 @@ class _WashScreenState extends State<WashScreen> {
     );
   }
 
+  /// หมดเวลาซัก → ปิดรอบ (ถ้าเครื่องอื่นปิดให้ไปแล้วจะไม่ทำซ้ำ ป้องกันส่งคำสั่งหยุดซ้ำ)
   Future<void> _stopWashing() async {
-    await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(widget.washerId).update({
-      'Washer_status': 'ready', 
-      'Washer_command': 2, 
-      'Washer_finish_time': FieldValue.delete(), 
-      'Current_User_ID': FieldValue.delete(), 
-    });
-
-    if (currentUser != null) {
-      await FirebaseFirestore.instance
-          .collection(AppConstants.colUser)
-          .doc(currentUser!.uid)
-          .collection(AppConstants.colNotification)
-          .add({
-        'title': 'การซักผ้าเสร็จสิ้น',
-        'subtitle': 'เครื่องซักผ้า ${widget.washerName} ทำงานเสร็จสิ้นแล้ว กรุณารับผ้าของท่านที่เครื่อง',
-        'timestamp': Timestamp.now(),
-        'type': 'wash',
-        'is_unread': true,
-      });
-    }
+    // รอให้เลยช่วงเผื่อเวลาเล็กน้อย ให้ตรงกับเงื่อนไขใน WasherService
+    await Future.delayed(WasherService.grace + const Duration(milliseconds: 500));
+    final userId = await WasherService.finishIfExpired(widget.washerId);
+    if (userId != null) await WasherService.notifyWashDone(userId, widget.washerName);
   }
 
   void _startTicking(DateTime finishAt) {
@@ -586,7 +660,7 @@ class _WashScreenState extends State<WashScreen> {
             style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor),
           ),
           Text(
-            _isWashing ? _formatTime(_remainingSeconds) : '${_totalSeconds ~/ 60}:00',
+            _isWashing ? _formatTime(_remainingSeconds) : _formatTime(_totalSeconds),
             style: TextStyle(
               fontSize: 40,
               fontWeight: FontWeight.w600,
@@ -608,7 +682,7 @@ class _WashScreenState extends State<WashScreen> {
                 ),
                 const Spacer(),
                 Text(
-                  '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}',
+                  _durationLabel(appProvider),
                   style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
                 ),
               ],
@@ -650,7 +724,7 @@ class _WashScreenState extends State<WashScreen> {
           divider(),
           cell(appProvider.translate('ความจุ', 'Capacity'), '$_maxLoad kg'),
           divider(),
-          cell(appProvider.translate('เวลา', 'Duration'), '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}'),
+          cell(appProvider.translate('เวลา', 'Duration'), _durationLabel(appProvider)),
         ],
       ),
     );
@@ -808,6 +882,8 @@ class _WashScreenState extends State<WashScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      // ให้ sheet สูงตามเนื้อหา (ค่าเริ่มต้นจำกัด ~56% ของจอ ทำให้ปุ่มล้น)
+      isScrollControlled: true,
       builder: (sheetContext) {
         Widget row(String label, String value, {bool emphasize = false, Color? color}) {
           return Padding(
@@ -836,7 +912,8 @@ class _WashScreenState extends State<WashScreen> {
             color: Theme.of(sheetContext).scaffoldBackgroundColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
-          child: Column(
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
@@ -871,7 +948,7 @@ class _WashScreenState extends State<WashScreen> {
                       children: [
                         row(appProvider.translate('เครื่อง', 'Machine'), widget.washerName),
                         row(appProvider.translate('ตำแหน่ง', 'Location'), widget.location),
-                        row(appProvider.translate('เวลาซัก', 'Duration'), '${_totalSeconds ~/ 60} ${appProvider.translate('นาที', 'min')}'),
+                        row(appProvider.translate('เวลาซัก', 'Duration'), _durationLabel(appProvider)),
                         const Divider(height: 20),
                         row(appProvider.translate('ยอดเงินในวอลเล็ต', 'Wallet balance'), balance != null ? '฿$balance' : '-'),
                         row(
@@ -910,6 +987,7 @@ class _WashScreenState extends State<WashScreen> {
                 ],
               ),
             ],
+          ),
           ),
         );
       },

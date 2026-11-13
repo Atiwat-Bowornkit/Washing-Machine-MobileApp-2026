@@ -1,64 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; 
 import 'package:provider/provider.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_stripe/flutter_stripe.dart'; 
-import 'package:google_fonts/google_fonts.dart'; 
-import 'firebase_options.dart'; 
-import 'auth_gate.dart';
-import 'notification_service.dart';
+import 'splash_screen.dart';
 import 'app_provider.dart';
 import 'constants.dart';
 
-void main() async {
+/// เริ่มวาดหน้าจอทันที แล้วค่อยโหลด Firebase / Supabase / Stripe / แจ้งเตือน
+/// ระหว่างแสดงหน้า Loading (ดู SplashScreen + AppInitializer)
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (e) {
-    debugPrint("⚠️ Warning: Could not load .env file: $e");
-  }
-
-  // Stripe Configuration
-  final stripeKey = dotenv.get('STRIPE_PUBLISHABLE_KEY', fallback: '');
-  if (stripeKey.isNotEmpty) {
-    Stripe.publishableKey = stripeKey;
-    try {
-      await Stripe.instance.applySettings();
-    } catch (e) {
-      debugPrint("❌ Stripe settings error: $e");
-    }
-  }
-
-  // Supabase Initialization
-  try {
-    await Supabase.initialize(
-      url: dotenv.get('SUPABASE_URL', fallback: 'https://wiihkergvpvdjchiiklm.supabase.co'),       
-      anonKey: dotenv.get('SUPABASE_ANON_KEY', fallback: ''), 
-    );
-  } catch (e) {
-    debugPrint("❌ Supabase Init Error: $e");
-  }
-
-  // Firebase Initialization
-  try {
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(
-        options: DefaultFirebaseOptions.currentPlatform,
-      );
-    }
-  } catch (e) {
-    debugPrint("⚠️ Firebase Init Error: $e");
-  }
-
-  // Notification Service
-  try {
-    await NotificationService().init(); 
-  } catch (e) {
-    debugPrint("❌ Notification Init Error: $e");
-  }
-
   runApp(
     ChangeNotifierProvider(
       create: (_) => AppProvider(),
@@ -80,7 +29,7 @@ class SmartWasherApp extends StatelessWidget {
           themeMode: appProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
           theme: _buildTheme(Brightness.light),
           darkTheme: _buildTheme(Brightness.dark),
-          home: const AuthGate(),
+          home: const SplashScreen(),
         );
       },
     );
@@ -91,10 +40,12 @@ ThemeData _buildTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   final surface = isDark ? AppConstants.darkSurfaceColor : AppConstants.surfaceColor;
   final border = isDark ? AppConstants.borderDark : AppConstants.borderLight;
-  final base = ThemeData(brightness: brightness, useMaterial3: true);
+  // fontFamily ที่ ThemeData → ทุก TextTheme / component ใช้ฟอนต์เดียวกัน
+  final base = ThemeData(brightness: brightness, useMaterial3: true, fontFamily: AppConstants.fontFamily);
   final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.buttonRadius));
   const buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
-  const buttonText = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
+  // ต้องใส่ fontFamily เอง: textStyle ของปุ่มแทนที่ค่า default ทั้งก้อน (ไม่สืบทอดจาก theme)
+  const buttonText = TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 15, fontWeight: FontWeight.w600);
 
   return base.copyWith(
     colorScheme: ColorScheme.fromSeed(
@@ -106,7 +57,6 @@ ThemeData _buildTheme(Brightness brightness) {
     scaffoldBackgroundColor: isDark ? AppConstants.darkBackgroundColor : AppConstants.backgroundColor,
     cardColor: surface,
     dividerColor: border,
-    textTheme: GoogleFonts.ibmPlexSansThaiTextTheme(base.textTheme),
     splashFactory: InkSparkle.splashFactory,
     cardTheme: CardThemeData(
       elevation: 0,
@@ -123,7 +73,8 @@ ThemeData _buildTheme(Brightness brightness) {
       scrolledUnderElevation: 0,
       backgroundColor: Colors.transparent,
       centerTitle: true,
-      titleTextStyle: GoogleFonts.ibmPlexSansThai(
+      titleTextStyle: TextStyle(
+        fontFamily: AppConstants.fontFamily,
         fontSize: 17,
         fontWeight: FontWeight.w600,
         color: isDark ? Colors.white : AppConstants.ink,

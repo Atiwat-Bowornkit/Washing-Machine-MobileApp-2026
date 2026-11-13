@@ -10,6 +10,7 @@ import 'wash_screen.dart';
 import 'navbar.dart';
 import 'app_provider.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
 import 'animations.dart';
 import 'package:flutter/services.dart';
 
@@ -91,7 +92,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
             .where('Current_User_ID', isEqualTo: currentUser?.uid)
             .snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 25),
+              child: Shimmer(child: SkeletonBox(height: 120, radius: 28)),
+            );
+          }
 
           if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
             return Container(
@@ -135,7 +141,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               String dormId = data['Dormitory_ID'] ?? ''; 
               String washerName = data['Washer_name'] ?? 'Machine';
               String location = data['Washer_location'] ?? appProvider.translate('ไม่ระบุตำแหน่ง', 'Unknown location');
-              String maxLoad = data['Washer_maxload']?.toString() ?? '10';
+              String washerTypeId = (data['Washer_Type_ID'] as String?) ?? '';
               int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
               Timestamp? finishTimestamp = data['Washer_finish_time'];
               var washerDuration = data['Washer_duration'] ?? 30;
@@ -265,11 +271,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                                 const Icon(Icons.location_on, color: Colors.white60, size: 12),
                                                 const SizedBox(width: 4),
                                                 Expanded(
-                                                  child: Text(
-                                                    '$location • $maxLoad kg',
-                                                    style: const TextStyle(color: Colors.white60, fontSize: 11),
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
+                                                  child: FutureBuilder<DocumentSnapshot?>(
+                                                    future: washerTypeId.isNotEmpty
+                                                        ? FirebaseFirestore.instance
+                                                            .collection(AppConstants.colWasherType)
+                                                            .doc(washerTypeId)
+                                                            .get()
+                                                        : Future<DocumentSnapshot?>.value(null),
+                                                    builder: (context, typeSnap) {
+                                                      String maxLoad = '10';
+                                                      if (typeSnap.hasData && typeSnap.data?.exists == true) {
+                                                        maxLoad = ((typeSnap.data!.data() as Map<String, dynamic>)['Capacity_kg'])?.toString() ?? '10';
+                                                      }
+                                                      return Text(
+                                                        '$location • $maxLoad kg',
+                                                        style: const TextStyle(color: Colors.white60, fontSize: 11),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      );
+                                                    },
                                                   ),
                                                 ),
                                               ],
@@ -457,7 +477,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           builder: (context, topupSnap) {
             final waiting = usageSnap.connectionState == ConnectionState.waiting || topupSnap.connectionState == ConnectionState.waiting;
             if (waiting && !usageSnap.hasData && !topupSnap.hasData) {
-              return const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())));
+              return const SliverSkeletonList(item: ListTileSkeleton(), count: 5, spacing: 8, padding: EdgeInsets.fromLTRB(20, 8, 20, 20));
             }
 
             // รวมประวัติซักผ้าและเติมเงินเป็นรายการเดียว เรียงจากใหม่ไปเก่า
@@ -483,15 +503,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 hasScrollBody: false,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 40),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.receipt_long_outlined, size: 48, color: Theme.of(context).hintColor.withOpacity(0.4)),
-                        const SizedBox(height: 12),
-                        Text(message, style: TextStyle(color: Theme.of(context).hintColor)),
-                      ],
-                    ),
+                  child: StateView(
+                    icon: Icons.receipt_long_outlined,
+                    title: message,
+                    message: appProvider.translate(
+                        'ประวัติจะแสดงที่นี่หลังจากคุณซักผ้าหรือเติมเงิน', 'Your washes and top-ups will appear here'),
                   ),
                 ),
               );
@@ -618,7 +634,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   void _showTopupDetail(BuildContext context, Map<String, dynamic> data, String docId, AppProvider appProvider) {
-    Timestamp? timestamp = data['Topup_timestamp'];
+    Timestamp? timestamp = data['created_at'];
     String fullDate = timestamp != null ? DateFormat('dd MMMM yyyy, HH:mm:ss').format(timestamp.toDate()) : '-';
 
     showModalBottomSheet(
@@ -676,7 +692,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   void _showHistoryDetail(BuildContext context, Map<String, dynamic> data, String docId, AppProvider appProvider) {
-    Timestamp? timestamp = data['UsageHistory_timestamp'];
+    Timestamp? timestamp = data['created_at'];
     String washerId = data['Washer_ID'] ?? '';
     String fullDate = '';
     if (timestamp != null) {
@@ -917,14 +933,7 @@ class _LiveWashingProgressState extends State<LiveWashingProgress> {
     final now = DateTime.now();
     final finish = widget.finishTimestamp.toDate();
     
-    int durationMin = 30;
-    if (widget.durationMinutes is num) {
-      durationMin = widget.durationMinutes.toInt();
-    } else {
-      durationMin = int.tryParse(widget.durationMinutes?.toString() ?? '30') ?? 30;
-    }
-
-    final totalMillis = durationMin * 60 * 1000;
+    final totalMillis = AppConstants.washDurationSeconds(widget.durationMinutes) * 1000;
     if (totalMillis <= 0) {
       if (mounted) setState(() => _progress = 1.0);
       return;
@@ -969,12 +978,12 @@ class _HistoryEntry {
 
   factory _HistoryEntry.usage(QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    return _HistoryEntry._(doc.id, data, false, data['UsageHistory_timestamp'] as Timestamp?, _toInt(data['UsageHistory_price']));
+    return _HistoryEntry._(doc.id, data, false, data['created_at'] as Timestamp?, _toInt(data['UsageHistory_price']));
   }
 
   factory _HistoryEntry.topup(QueryDocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    return _HistoryEntry._(doc.id, data, true, data['Topup_timestamp'] as Timestamp?, _toInt(data['Topup_amount']));
+    return _HistoryEntry._(doc.id, data, true, data['created_at'] as Timestamp?, _toInt(data['Topup_amount']));
   }
 
   static int _toInt(dynamic v) => v is num ? v.toInt() : (int.tryParse(v?.toString() ?? '') ?? 0);

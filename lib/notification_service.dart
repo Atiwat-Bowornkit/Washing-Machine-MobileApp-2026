@@ -71,6 +71,19 @@ class NotificationService {
     );
   }
 
+  // แสดงแจ้งเตือนทันที (ใช้กับ push ที่เข้ามาขณะเปิดแอปอยู่)
+  Future<void> showNow(String title, String body) async {
+    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'high_importance_channel',
+      'High Importance Notifications',
+      importance: Importance.max,
+      priority: Priority.max,
+      icon: 'app_icon',
+    );
+    final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
+    await _notifications.show(id, title, body, const NotificationDetails(android: androidDetails));
+  }
+
   // ฟังก์ชันล้างแจ้งเตือนทั้งหมด (ใช้ตอน Logout)
   Future<void> cancelAllNotifications() async {
     await _notifications.cancelAll();

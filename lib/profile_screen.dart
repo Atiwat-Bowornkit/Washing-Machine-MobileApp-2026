@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'notification_service.dart';
+import 'push_service.dart';
 import 'edit_profile_screen.dart'; 
 import 'history_screens.dart';
 import 'animations.dart';
@@ -14,6 +15,7 @@ import 'help_center_screen.dart';
 import 'auth_gate.dart';
 import 'navbar.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
 import 'app_provider.dart';
 import 'app_drawer.dart';
 import 'topup_screen.dart';
@@ -36,6 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       // 🧹 ล้างแจ้งเตือนทั้งหมดในเครื่องก่อนออกจากระบบ
       await NotificationService().cancelAllNotifications();
+      await PushService.clearToken();
       // 🚪 ออกจากระบบ
       await FirebaseAuth.instance.signOut();
       
@@ -65,7 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const AppLoadingView();
           }
 
           String userName = appProvider.translate('ผู้ใช้ทั่วไป', 'General User');
@@ -209,7 +212,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                textStyle: const TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 13.5, fontWeight: FontWeight.w600),
               ),
               child: Text(appProvider.translate('แก้ไข', 'Edit')),
             ),
