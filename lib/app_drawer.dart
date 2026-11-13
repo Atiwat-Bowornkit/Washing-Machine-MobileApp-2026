@@ -14,6 +14,7 @@ import 'history_screens.dart';
 import 'map_screen.dart';
 import 'notification_list_screen.dart';
 import 'notification_service.dart';
+import 'push_service.dart';
 import 'profile_screen.dart';
 import 'scan_screen.dart';
 import 'settings_screen.dart';
@@ -140,6 +141,7 @@ class AppDrawer extends StatelessWidget {
     final navigator = Navigator.of(context, rootNavigator: true);
     try {
       await NotificationService().cancelAllNotifications();
+      await PushService.clearToken();
       await FirebaseAuth.instance.signOut();
       navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => const AuthGate()),

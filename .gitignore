@@ -46,3 +46,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# ESP32 credentials
+esp32/**/secrets.h
+Hardware Code/**/secrets.h
+
+# Firestore migration
+tools/firestore_migration/node_modules/
+tools/firestore_migration/serviceAccountKey.json
+tools/firestore_migration/backup-*.json

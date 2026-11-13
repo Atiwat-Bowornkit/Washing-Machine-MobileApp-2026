@@ -1,0 +1,252 @@
+Collection: ADMIN
+{
+  "Admin_ID": "string",
+  "Admin_name": "string",
+  "Admin_tel": "string",
+  "Admin_email": "string",
+  "Admin_address": "string",
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+Collection: OWNER
+{
+  "Owner_ID": "string",
+  "Owner_name": "string",
+  "Owner_email": "string",
+  "Owner_tel": "string",
+  "Owner_address": "string",
+  "FCM_token": "string",             // FCM token ของ Dashboard/อุปกรณ์เจ้าของหอ (ถ้ามี) ESP32 ใช้ส่ง push
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+
+  Subcollection: NOTIFICATION        // แจ้งเตือนสำหรับเจ้าของหอ (แสดงบน Dashboard)
+  {                                  // ESP32 เขียนเมื่อมีผ้าค้างในเครื่องหลังซักเสร็จ
+    "Notification_ID": "string",
+    "title": "string",
+    "subtitle": "string",
+    "type": "string",                // "clothes_left"
+    "Washer_ID": "string",
+    "Dormitory_ID": "string",
+    "is_unread": "boolean",
+    "created_at": "timestamp"
+  }
+}
+
+Collection: DORMITORY
+{
+  "Dormitory_ID": "string",
+  "Dormitory_name": "string",
+  "Dormitory_address": "string",
+  "Dormitory_location": {           // Map object {"lat": number, "lng": number}
+    "lat": "number",
+    "lng": "number"
+  },
+  "Dormitory_image_url": "string",
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+Collection: OWNER_SHIP
+{
+  "Ownership_ID": "string",
+  "Owner_ID": "string",
+  "Dormitory_ID": "string",
+  "share_percentage": "number",
+  "role": "string",
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+Collection: WASHER_TYPE
+{
+  "Washer_Type_ID": "string",
+  "Type_name": "string",
+  "Capacity_kg": "number",          // ความจุโหลดสูงสุด (กก.)
+  "Default_price": "number",
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+Collection: WASHER_BRAND
+{
+  "Washer_Brand_ID": "string",
+  "Brand_name": "string",           // ชื่อแบรนด์เครื่องซักผ้า
+  "Warranty_months": "number",
+  "Service_contact": "string",
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+Collection: WASHER
+{
+  "Washer_ID": "string",
+  "Washer_name": "string",          // ชื่อแสดงผล เช่น "Machine 1"
+  "Washer_number": "string",
+  "Washer_price": "number",
+  "Washer_duration": "number",      // ระยะเวลาซักต่อรอบ (นาที)
+  "Washer_status": "string",        // "ready" | "busy" | "maintenance" | "offline"
+  "Washer_command": "string",       // คำสั่งส่งไปยัง ESP32
+  "Washer_location": "string",      // ตำแหน่งเครื่องภายในหอ เช่น "ชั้น 1"
+  "Dormitory_ID": "string",
+  "Washer_Type_ID": "string",       // อ้างอิง WASHER_TYPE สำหรับ Capacity_kg
+  "Washer_Brand_ID": "string",      // อ้างอิง WASHER_BRAND สำหรับ Brand_name
+  "Washer_finish_time": "timestamp",   // เวลาคาดว่าซักเสร็จ (set เมื่อเริ่มซัก)
+  "Current_User_ID": "string",         // User_ID ที่กำลังใช้งานอยู่ในขณะนี้
+  "Current_Usage_ID": "string",        // UsageHistory_ID ของรอบซักปัจจุบัน (แอปเขียนตอนเริ่มซัก)
+                                       // ESP32 ใช้เขียนสรุป sensor ลง USAGE_HISTORY เมื่อจบรอบ
+  "Washer_last_seen": "timestamp",     // เวลาที่ ESP32 ส่ง heartbeat ล่าสุด (ใช้ตรวจ offline)
+  "Queue_count": "number",             // จำนวนคิวปัจจุบัน (0–5) สำหรับแสดง UI
+  "Clothes_detected": "boolean",       // สถานะผ้าในเครื่อง (mirror จาก load cell หลังซักเสร็จ)
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+
+  Subcollection: QUEUE                 // คิวรอใช้งานเครื่องนี้ (สูงสุด 5 คิว)
+                                       // เก็บเฉพาะคิวที่ยังมีผล (0 waiting / 1 active) เท่านั้น
+                                       // เมื่อ ยกเลิก / หมดเวลา / เริ่มซักแล้ว → ลบ doc ออกทันที
+                                       //   และลด Queue_count + เรียง Queue_position ใหม่
+                                       // ลำดับคิวจริงเรียงตาม Queue_created_at (มาก่อนได้ก่อน)
+  {
+    "Queue_ID": "string",
+    "Queue_User_ID": "string",         // User_ID ที่จองคิว
+    "Queue_position": "number",        // ลำดับคิว 1–5
+    "Queue_status": "number",          // 0 | 1 | 2 | 3
+                                       //   0 = waiting   กำลังรอคิว
+                                       //   1 = active    ถึงคิวแล้ว กำลังนับ 10 นาที
+                                       //   2 = expired   ไม่เข้าใช้งานภายใน 10 นาที ถูกลบออก
+                                       //   3 = cancelled ยกเลิกคิวด้วยตนเอง
+    "Queue_created_at": "timestamp",   // เวลาที่จองคิว
+    "Queue_turn_started_at": "timestamp",  // เวลาที่สถานะเปลี่ยนเป็น 1 (active) เริ่มนับ 10 นาที
+                                           // null ถ้ายังเป็น 0 (waiting)
+    "Queue_expires_at": "timestamp"    // Queue_turn_started_at + 10 นาที
+                                       // null ถ้ายังเป็น 0 (waiting)
+  }
+}
+
+Collection: USER
+{
+  "User_ID": "string",
+  "User_name": "string",
+  "User_email": "string",
+  "User_phone": "string",
+  "User_balance": "number",
+  "User_image_url": "string",
+  "FCM_token": "string",             // FCM device token สำหรับส่ง push notification
+                                     // อัปเดตทุกครั้งที่ user เปิด app
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+
+  Subcollection: NOTIFICATION
+  {
+    "Notification_ID": "string",
+    "title": "string",
+    "subtitle": "string",
+    "detail": "string",
+    "type": "string",                // "wash" | "topup" | "queue" | "clothes_left" | "system"
+    "Washer_ID": "string",           // (ถ้ามี) เครื่องที่เกี่ยวข้อง — ESP32 ใส่ให้
+    "Dormitory_ID": "string",        // (ถ้ามี)
+    "is_unread": "boolean",
+    "created_at": "timestamp",
+    "updated_at": "timestamp"
+  }
+}
+
+Collection: TOPUP_HISTORY
+{
+  "Topup_ID": "string",
+  "User_ID": "string",
+  "Topup_amount": "number",
+  "Topup_status": "string",
+  "Topup_method": "string",
+  "Reference_ID": "string",          // เลขอ้างอิงรายการ (แสดงในหน้ารายละเอียดประวัติ)
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+Collection: USAGE_HISTORY
+{
+  "UsageHistory_ID": "string",
+  "User_ID": "string",
+  "Washer_ID": "string",
+  "UsageHistory_price": "number",
+  "UsageHistory_duration": "number", // ระยะเวลาซักจริง (นาที)
+  "total_water_L": "number",         // ปริมาณน้ำที่ใช้ทั้งรอบ (ลิตร) จาก YF-S201
+  "avg_current_A": "number",         // กระแสเฉลี่ยตลอดรอบซัก (แอมแปร์) จาก ACS712
+  "peak_current_A": "number",        // กระแสสูงสุดในรอบซัก (แอมแปร์)
+  "energy_Wh": "number",             // พลังงานไฟฟ้าทั้งรอบ (วัตต์-ชั่วโมง) = Σ(220V × I × เวลา)
+  "weight_before_kg": "number",      // น้ำหนักผ้าก่อนซัก (กก.) จาก load cell
+  "weight_after_kg": "number",       // น้ำหนักผ้าหลังซัก (กก.) ผ้าเปียกหนักกว่า
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+Collection: REPORT
+{
+  "Report_ID": "string",
+  "User_ID": "string",
+  "Washer_ID": "string",
+  "Dormitory_ID": "string",
+  "Report_name": "string",
+  "Report_detail": "string",
+  "Report_status": "string",
+  "created_at": "timestamp",
+  "updated_at": "timestamp"
+}
+
+// ============================================================
+// Firebase Realtime Database (RTDB)
+// ใช้สำหรับ sensor real-time เท่านั้น เพราะ write ถี่มาก (ทุก 1 วินาที)
+// ไม่ใช้ Firestore สำหรับส่วนนี้เพื่อประหยัด write quota
+// ============================================================
+// RTDB Structure:
+// washers/
+//   {Washer_ID}/
+//     current/
+//       value_A: number          ← ค่ากระแสไฟปัจจุบัน (แอมแปร์) จาก ACS712-30A
+//       power_W: number          ← กำลังไฟ = 220V × value_A (วัตต์)
+//       is_running: boolean      ← true ถ้า value_A > threshold (เครื่องกำลังทำงาน)
+//       updated_at: string       ← ISO timestamp
+//     water_flow/
+//       flow_rate_Lpm: number    ← อัตราการไหลปัจจุบัน (ลิตร/นาที) จาก YF-S201
+//       total_volume_L: number   ← ปริมาตรน้ำสะสมในรอบนี้ (ลิตร) reset เมื่อเริ่มรอบใหม่
+//       updated_at: string
+//     load_cell/
+//       weight_kg: number        ← น้ำหนักรวมจาก 4 load cell (กก.) จาก HX711
+//       has_clothes: boolean     ← true ถ้า weight_kg > 0.3 kg (มีผ้าอยู่ในเครื่อง)
+//       updated_at: string
+// ============================================================
+
+// ============================================================
+// กติกาการทำงานของ QUEUE (ESP32 เป็นผู้ควบคุม)
+// 1. จองคิวได้ทุกเมื่อ (สูงสุด 5 คิว) รวมถึงตอนเครื่องว่าง
+//    - เครื่องว่าง + ไม่มีคิว + ไม่มีผ้าค้าง = จองเครื่องล่วงหน้า → Queue_status = 1 (active) ทันที
+//      และต้องมาเริ่มซักภายใน 10 นาที (แอปตั้ง Queue_expires_at ตอนจอง)
+// 2. ซักเสร็จ → ESP32 ตรวจ load cell
+//    - มีผ้าค้าง → Clothes_detected = true และแจ้งเตือน: เจ้าของผ้า, เจ้าของหอ, คิวถัดไป
+//    - เอาผ้าออกแล้ว → คิวแรกเปลี่ยน Queue_status 0 → 1 (active) และเริ่มนับ 10 นาที
+// 3. ผ้าค้างไม่ล็อคเครื่อง: คิวแรกเริ่มซักได้ทันทีแม้ผ้ายังอยู่ (มีแค่คำเตือน)
+// 4. คิว active (1) ไม่เริ่มซักภายใน 10 นาที → ลบคิว แจ้งเตือน แล้วคิวถัดไปขึ้นมาแทน
+// 5. ถ้าผ้าค้างนานเกิน CLOTHES_WAIT_TIMEOUT (ค่าเริ่มต้น 15 นาที) ESP32 จะเริ่มนับ 10 นาที
+//    ให้คิวแรกอยู่ดี เพื่อไม่ให้คิวค้างตลอดไป (ตั้งเป็น 0 ใน firmware เพื่อปิด)
+// 6. คนที่ไม่ได้อยู่คิวแรก เริ่มซักไม่ได้ขณะมีคิวรออยู่
+// ============================================================
+
+// ============================================================
+// Firestore: SENSOR_HISTORY (subcollection ใต้ WASHER)
+// ESP32 aggregate ทุก 1 นาที แล้วเขียน doc ใหม่ (ขณะซัก / ช่วงหลังซักที่ยังมีผ้า)
+// ช่วงเครื่องว่างจะเขียนทุก 15 นาทีเพื่อประหยัดโควตา Firestore (free tier 20,000 writes/วัน)
+// ใช้สำหรับแสดงกราฟบน Dashboard ของ Admin และ Owner
+// ============================================================
+// WASHER/{Washer_ID}/SENSOR_HISTORY/{docId}
+// {
+//   "recorded_at": "timestamp",      ← เวลาที่บันทึก (ต้นนาที)
+//   "avg_current_A": "number",       ← ค่าเฉลี่ยกระแสใน 1 นาที
+//   "peak_current_A": "number",      ← ค่าสูงสุดกระแสใน 1 นาที
+//   "energy_Wh": "number",           ← พลังงานไฟฟ้าที่ใช้ในช่วงนั้น (วัตต์-ชั่วโมง)
+//   "water_volume_L": "number",      ← ปริมาตรน้ำสะสมในนาทีนั้น
+//   "weight_kg": "number",           ← น้ำหนักผ้า ณ เวลาที่บันทึก
+//   "has_clothes": "boolean",        ← สถานะมีผ้าหรือไม่
+//   "is_running": "boolean",         ← อยู่ระหว่างรอบซักหรือไม่
+//   "Dormitory_ID": "string"         ← ใช้ query รวมทุกเครื่องของหอ (collectionGroup) บน Dashboard
+// }
+// ============================================================

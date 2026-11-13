@@ -272,7 +272,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hintText,
-        labelStyle: TextStyle(color: Theme.of(context).hintColor),
+        labelStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: Theme.of(context).hintColor),
         prefixIcon: Icon(icon, color: AppConstants.primaryColor),
         filled: true,
         fillColor: Theme.of(context).cardColor,

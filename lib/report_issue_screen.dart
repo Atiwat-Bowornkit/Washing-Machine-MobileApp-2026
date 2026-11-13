@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
 import 'app_provider.dart';
 import 'animations.dart';
 
@@ -31,13 +32,11 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   bool _isLoading = false;
 
   String? _selectedWasherId;
-  String? _selectedWasherName;
 
   @override
   void initState() {
     super.initState();
     _selectedWasherId = widget.washerId;
-    _selectedWasherName = widget.washerName;
   }
 
   Future<void> _submitReport(AppProvider appProvider) async {
@@ -62,12 +61,11 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       await FirebaseFirestore.instance.collection(AppConstants.colReport).add({
         'Dormitory_ID': widget.dormitoryId,
         'Washer_ID': _selectedWasherId,
-        'Washer_Name': _selectedWasherName,
         'User_ID': user?.uid ?? 'anonymous',
         'Report_name': _titleController.text.trim(),
         'Report_detail': _detailController.text.trim(),
         'Report_status': 'pending',
-        'Report_timestamp': FieldValue.serverTimestamp(),
+        'created_at': FieldValue.serverTimestamp(),
       });
 
       if (mounted) {
@@ -310,7 +308,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox(height: 52, child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+              return const SizedBox(height: 52, child: Center(child: AppLoader(size: 28)));
             }
 
             var washers = snapshot.data?.docs ?? [];
@@ -335,12 +333,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
               }).toList(),
               onChanged: (val) {
                 if (val != null) {
-                  var doc = washers.firstWhere((d) => d.id == val);
-                  var data = doc.data() as Map<String, dynamic>;
-                  setState(() {
-                    _selectedWasherId = val;
-                    _selectedWasherName = data['Washer_name'] ?? 'Machine';
-                  });
+                  setState(() => _selectedWasherId = val);
                 }
               },
             );
@@ -379,7 +372,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: Theme.of(context).hintColor.withOpacity(0.7), fontSize: 14.5),
-        counterStyle: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+        counterStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: Theme.of(context).hintColor, fontSize: 12),
       ),
     );
   }

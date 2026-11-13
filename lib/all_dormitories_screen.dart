@@ -7,6 +7,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'animations.dart';
 import 'app_provider.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
+import 'dorm_location.dart';
 import 'dormitory_detail_screen.dart';
 
 class AllDormitoriesScreen extends StatefulWidget {
@@ -68,8 +70,16 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance.collection(AppConstants.colDormitory).snapshots(),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return StateView.error(
+            title: appProvider.translate('โหลดข้อมูลหอพักไม่สำเร็จ', 'Could not load dormitories'),
+            message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
+            retryLabel: appProvider.translate('ลองใหม่', 'Retry'),
+            onRetry: () => setState(() {}),
+          );
+        }
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const SkeletonList(item: DormCardSkeleton(), count: 3, spacing: 12);
         }
 
         var dorms = snapshot.data?.docs ?? [];
@@ -81,37 +91,36 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
         }).toList();
 
         if (filteredDorms.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.search_off_rounded, size: 48, color: Theme.of(context).hintColor.withOpacity(0.4)),
-                const SizedBox(height: 16),
-                Text(
-                  appProvider.translate('ไม่พบหอพักที่คุณค้นหา', 'No dormitories found'),
-                  style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color, fontSize: 16),
-                ),
-              ],
-            ),
-          );
+          return _searchQuery.isNotEmpty
+              ? StateView(
+                  icon: Icons.search_off_rounded,
+                  title: appProvider.translate('ไม่พบหอพักที่คุณค้นหา', 'No dormitories found'),
+                  message: appProvider.translate('ลองค้นหาด้วยชื่ออื่นอีกครั้ง', 'Try a different name'),
+                )
+              : StateView(
+                  icon: Icons.domain_disabled_rounded,
+                  title: appProvider.translate('ยังไม่มีหอพักในระบบ', 'No dormitories yet'),
+                  message: appProvider.translate('หอพักที่เปิดให้บริการจะแสดงที่นี่', 'Dormitories using the service will appear here'),
+                );
         }
 
-        // เรียงตามระยะทางถ้ามีข้อมูลตำแหน่ง
         if (widget.currentPosition != null) {
           filteredDorms.sort((a, b) {
             var dataA = a.data() as Map<String, dynamic>;
             var dataB = b.data() as Map<String, dynamic>;
+            final locA = DormLocation.fromDoc(dataA);
+            final locB = DormLocation.fromDoc(dataB);
             double distA = Geolocator.distanceBetween(
               widget.currentPosition!.latitude, 
               widget.currentPosition!.longitude, 
-              double.tryParse(dataA['Dormitory_lat']?.toString() ?? '0') ?? 0, 
-              double.tryParse(dataA['Dormitory_lng']?.toString() ?? '0') ?? 0
+              locA.lat,
+              locA.lng
             );
             double distB = Geolocator.distanceBetween(
-              widget.currentPosition!.latitude, 
-              widget.currentPosition!.longitude, 
-              double.tryParse(dataB['Dormitory_lat']?.toString() ?? '0') ?? 0, 
-              double.tryParse(dataB['Dormitory_lng']?.toString() ?? '0') ?? 0
+              widget.currentPosition!.latitude,
+              widget.currentPosition!.longitude,
+              locB.lat,
+              locB.lng
             );
             return distA.compareTo(distB);
           });
@@ -125,8 +134,9 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
             String dormId = filteredDorms[index].id;
             String dormName = dormData['Dormitory_name'] ?? 'Unknown';
             String imageUrl = dormData['Dormitory_image_url'] ?? '';
-            double lat = double.tryParse(dormData['Dormitory_lat']?.toString() ?? '0') ?? 0;
-            double lng = double.tryParse(dormData['Dormitory_lng']?.toString() ?? '0') ?? 0;
+            final dormLoc = DormLocation.fromDoc(dormData);
+            double lat = dormLoc.lat;
+            double lng = dormLoc.lng;
 
             String distanceText = '';
             if (widget.currentPosition != null && lat != 0 && lng != 0) {

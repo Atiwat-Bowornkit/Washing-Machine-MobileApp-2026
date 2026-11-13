@@ -4,12 +4,12 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'app_provider.dart';
 import 'constants.dart';
+import 'ui_kit.dart';
+import 'sensor_service.dart';
 
-/// ตรวจสอบว่ายังมีผ้าอยู่ในเครื่องผ่านเซนเซอร์ Load Cell
-/// Firestore fields บน WASHER:
-///   Load_cell_weight (grams, num)
-///   Load_cell_empty_threshold (grams, optional)
-///   Load_cell_updated_at (Timestamp)
+/// ตรวจสอบว่ายังมีผ้าอยู่ในเครื่อง + ค่าเซนเซอร์สด
+/// - Realtime Database: washers/{Washer_ID}/{current, water_flow, load_cell} (ESP32 เขียนทุก 1 วินาที)
+/// - Firestore WASHER: Washer_status, Washer_finish_time
 class LaundrySensorScreen extends StatelessWidget {
   final String washerId;
   final String washerName;
@@ -54,36 +54,40 @@ class LaundrySensorScreen extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection(AppConstants.colWasher)
-            .doc(washerId)
-            .snapshots(),
+      body: _StreamsHolder(
+        washerId: washerId,
+        builder: (context, washerStream, sensorStream) => StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: washerStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppConstants.primaryColor),
-            );
+            return const AppLoadingView();
           }
 
           final data = snapshot.data?.data() ?? {};
-          final weightGrams = _asDouble(data['Load_cell_weight']);
-          final threshold = _asDouble(data['Load_cell_empty_threshold']) ??
-              AppConstants.loadCellEmptyThresholdGrams;
-          final updatedAt = data['Load_cell_updated_at'] as Timestamp?;
           final washStatus = data['Washer_status']?.toString() ?? 'ready';
           final finishTime = data['Washer_finish_time'] as Timestamp?;
-          final hasSensorData = data.containsKey('Load_cell_weight');
 
-          final hasLaundry = hasSensorData && weightGrams != null && weightGrams >= threshold;
+          return StreamBuilder<LiveSensorData>(
+            stream: sensorStream,
+            builder: (context, sensorSnap) {
+          final sensor = sensorSnap.data ?? LiveSensorData.empty;
+          final hasSensorData = sensor.hasData && !sensor.isStale;
+          final weightGrams = sensor.weightKg != null ? sensor.weightKg! * 1000 : null;
+          const threshold = AppConstants.loadCellEmptyThresholdGrams;
+          final updatedAt = sensor.updatedAt;
+
+          final hasLoadData = hasSensorData && sensor.hasLoadCell;
+          final hasLaundry = hasLoadData && sensor.hasClothes;
           final washFinished = washStatus != 'busy' ||
               (finishTime != null && DateTime.now().isAfter(finishTime.toDate()));
           final forgottenLaundry = hasLaundry && washFinished && washStatus != 'maintenance';
 
           final sensorState = !hasSensorData
               ? _SensorUiState.noData
-              : (hasLaundry
+              : !hasLoadData
+                  ? _SensorUiState.noLoadCell
+                  : (hasLaundry
                   ? (forgottenLaundry
                       ? _SensorUiState.leftBehind
                       : _SensorUiState.occupied)
@@ -106,10 +110,12 @@ class LaundrySensorScreen extends StatelessWidget {
                 appProvider: appProvider,
                 weightGrams: weightGrams,
                 threshold: threshold,
-                hasSensorData: hasSensorData,
+                hasSensorData: hasLoadData,
                 updatedAt: updatedAt,
                 isDark: isDark,
               ),
+              const SizedBox(height: 16),
+              _buildLiveSensorsCard(context, appProvider, sensor, hasSensorData),
               const SizedBox(height: 16),
               _buildMachineMeta(appProvider, washStatus, finishTime, isDark),
               const SizedBox(height: 16),
@@ -122,15 +128,67 @@ class LaundrySensorScreen extends StatelessWidget {
               _buildHowItWorks(appProvider, isDark),
             ],
           );
+            },
+          );
         },
-      ),
+      )),
     );
   }
 
-  static double? _asDouble(dynamic v) {
-    if (v == null) return null;
-    if (v is num) return v.toDouble();
-    return double.tryParse(v.toString());
+  Widget _buildLiveSensorsCard(
+    BuildContext context,
+    AppProvider appProvider,
+    LiveSensorData sensor,
+    bool hasSensorData,
+  ) {
+    String fmt(double? v, int digits, String unit) =>
+        hasSensorData && v != null ? '${v.toStringAsFixed(digits)} $unit' : '—';
+
+    Widget tile(IconData icon, String label, String value, String note) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: AppConstants.primaryColor, size: 22),
+              const SizedBox(height: 8),
+              Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+              const SizedBox(height: 2),
+              Text(value, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 2),
+              Text(note, style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        tile(
+          Icons.bolt_rounded,
+          appProvider.translate('กระแสไฟ', 'Current'),
+          fmt(sensor.currentA, 2, 'A'),
+          hasSensorData && sensor.isRunning
+              ? appProvider.translate('มอเตอร์ทำงาน', 'Running')
+              : appProvider.translate('ไม่ทำงาน', 'Idle'),
+        ),
+        const SizedBox(width: 12),
+        tile(
+          Icons.water_drop_outlined,
+          appProvider.translate('อัตราน้ำไหล', 'Water flow'),
+          fmt(sensor.flowRateLpm, 1, 'L/min'),
+          appProvider.translate('รอบนี้ ${fmt(sensor.totalVolumeL, 1, 'L')}',
+              'This cycle ${fmt(sensor.totalVolumeL, 1, 'L')}'),
+        ),
+      ],
+    );
   }
 
   Widget _buildHeroStatus({
@@ -171,6 +229,15 @@ class LaundrySensorScreen extends StatelessWidget {
         subtitle = appProvider.translate(
           'ซักเสร็จแล้วแต่ยังมีผ้าอยู่ในถัง กรุณานำออก',
           'Cycle finished but laundry is still in the drum',
+        );
+        break;
+      case _SensorUiState.noLoadCell:
+        color = AppConstants.offlineColor;
+        icon = Icons.scale_outlined;
+        title = appProvider.translate('ยังไม่ได้ติดตั้งเซนเซอร์น้ำหนัก', 'Weight sensor not installed');
+        subtitle = appProvider.translate(
+          'ตรวจผ้าในเครื่องยังไม่ได้ แต่ค่ากระแสไฟและน้ำด้านล่างแสดงตามปกติ',
+          'Laundry detection is unavailable, but current and water flow still work',
         );
         break;
       case _SensorUiState.noData:
@@ -263,7 +330,7 @@ class LaundrySensorScreen extends StatelessWidget {
     required double? weightGrams,
     required double threshold,
     required bool hasSensorData,
-    required Timestamp? updatedAt,
+    required DateTime? updatedAt,
     required bool isDark,
   }) {
     final kg = hasSensorData && weightGrams != null ? weightGrams / 1000 : null;
@@ -310,8 +377,8 @@ class LaundrySensorScreen extends StatelessWidget {
                     Text(
                       updatedAt != null
                           ? appProvider.translate(
-                              'อัปเดต ${DateFormat('HH:mm:ss · d/M').format(updatedAt.toDate())}',
-                              'Updated ${DateFormat('HH:mm:ss · d/M').format(updatedAt.toDate())}',
+                              'อัปเดต ${DateFormat('HH:mm:ss · d/M').format(updatedAt)}',
+                              'Updated ${DateFormat('HH:mm:ss · d/M').format(updatedAt)}',
                             )
                           : appProvider.translate('ยังไม่เคยอัปเดต', 'Never updated'),
                       style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
@@ -436,8 +503,8 @@ class LaundrySensorScreen extends StatelessWidget {
           Expanded(
             child: Text(
               appProvider.translate(
-                'ผู้ใช้คนถัดไปไม่ควรเริ่มซักจนกว่าน้ำหนักจะต่ำกว่าเกณฑ์ว่าง',
-                'Next user should not start until weight drops below the empty threshold',
+                'ระบบแจ้งเตือนเจ้าของผ้า เจ้าของหอ และคิวถัดไปแล้ว — คิวถัดไปยังเริ่มซักได้ตามปกติ',
+                'Owner, dorm owner and next in queue were notified — the next user can still start',
               ),
               style: const TextStyle(
                 fontSize: 13,
@@ -474,8 +541,8 @@ class LaundrySensorScreen extends StatelessWidget {
         Icons.refresh_rounded,
         appProvider.translate('รีเฟรชอัตโนมัติ', 'Live updates'),
         appProvider.translate(
-          'ค่าจะอัปเดตเมื่ออุปกรณ์ส่งข้อมูลเข้า Firestore',
-          'Values update when the device writes to Firestore',
+          'ESP32 ส่งค่าเซนเซอร์เข้า Realtime Database ทุก 1 วินาที',
+          'ESP32 sends sensor values to Realtime Database every second',
         ),
       ),
     ];
@@ -526,8 +593,8 @@ class LaundrySensorScreen extends StatelessWidget {
   Widget _buildHowItWorks(AppProvider appProvider, bool isDark) {
     return Text(
       appProvider.translate(
-        'หมายเหตุ: ฟิลด์ Load_cell_weight (กรัม) และ Load_cell_updated_at ควรถูกเขียนจากเฟิร์มแวร์ ESP32',
-        'Note: ESP32 firmware should write Load_cell_weight (grams) and Load_cell_updated_at',
+        'ข้อมูลจาก ESP32: ACS712 (กระแสไฟ) · YF-S201 (น้ำ) · Load cell 4 ตัว + HX711 (น้ำหนัก)',
+        'From ESP32: ACS712 (current) · YF-S201 (water) · 4 load cells + HX711 (weight)',
       ),
       style: TextStyle(
         fontSize: 11,
@@ -539,7 +606,7 @@ class LaundrySensorScreen extends StatelessWidget {
   }
 }
 
-enum _SensorUiState { empty, occupied, leftBehind, noData }
+enum _SensorUiState { empty, occupied, leftBehind, noData, noLoadCell }
 
 class _DrumVisual extends StatelessWidget {
   final double fill;
@@ -575,4 +642,30 @@ class _DrumVisual extends StatelessWidget {
       ),
     );
   }
+}
+
+/// สร้าง stream ครั้งเดียวต่อหน้าจอ (กันการ subscribe ใหม่ทุกครั้งที่ rebuild)
+class _StreamsHolder extends StatefulWidget {
+  final String washerId;
+  final Widget Function(
+    BuildContext context,
+    Stream<DocumentSnapshot<Map<String, dynamic>>> washerStream,
+    Stream<LiveSensorData> sensorStream,
+  ) builder;
+
+  const _StreamsHolder({required this.washerId, required this.builder});
+
+  @override
+  State<_StreamsHolder> createState() => _StreamsHolderState();
+}
+
+class _StreamsHolderState extends State<_StreamsHolder> {
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _washerStream = FirebaseFirestore.instance
+      .collection(AppConstants.colWasher)
+      .doc(widget.washerId)
+      .snapshots();
+  late final Stream<LiveSensorData> _sensorStream = SensorService.watch(widget.washerId);
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _washerStream, _sensorStream);
 }

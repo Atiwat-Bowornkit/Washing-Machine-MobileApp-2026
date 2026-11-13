@@ -1,0 +1,12 @@
+{
+  "name": "sakphajao-firestore-migration",
+  "private": true,
+  "description": "อัปเดตข้อมูลใน Firestore ให้ตรงกับ Firebase_Structure",
+  "scripts": {
+    "dry-run": "node migrate.js",
+    "apply": "node migrate.js --apply"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0"
+  }
+}

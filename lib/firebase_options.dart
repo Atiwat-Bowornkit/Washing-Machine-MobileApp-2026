@@ -43,12 +43,13 @@ class DefaultFirebaseOptions {
 
   // หมายเหตุ: สำหรับ Android/iOS ผมใช้ค่า API Key และ Project ID ชุดเดียวกันกับ Web ให้ก่อนชั่วคราวนะครับ
 
+  // ให้ตรงกับ android/app/google-services.json (โปรเจกต์ washing-machine-web ที่ Android ใช้งานจริง)
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAum8eHsbLFx-nz41Sjv-vtILXV4TYa-P4',
-    appId: '1:771852042578:android:2ac56df45b7d1b5a127a8b',
-    messagingSenderId: '771852042578',
-    projectId: 'test-connect-flutter-6723e',
-    storageBucket: 'test-connect-flutter-6723e.firebasestorage.app',
+    apiKey: 'AIzaSyDqYJPedZguAKoUwxl7KOXIUWiliQ67TlU',
+    appId: '1:460283264347:android:b2ecb2b36ba867a0eb2e7e',
+    messagingSenderId: '460283264347',
+    projectId: 'washing-machine-web',
+    storageBucket: 'washing-machine-web.firebasestorage.app',
   );
 
   // ถ้าคุณรันแอปบนมือถือ Android แล้วค้าง แนะนำให้รันคำสั่ง `flutterfire configure` ใน Terminal เพื่อดึงค่า appId ของ Android มาให้ครบถ้วนครับ

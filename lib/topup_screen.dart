@@ -51,7 +51,7 @@ class _TopupScreenState extends State<TopupScreen> {
       final docRef = await FirebaseFirestore.instance.collection('TOPUP_HISTORY').add({
         'User_ID': currentUser!.uid,
         'Topup_amount': _selectedAmount,
-        'Topup_timestamp': Timestamp.now(),
+        'created_at': Timestamp.now(),
         'Topup_status': 'pending', 
         'Topup_method': 'QR PromptPay',
         'Reference_ID': DateTime.now().millisecondsSinceEpoch.toString(),
@@ -294,7 +294,7 @@ class _TopupScreenState extends State<TopupScreen> {
         transaction.set(notifyRef, {
           'title': 'เติมเงินสำเร็จ',
           'subtitle': 'ระบบได้เพิ่มยอดเงินจำนวน ฿$_selectedAmount เข้าสู่วอลเล็ตของท่านเรียบร้อยแล้ว',
-          'timestamp': Timestamp.now(),
+          'created_at': Timestamp.now(),
           'type': 'topup',
           'is_unread': true,
         });
