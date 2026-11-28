@@ -24,12 +24,12 @@ class WasherService {
       return await FirebaseFirestore.instance.runTransaction<String?>((tx) async {
         final snap = await tx.get(ref);
         final data = snap.data();
-        if (data == null || data['Washer_status'] != 'busy') return null;
+        if (data == null || AppConstants.washerStatusOf(data['Washer_status']) != AppConstants.washerBusy) return null;
         final finish = data['Washer_finish_time'] as Timestamp?;
         if (finish == null || DateTime.now().isBefore(finish.toDate().add(grace))) return null;
 
         tx.update(ref, {
-          'Washer_status': 'ready',
+          'Washer_status': AppConstants.washerReady,
           'Washer_command': 2, // ESP32: หยุด/จบรอบ
           'Washer_finish_time': FieldValue.delete(),
           'Current_User_ID': FieldValue.delete(),

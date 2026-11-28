@@ -56,7 +56,7 @@ class AppProvider extends ChangeNotifier {
 
       _washerSubscription = FirebaseFirestore.instance
           .collection(AppConstants.colWasher)
-          .where('Washer_status', isEqualTo: 'busy')
+          .where('Washer_status', whereIn: AppConstants.washerBusyValues)
           .snapshots()
           .listen(
         (snapshot) {

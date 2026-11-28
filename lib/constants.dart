@@ -18,7 +18,13 @@ class AppConstants {
 
   // Load cell: weight (grams) at or above this means laundry is present
   // ต้องตรงกับ CLOTHES_ON_KG ในเฟิร์มแวร์ ESP32 (0.30 kg)
-  static const double loadCellEmptyThresholdGrams = 300;
+  static const double loadCellEmptyThresholdGrams = 30; // ค่าเริ่มต้น — ใช้ค่าจริงจาก ESP32 (load_cell/threshold_g) ถ้ามี
+
+  /// น้ำหนักแบบอ่านง่าย: < 1 kg แสดงเป็นกรัม (ถุงเท้า 1 ข้าง ≈ 35 g)
+  static String weightLabel(double kg, {bool thai = true}) {
+    if (kg < 1) return '${(kg * 1000).round()} ${thai ? 'กรัม' : 'g'}';
+    return '${kg.toStringAsFixed(1)} ${thai ? 'กก.' : 'kg'}';
+  }
 
   // Realtime Database (ค่าเซนเซอร์จาก ESP32 ที่ path: washers/{Washer_ID})
   // Firebase Console → Realtime Database → คัดลอก URL มาใส่ (ต้องตรงกับ FIREBASE_DATABASE_URL ใน ESP32)
@@ -26,11 +32,68 @@ class AppConstants {
       'https://washing-machine-web-default-rtdb.asia-southeast1.firebasedatabase.app';
   static const String rtdbWashers = 'washers';
 
+  // ============================================================
+  // โหมดสาธิต (Demo mode) — ย่อเวลาทั้งหมดให้สาธิตจบในไม่กี่นาที
+  // ⚠️ ต้องตรงกับ DEMO_MODE ในเฟิร์มแวร์ ESP32 · ปิด (false) ก่อนใช้งานจริง
+  // ============================================================
+  static const bool demoMode = true;
+
   // Queue
   static const int maxQueuePerWasher = 5;
-  static const int queueTurnMinutes = 10;
+
+  /// เวลามาเริ่มซักเมื่อถึงคิว (จริง 10 นาที · สาธิต 1 นาที)
+  static Duration get queueTurn => demoMode ? const Duration(minutes: 1) : const Duration(minutes: 10);
+  static int get queueTurnMinutes => queueTurn.inMinutes;
+
+  /// เวลาให้เอาผ้าออกหลังซักเสร็จ ก่อนเริ่มนับเวลาให้คิวถัดไป (จริง 5 นาที · สาธิต 30 วินาที)
+  static Duration get clothesRemoveGrace => demoMode ? const Duration(seconds: 30) : const Duration(minutes: 5);
+
+  /// แจ้งเตือนล่วงหน้า "อีก ... จะถึงคิว / จะซักเสร็จ" (จริง 10 นาที · สาธิต 30 วินาที)
+  static Duration get notifyAhead => demoMode ? const Duration(seconds: 30) : const Duration(minutes: 10);
+
+  // จำกัดการใช้งานต่อเนื่อง (ดู usage_limit.dart) — ต้องตรงกับ ESP32
+  /// ซักต่อเนื่องได้ไม่เกิน (จริง 5 ชม. · สาธิต 3 นาที)
+  static Duration get maxContinuous => demoMode ? const Duration(minutes: 3) : const Duration(hours: 5);
+
+  /// พักเครื่อง / ว่างติดกันเท่านี้ = เริ่มนับใหม่ (จริง 30 นาที · สาธิต 1 นาที)
+  static Duration get rest => demoMode ? const Duration(minutes: 1) : const Duration(minutes: 30);
+
+  /// แสดงระยะเวลาเป็นข้อความสั้น เช่น "5 ชม." "30 นาที" "45 วินาที"
+  static String durationLabel(Duration d, {bool thai = true}) {
+    if (d.inSeconds < 60) return thai ? '${d.inSeconds} วินาที' : '${d.inSeconds} sec';
+    if (d.inMinutes < 60 || d.inMinutes % 60 != 0) return thai ? '${d.inMinutes} นาที' : '${d.inMinutes} min';
+    return thai ? '${d.inHours} ชม.' : '${d.inHours} h';
+  }
 
   // QUEUE.Queue_status (number)
+  // ---- Washer_status (number) ----
+  // 0 ว่าง · 1 กำลังซัก · 2 ปิดปรับปรุง · 3 ขาดการเชื่อมต่อ
+  static const int washerReady = 0;
+  static const int washerBusy = 1;
+  static const int washerMaintenance = 2;
+  static const int washerOffline = 3;
+
+  /// แปลง Washer_status เป็นตัวเลข — รับได้ทั้ง 1, "1" และค่าเก่า "busy" (ช่วงย้ายข้อมูล / WebApp เขียน string)
+  static int washerStatusOf(dynamic value) {
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final n = int.tryParse(value.trim());
+      if (n != null) return n;
+      switch (value.trim()) {
+        case 'busy':
+          return washerBusy;
+        case 'maintenance':
+          return washerMaintenance;
+        case 'offline':
+          return washerOffline;
+      }
+    }
+    return washerReady;
+  }
+
+  /// ค่าที่หมายถึง "กำลังซัก" ทุกแบบ — ใช้กับ query whereIn
+  static const List<Object> washerBusyValues = [washerBusy, '1', 'busy'];
+
   static const int queueWaiting = 0;
   static const int queueActive = 1;
   static const int queueExpired = 2;

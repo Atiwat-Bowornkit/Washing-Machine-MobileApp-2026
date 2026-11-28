@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -12,6 +13,8 @@ import 'wash_screen.dart';
 import 'queue_screen.dart';
 import 'report_issue_screen.dart';
 import 'constants.dart';
+import 'usage_limit.dart';
+import 'dorm_booking_ui.dart';
 import 'ui_kit.dart';
 import 'app_provider.dart';
 
@@ -218,17 +221,24 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
-              (context, index) {
+              (context, i) {
+                // ช่องแรก = การ์ดจองคิวระดับหอ (ระบบเลือกเครื่องให้)
+                if (i == 0) {
+                  return DormBookingCard(dormId: widget.dormId, dormName: widget.dormName, washers: washers)
+                      .animate()
+                      .fadeIn(duration: 400.ms);
+                }
+                final index = i - 1;
                 var data = washers[index].data() as Map<String, dynamic>;
                 String name = data['Washer_name'] ?? 'Machine';
-                String status = data['Washer_status'] ?? 'ready';
+                int status = AppConstants.washerStatusOf(data['Washer_status']);
                 int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
                 String location = data['Washer_location'] ?? widget.dormName;
                 String washerTypeId = (data['Washer_Type_ID'] as String?) ?? '';
 
-                bool isBusy = status == 'busy';
-                bool isMaintenance = status == 'maintenance';
-                bool isExplicitOffline = status == 'offline';
+                bool isBusy = status == AppConstants.washerBusy;
+                bool isMaintenance = status == AppConstants.washerMaintenance;
+                bool isExplicitOffline = status == AppConstants.washerOffline;
                 Timestamp? finishTime = data['Washer_finish_time'];
                 Timestamp? lastSeen = data['Washer_last_seen'];
 
@@ -248,7 +258,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                 if (isBusy && !isOffline && !isMaintenance && finishTime != null) {
                   if (DateTime.now().isAfter(finishTime.toDate())) {
                     isBusy = false;
-                    status = 'ready';
+                    status = AppConstants.washerReady;
                     // ไม่ต้องสั่งลบใน Database เพราะ Backend จัดการแล้ว
                   }
                 }
@@ -281,8 +291,20 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                         : (isBusy
                             ? appProvider.translate('กำลังทำงาน', 'In Use')
                             : appProvider.translate('พร้อมใช้งาน', 'Ready')));
+                // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่ในเครื่อง
                 if (!isMaintenance && !isOffline && !isBusy && clothesDetected) {
-                  statusLabel += appProvider.translate(' · มีผ้าค้าง', ' · Laundry left');
+                  statusLabel += appProvider.translate(' · มีผ้าอยู่ในเครื่อง', ' · Laundry inside');
+                  statusColor = AppConstants.warningColor;
+                  statusIcon = Icons.checkroom_rounded;
+                }
+                // ☕ ใช้งานต่อเนื่องครบกำหนด → เครื่องพัก (lib/usage_limit.dart)
+                final DateTime? restUntil =
+                    (!isMaintenance && !isOffline && !isBusy) ? UsageLimit.restingUntil(data, DateTime.now()) : null;
+                if (restUntil != null) {
+                  final at = DateFormat('HH:mm').format(restUntil);
+                  statusLabel = appProvider.translate('พักเครื่อง · ถึง $at น.', 'Resting · until $at');
+                  statusColor = const Color(0xFF8D6E63);
+                  statusIcon = Icons.coffee_rounded;
                 }
                 final isUnavailable = isMaintenance || isOffline;
 
@@ -329,7 +351,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                         final washerUserId = data['Current_User_ID'];
                       
                         // เครื่องถูกใช้งานโดยคนอื่น หรือมีคิวรออยู่ → ไปหน้าคิว (ดูคิว / จองคิว / เริ่มซักเมื่อถึงคิว)
-                        if ((isBusy && washerUserId != currentUid) || (!isBusy && queueCount > 0)) {
+                        if ((isBusy && washerUserId != currentUid) || (!isBusy && queueCount > 0) || restUntil != null) {
                           HapticFeedback.selectionClick();
                           _openQueue(context, washers[index].id, name, location, price, durationMinutes);
                           return;
@@ -425,7 +447,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                                   const SizedBox(height: 12),
                                   BusyWasherProgress(finishTime: finishTime, totalSeconds: durationSeconds),
                                 ],
-                                // 📅 จองคิว / จองเครื่องล่วงหน้า (ได้ทุกสถานะ ยกเว้นปิดปรับปรุง/ออฟไลน์)
+                                // 👥 จำนวนคิวของเครื่องนี้ (จองได้ที่การ์ด "จองคิวซักผ้า" ด้านบน)
                                 if (!isUnavailable) ...[
                                   const SizedBox(height: 10),
                                   Row(
@@ -440,28 +462,6 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                                             : appProvider.translate('ยังไม่มีคิว', 'No queue'),
                                         style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
                                       ),
-                                      const Spacer(),
-                                      SizedBox(
-                                        height: 32,
-                                        child: OutlinedButton.icon(
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: AppConstants.primaryColor,
-                                            side: BorderSide(color: AppConstants.primaryColor.withOpacity(0.4)),
-                                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                                            visualDensity: VisualDensity.compact,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                          ),
-                                          onPressed: () {
-                                            HapticFeedback.selectionClick();
-                                            _openQueue(context, washers[index].id, name, location, price, durationMinutes);
-                                          },
-                                          icon: const Icon(Icons.event_available_rounded, size: 16),
-                                          label: Text(
-                                            appProvider.translate('จองคิว', 'Reserve'),
-                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                                          ),
-                                        ),
-                                      ),
                                     ],
                                   ),
                                 ],
@@ -474,7 +474,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                   ),
                 ).animate().fadeIn(duration: 400.ms, delay: (index.clamp(0, 8) * 60).ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic);
               },
-              childCount: washers.length,
+              childCount: washers.length + 1,
             ),
           ),
         );
@@ -496,7 +496,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
     );
   }
 
-  void _navigateToWash(BuildContext context, String id, String name, String loc, int price, String status, dynamic finishTime) {
+  void _navigateToWash(BuildContext context, String id, String name, String loc, int price, int status, dynamic finishTime) {
     Navigator.push(
       context,
       smoothRoute(

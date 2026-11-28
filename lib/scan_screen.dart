@@ -29,7 +29,7 @@ class _ScanScreenState extends State<ScanScreen> {
         var data = doc.data() as Map<String, dynamic>;
         
         // 🚀 MAINTENANCE CHECK
-        if (data['Washer_status'] == 'maintenance') {
+        if (AppConstants.washerStatusOf(data['Washer_status']) == AppConstants.washerMaintenance) {
           _showError(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง ไม่สามารถใช้งานได้', 'This machine is under maintenance and cannot be used'));
           return;
         }
@@ -54,7 +54,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 washerName: data['Washer_name'] ?? 'Machine',
                 location: data['Washer_location'] ?? '',
                 price: int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40,
-                initialStatus: data['Washer_status'] ?? 'ready',
+                initialStatus: AppConstants.washerStatusOf(data['Washer_status']),
                 initialFinishTime: data['Washer_finish_time'],
               ),
             ),

@@ -1,1 +1,29 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"test-connect-flutter-6723e","appId":"1:771852042578:android:2ac56df45b7d1b5a127a8b","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"test-connect-flutter-6723e","configurations":{"android":"1:771852042578:android:2ac56df45b7d1b5a127a8b","ios":"1:771852042578:ios:35feb5b8b81df7ed127a8b","macos":"1:771852042578:ios:35feb5b8b81df7ed127a8b","web":"1:771852042578:web:d70b1c8a2e6d0aa5127a8b","windows":"1:771852042578:web:03dd6fc7edb79898127a8b"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "washing-machine-web",
+          "appId": "1:460283264347:android:b2ecb2b36ba867a0eb2e7e",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "washing-machine-web",
+          "configurations": {
+            "android": "1:460283264347:android:b2ecb2b36ba867a0eb2e7e",
+            "web": "1:460283264347:web:c76917385f60dcf0eb2e7e"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "database": "(default)",
+    "rules": "firestore.rules"
+  },
+  "database": {
+    "rules": "database.rules.json"
+  }
+}

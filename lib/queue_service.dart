@@ -5,7 +5,7 @@ import 'constants.dart';
 
 /// ข้อผิดพลาดของระบบคิว (code ใช้เลือกข้อความแสดงผล)
 class QueueException implements Exception {
-  final String code; // already_in_queue | queue_full | not_your_turn | busy
+  final String code; // not_your_turn | busy
   QueueException(this.code);
   @override
   String toString() => 'QueueException($code)';
@@ -55,56 +55,43 @@ class QueueService {
   static Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> watchQueue(String washerId) =>
       queueRef(washerId).snapshots().map((s) => sortQueue(s.docs));
 
-  /// จองคิว (สูงสุด 5 คิวต่อเครื่อง) — Queue_count บน WASHER ใช้กันการจองเกินพร้อมกัน
-  ///
-  /// ถ้าเครื่องว่าง ไม่มีคิว และไม่มีผ้าค้าง = "จองเครื่องล่วงหน้า"
-  /// คิวจะเป็น active ทันทีและต้องมาเริ่มซักภายใน 10 นาที (ESP32 เป็นผู้ยกเลิกเมื่อหมดเวลา)
-  /// คืนค่า true เมื่อเป็นการจองแบบเริ่มนับเวลาทันที
-  static Future<bool> join(String washerId, String uid) async {
-    final existing = await queueRef(washerId).where('Queue_User_ID', isEqualTo: uid).limit(1).get();
-    if (existing.docs.isNotEmpty) throw QueueException('already_in_queue');
+  // การจองคิวย้ายไปที่ DormBookingService.book() (จองที่หอเท่านั้น ระบบเลือกเครื่องให้)
 
-    final newRef = queueRef(washerId).doc();
-    return _db.runTransaction<bool>((tx) async {
-      final washer = await tx.get(washerRef(washerId));
-      final data = washer.data() ?? {};
-      final count = (data['Queue_count'] as num?)?.toInt() ?? 0;
-      if (count >= AppConstants.maxQueuePerWasher) throw QueueException('queue_full');
-
-      final status = data['Washer_status'];
-      final finish = data['Washer_finish_time'] as Timestamp?;
-      final busy = status == 'busy' && (finish == null || finish.toDate().isAfter(DateTime.now()));
-      final clothesInside = data['Clothes_detected'] == true;
-      final startNow = count == 0 && !busy && !clothesInside && status != 'maintenance';
-
-      final now = DateTime.now();
-      tx.set(newRef, {
-        'Queue_ID': newRef.id,
-        'Queue_User_ID': uid,
-        'Queue_position': count + 1,
-        'Queue_status': startNow ? AppConstants.queueActive : AppConstants.queueWaiting,
-        'Queue_created_at': FieldValue.serverTimestamp(),
-        'Queue_turn_started_at': startNow ? Timestamp.fromDate(now) : null,
-        'Queue_expires_at': startNow
-            ? Timestamp.fromDate(now.add(const Duration(minutes: AppConstants.queueTurnMinutes)))
-            : null,
-      });
-      tx.update(washerRef(washerId), {'Queue_count': count + 1});
-      return startNow;
-    });
-  }
-
-  /// ยกเลิกคิวของตัวเอง
+  /// ยกเลิกคิวของตัวเอง + ลบออกจาก USER.Active_queues
   static Future<void> leave(String washerId, String queueDocId) async {
     await _db.runTransaction((tx) async {
       final washer = await tx.get(washerRef(washerId));
       final mine = await tx.get(queueRef(washerId).doc(queueDocId));
       if (!mine.exists) return;
+      final uid = mine.data()?['Queue_User_ID'] as String?;
       final count = (washer.data()?['Queue_count'] as num?)?.toInt() ?? 1;
       tx.delete(mine.reference);
       tx.update(washerRef(washerId), {'Queue_count': count > 0 ? count - 1 : 0});
+      if (uid != null && uid.isNotEmpty) {
+        tx.update(_db.collection(AppConstants.colUser).doc(uid), {'Active_queues.$washerId': FieldValue.delete()});
+      }
     });
     await renumber(washerId);
+  }
+
+  /// ยกเลิกทุกคิวของผู้ใช้ (ถ้าระบุ [dormId] = เฉพาะหอนั้น)
+  static Future<int> leaveAll(String uid, {String? dormId}) async {
+    final user = await _db.collection(AppConstants.colUser).doc(uid).get();
+    final active = (user.data()?['Active_queues'] as Map<String, dynamic>?) ?? const {};
+    var n = 0;
+    for (final e in active.entries) {
+      final v = (e.value as Map<String, dynamic>?) ?? const {};
+      if (dormId != null && v['Dorm_ID'] != dormId) continue;
+      final mine = await queueRef(e.key).doc(uid).get();
+      if (mine.exists) {
+        await leave(e.key, uid);
+        n++;
+      } else {
+        // รายการค้าง (คิวไม่มีแล้ว) → ล้างออก
+        await _db.collection(AppConstants.colUser).doc(uid).update({'Active_queues.${e.key}': FieldValue.delete()});
+      }
+    }
+    return n;
   }
 
   /// เรียง Queue_position ใหม่ให้ต่อเนื่อง 1..n (best-effort — ESP32 ก็ซิงค์ซ้ำอีกชั้น)

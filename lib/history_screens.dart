@@ -88,7 +88,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       child: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection(AppConstants.colWasher)
-            .where('Washer_status', isEqualTo: 'busy')
+            // กรองสถานะในแอป (Washer_status อาจเป็น 1 / "1" / "busy" ช่วงย้ายข้อมูล) — query ฟิลด์เดียว ไม่ต้องสร้าง index
             .where('Current_User_ID', isEqualTo: currentUser?.uid)
             .snapshots(),
         builder: (context, snapshot) {
@@ -99,7 +99,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
             );
           }
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          final busyDocs = (snapshot.data?.docs ?? const [])
+              .where((d) => AppConstants.washerStatusOf((d.data() as Map<String, dynamic>?)?['Washer_status']) == AppConstants.washerBusy)
+              .toList();
+          if (busyDocs.isEmpty) {
             return Container(
               margin: const EdgeInsets.symmetric(horizontal: 25),
               padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
@@ -128,7 +131,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             );
           }
 
-          final activeMachines = snapshot.data!.docs;
+          final activeMachines = busyDocs;
 
           return ListView.builder(
             shrinkWrap: true,
@@ -170,7 +173,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           washerName: washerName,
                           location: location,
                           price: price,
-                          initialStatus: 'busy',
+                          initialStatus: AppConstants.washerBusy,
                           initialFinishTime: finishTimestamp, 
                         ),
                       ),

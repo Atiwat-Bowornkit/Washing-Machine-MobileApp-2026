@@ -55,3 +55,7 @@ Hardware Code/**/secrets.h
 tools/firestore_migration/node_modules/
 tools/firestore_migration/serviceAccountKey.json
 tools/firestore_migration/backup-*.json
+tools/firestore_migration/audit-report.json
+
+# Backups
+*.bak

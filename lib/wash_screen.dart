@@ -13,10 +13,12 @@ import 'topup_screen.dart';
 import 'app_provider.dart';
 import 'notification_service.dart';
 import 'constants.dart';
+import 'clothes_inside_banner.dart';
 import 'animations.dart';
 import 'queue_service.dart';
 import 'queue_screen.dart';
 import 'washer_service.dart';
+import 'usage_limit.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -24,7 +26,7 @@ class WashScreen extends StatefulWidget {
   final String washerName;
   final String location;
   final int price;
-  final String initialStatus;
+  final int initialStatus; // AppConstants.washerReady / washerBusy ...
   final Timestamp? initialFinishTime; 
 
   const WashScreen({
@@ -63,7 +65,7 @@ class _WashScreenState extends State<WashScreen> {
     _dormName = widget.location; // Fallback
     _fetchWasherData();
     _fetchDormitoryName();
-    if (widget.initialStatus == 'busy' && widget.initialFinishTime != null) {
+    if (widget.initialStatus == AppConstants.washerBusy && widget.initialFinishTime != null) {
       _startTicking(widget.initialFinishTime!.toDate());
     }
   }
@@ -176,7 +178,7 @@ class _WashScreenState extends State<WashScreen> {
         var data = washerDoc.data() as Map<String, dynamic>;
         
         // 🚀 MAINTENANCE CHECK
-        if (data['Washer_status'] == 'maintenance') {
+        if (AppConstants.washerStatusOf(data['Washer_status']) == AppConstants.washerMaintenance) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -242,7 +244,7 @@ class _WashScreenState extends State<WashScreen> {
         final washerData = (washerSnap.data() as Map<String, dynamic>?) ?? {};
         // กันสองคนกดเริ่มพร้อมกัน (ถ้าเลยเวลาซักเสร็จแล้วแต่สถานะยังค้าง busy ให้เริ่มได้)
         final Timestamp? runningUntil = washerData['Washer_finish_time'] as Timestamp?;
-        if (washerData['Washer_status'] == 'busy' &&
+        if (AppConstants.washerStatusOf(washerData['Washer_status']) == AppConstants.washerBusy &&
             runningUntil != null &&
             runningUntil.toDate().isAfter(DateTime.now())) {
           throw Exception('เครื่องนี้กำลังถูกใช้งานอยู่');
@@ -251,6 +253,11 @@ class _WashScreenState extends State<WashScreen> {
         DocumentSnapshot? myQueueSnap;
         if (myQueueRef != null) myQueueSnap = await transaction.get(myQueueRef);
 
+        // ⏳ จำกัดใช้งานต่อเนื่อง 5 ชม.: ถ้ารอบนี้จะเกิน → ต้องพักเครื่อง 30 นาทีก่อน
+        final txNow = DateTime.now();
+        final restUntil = UsageLimit.blockedUntil(washerData, txNow);
+        if (restUntil != null) throw _MachineRestingException(restUntil);
+
         if (currentBalance < widget.price) throw Exception('เงินในวอลเล็ตไม่เพียงพอ');
         
         transaction.update(userRef, {'User_balance': currentBalance - widget.price});
@@ -258,11 +265,14 @@ class _WashScreenState extends State<WashScreen> {
         DocumentReference historyRef = FirebaseFirestore.instance.collection(AppConstants.colUsageHistory).doc();
 
         final Map<String, dynamic> washerUpdate = {
-          'Washer_status': 'busy',               
+          'Washer_status': AppConstants.washerBusy,               
           'Washer_command': 1,                   
           'Washer_finish_time': finishTimestamp, 
           'Current_User_ID': currentUser!.uid, 
           'Current_Usage_ID': historyRef.id, // ESP32 ใช้เขียนสรุปเซนเซอร์ของรอบนี้
+          // ตัวนับใช้งานต่อเนื่อง (ดู usage_limit.dart)
+          'Run_streak_seconds': UsageLimit.streakAfterStart(washerData, txNow, durationSeconds),
+          'Last_cycle_end_at': finishTimestamp,
         };
         // ใช้สิทธิ์คิวแล้ว → ลบคิวของตัวเองออก
         if (myQueueSnap != null && myQueueSnap.exists) {
@@ -270,6 +280,8 @@ class _WashScreenState extends State<WashScreen> {
           transaction.delete(myQueueSnap.reference);
           washerUpdate['Queue_count'] = queueCount > 0 ? queueCount - 1 : 0;
         }
+        // ใช้คิวแล้ว (หรือซักโดยไม่ได้จอง) → ลบเครื่องนี้ออกจาก "คิวของฉัน"
+        transaction.update(userRef, {'Active_queues.${widget.washerId}': FieldValue.delete()});
         transaction.update(washerRef, washerUpdate);
 
         transaction.set(historyRef, {
@@ -332,6 +344,17 @@ class _WashScreenState extends State<WashScreen> {
         );
       }
 
+    } on _MachineRestingException catch (e) {
+      if (mounted) {
+        final until = DateFormat('HH:mm').format(e.until);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(appProvider.translate(
+            'เครื่องใช้งานต่อเนื่องครบ ${AppConstants.durationLabel(AppConstants.maxContinuous)} ต้องพักเครื่องถึง $until น.',
+            'Machine reached its ${AppConstants.durationLabel(AppConstants.maxContinuous, thai: false)} limit. Resting until $until',
+          )),
+          backgroundColor: AppConstants.warningColor,
+        ));
+      }
     } catch (e) {
       if (e.toString().contains('เงินในวอลเล็ตไม่เพียงพอ')) {
         if (mounted) {
@@ -511,6 +534,8 @@ class _WashScreenState extends State<WashScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
                   _buildStatusCard(appProvider).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic),
+                  // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่
+                  if (!_isWashing) ClothesInsideBanner(washerId: widget.washerId),
                   const SizedBox(height: 12),
                   _buildSpecs(appProvider).animate().fadeIn(duration: 300.ms, delay: 100.ms),
                   const SizedBox(height: 12),
@@ -841,7 +866,7 @@ class _WashScreenState extends State<WashScreen> {
         var data = doc.data() as Map<String, dynamic>;
 
         // 🚀 Check maintenance
-        if (data['Washer_status'] == 'maintenance') {
+        if (AppConstants.washerStatusOf(data['Washer_status']) == AppConstants.washerMaintenance) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -993,4 +1018,10 @@ class _WashScreenState extends State<WashScreen> {
       },
     );
   }
+}
+
+/// เครื่องต้องพัก (ใช้งานต่อเนื่องครบ 5 ชม.) — ใช้ภายใน wash_screen
+class _MachineRestingException implements Exception {
+  final DateTime until;
+  _MachineRestingException(this.until);
 }

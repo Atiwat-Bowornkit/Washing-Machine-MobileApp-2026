@@ -32,7 +32,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
         var data = doc.data() as Map<String, dynamic>;
 
         // 🚀 MAINTENANCE CHECK
-        if (data['Washer_status'] == 'maintenance') {
+        if (AppConstants.washerStatusOf(data['Washer_status']) == AppConstants.washerMaintenance) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -75,7 +75,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 washerName: data['Washer_name'] ?? 'Machine',
                 location: data['Washer_location'] ?? '',
                 price: int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40,
-                initialStatus: data['Washer_status'] ?? 'ready',
+                initialStatus: AppConstants.washerStatusOf(data['Washer_status']),
                 initialFinishTime: data['Washer_finish_time'],
               ),
             ),

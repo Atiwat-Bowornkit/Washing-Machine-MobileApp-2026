@@ -14,6 +14,7 @@ import 'navbar.dart';
 import 'notification_list_screen.dart';
 import 'profile_screen.dart';
 import 'constants.dart';
+import 'dorm_booking_ui.dart';
 import 'ui_kit.dart';
 import 'app_provider.dart';
 import 'wash_screen.dart';
@@ -91,6 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     .slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic),
               ),
               _buildInProgressSection(appProvider),
+              // 🎟️ คิวของฉัน (ทุกเครื่องที่จองไว้)
+              const SliverToBoxAdapter(child: MyQueuesSection()),
               SliverToBoxAdapter(
                 child: _buildDormListHeader(appProvider)
                     .animate()
@@ -132,15 +135,16 @@ class _HomeScreenState extends State<HomeScreen> {
       child: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection(AppConstants.colWasher)
-            .where('Washer_status', isEqualTo: 'busy')
+            // กรองสถานะในแอป (Washer_status อาจเป็น 1 / "1" / "busy" ช่วงย้ายข้อมูล) — query ฟิลด์เดียว ไม่ต้องสร้าง index
             .where('Current_User_ID', isEqualTo: currentUser?.uid)
             .snapshots(),
         builder: (context, snapshot) {
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          final activeMachines = (snapshot.data?.docs ?? const [])
+              .where((d) => AppConstants.washerStatusOf((d.data() as Map<String, dynamic>?)?['Washer_status']) == AppConstants.washerBusy)
+              .toList();
+          if (activeMachines.isEmpty) {
             return const SizedBox.shrink();
           }
-
-          final activeMachines = snapshot.data!.docs;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   washerName: washerName,
                                   location: location,
                                   price: price,
-                                  initialStatus: 'busy',
+                                  initialStatus: AppConstants.washerBusy,
                                   initialFinishTime: finishTimestamp,
                                 ),
                               ),

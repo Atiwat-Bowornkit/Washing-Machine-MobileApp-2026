@@ -12,6 +12,7 @@ class LiveSensorData {
   final double? totalVolumeL;
   final double? weightKg;
   final bool hasClothes;
+  final double? thresholdG; // เกณฑ์ "มีผ้า" ที่ ESP32 ใช้จริง (กรัม)
   final DateTime? updatedAt;
 
   const LiveSensorData({
@@ -21,6 +22,7 @@ class LiveSensorData {
     this.totalVolumeL,
     this.weightKg,
     this.hasClothes = false,
+    this.thresholdG,
     this.updatedAt,
   });
 
@@ -68,6 +70,7 @@ class LiveSensorData {
       totalVolumeL: _num(water['total_volume_L']),
       weightKg: _num(load['weight_kg']),
       hasClothes: load['has_clothes'] == true,
+      thresholdG: _num(load['threshold_g']),
       updatedAt: latest,
     );
   }

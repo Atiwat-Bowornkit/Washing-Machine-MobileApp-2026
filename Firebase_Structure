@@ -16,7 +16,7 @@ Collection: OWNER
   "Owner_email": "string",
   "Owner_tel": "string",
   "Owner_address": "string",
-  "FCM_token": "string",             // FCM token ของ Dashboard/อุปกรณ์เจ้าของหอ (ถ้ามี) ESP32 ใช้ส่ง push
+  "FCM_token": "string",             // [ไม่บังคับ] FCM token ของ Dashboard/อุปกรณ์เจ้าของหอ (ถ้ามี) ESP32 ใช้ส่ง push
   "created_at": "timestamp",
   "updated_at": "timestamp"
 
@@ -24,10 +24,10 @@ Collection: OWNER
   {                                  // ESP32 เขียนเมื่อมีผ้าค้างในเครื่องหลังซักเสร็จ
     "Notification_ID": "string",
     "title": "string",
-    "subtitle": "string",
+    "subtitle": "string", // [ไม่บังคับ] 
     "type": "string",                // "clothes_left"
-    "Washer_ID": "string",
-    "Dormitory_ID": "string",
+    "Washer_ID": "string", // [ไม่บังคับ] 
+    "Dormitory_ID": "string", // [ไม่บังคับ] 
     "is_unread": "boolean",
     "created_at": "timestamp"
   }
@@ -42,7 +42,9 @@ Collection: DORMITORY
     "lat": "number",
     "lng": "number"
   },
-  "Dormitory_image_url": "string",
+  "Dormitory_image_url": "string", // [ไม่บังคับ] 
+  "Washer_count": "number",         // [ไม่บังคับ] จำนวนเครื่องที่เปิดใช้ในหอ (ใช้ใน Security Rules จำกัดคิวต่อคน)
+                                    //   แอปนับจากเครื่องจริง (ไม่รวม maintenance) ถ้าไม่มีฟิลด์นี้
   "created_at": "timestamp",
   "updated_at": "timestamp"
 }
@@ -85,23 +87,27 @@ Collection: WASHER
   "Washer_number": "string",
   "Washer_price": "number",
   "Washer_duration": "number",      // ระยะเวลาซักต่อรอบ (นาที)
-  "Washer_status": "string",        // "ready" | "busy" | "maintenance" | "offline"
-  "Washer_command": "string",       // คำสั่งส่งไปยัง ESP32
+  "Washer_status": "number",        // 0 = ว่าง · 1 = กำลังซัก · 2 = ปิดปรับปรุง · 3 = ขาดการเชื่อมต่อ (ค่าเก่า "ready"/"busy"/... ยังอ่านได้)
+  "Washer_command": "number",       // คำสั่งส่งไปยัง ESP32: 1 = เริ่มซัก, 2 = หยุด/จบรอบ
   "Washer_location": "string",      // ตำแหน่งเครื่องภายในหอ เช่น "ชั้น 1"
   "Dormitory_ID": "string",
   "Washer_Type_ID": "string",       // อ้างอิง WASHER_TYPE สำหรับ Capacity_kg
   "Washer_Brand_ID": "string",      // อ้างอิง WASHER_BRAND สำหรับ Brand_name
-  "Washer_finish_time": "timestamp",   // เวลาคาดว่าซักเสร็จ (set เมื่อเริ่มซัก)
-  "Current_User_ID": "string",         // User_ID ที่กำลังใช้งานอยู่ในขณะนี้
-  "Current_Usage_ID": "string",        // UsageHistory_ID ของรอบซักปัจจุบัน (แอปเขียนตอนเริ่มซัก)
+  "Washer_finish_time": "timestamp",   // [ไม่บังคับ] มีเฉพาะตอนกำลังซัก · เวลาคาดว่าซักเสร็จ (set เมื่อเริ่มซัก)
+  "Current_User_ID": "string",         // [ไม่บังคับ] มีเฉพาะตอนกำลังซัก · User_ID ที่กำลังใช้งานอยู่ในขณะนี้
+  "Current_Usage_ID": "string",        // [ไม่บังคับ] มีเฉพาะตอนกำลังซัก · UsageHistory_ID ของรอบซักปัจจุบัน (แอปเขียนตอนเริ่มซัก)
                                        // ESP32 ใช้เขียนสรุป sensor ลง USAGE_HISTORY เมื่อจบรอบ
   "Washer_last_seen": "timestamp",     // เวลาที่ ESP32 ส่ง heartbeat ล่าสุด (ใช้ตรวจ offline)
   "Queue_count": "number",             // จำนวนคิวปัจจุบัน (0–5) สำหรับแสดง UI
-  "Clothes_detected": "boolean",       // สถานะผ้าในเครื่อง (mirror จาก load cell หลังซักเสร็จ)
+  "Clothes_detected": "boolean",       // ตอนนี้มีผ้าอยู่ในเครื่องไหม (≥ เกณฑ์ ~30 g = ถุงเท้า 1 ข้าง · ESP32 อัปเดตตอนเครื่องว่าง/ซักเสร็จ · ไม่ล็อกเครื่อง)
+  "Run_streak_seconds": "number",      // [ไม่บังคับ] เวลาซักสะสมของช่วงใช้งานต่อเนื่อง (กฎ 5 ชม.) แอปเขียนตอนเริ่มซัก
+  "Last_cycle_end_at": "timestamp",    // [ไม่บังคับ] เวลาจบรอบล่าสุด (ใช้คำนวณช่วงพัก / เริ่มนับใหม่)
   "created_at": "timestamp",
   "updated_at": "timestamp"
 
   Subcollection: QUEUE                 // คิวรอใช้งานเครื่องนี้ (สูงสุด 5 คิว)
+                                       // ★ document ID = User_ID ของคนจอง (1 คน 1 คิวต่อเครื่อง)
+                                       // จองได้ทางเดียวคือ "จองคิวที่หอ" (ระบบเลือกเครื่องให้)
                                        // เก็บเฉพาะคิวที่ยังมีผล (0 waiting / 1 active) เท่านั้น
                                        // เมื่อ ยกเลิก / หมดเวลา / เริ่มซักแล้ว → ลบ doc ออกทันที
                                        //   และลด Queue_count + เรียง Queue_position ใหม่
@@ -118,8 +124,9 @@ Collection: WASHER
     "Queue_created_at": "timestamp",   // เวลาที่จองคิว
     "Queue_turn_started_at": "timestamp",  // เวลาที่สถานะเปลี่ยนเป็น 1 (active) เริ่มนับ 10 นาที
                                            // null ถ้ายังเป็น 0 (waiting)
-    "Queue_expires_at": "timestamp"    // Queue_turn_started_at + 10 นาที
+    "Queue_expires_at": "timestamp",   // Queue_turn_started_at + 10 นาที
                                        // null ถ้ายังเป็น 0 (waiting)
+    "Queue_notified_ahead": "boolean"  // ส่งแจ้งเตือน "อีก 10 นาทีจะถึงคิว" แล้วหรือยัง (กันส่งซ้ำ) — ESP32 เขียน
   }
 }
 
@@ -128,11 +135,14 @@ Collection: USER
   "User_ID": "string",
   "User_name": "string",
   "User_email": "string",
-  "User_phone": "string",
+  "User_phone": "string", // [ไม่บังคับ] 
   "User_balance": "number",
-  "User_image_url": "string",
-  "FCM_token": "string",             // FCM device token สำหรับส่ง push notification
+  "User_image_url": "string", // [ไม่บังคับ] 
+  "FCM_token": "string",             // [ไม่บังคับ] FCM device token สำหรับส่ง push notification
                                      // อัปเดตทุกครั้งที่ user เปิด app
+  "Active_queues": {                 // [ไม่บังคับ] คิวที่ผู้ใช้ถืออยู่ทั้งหมด (key = Washer_ID) — ใช้จำกัดคิวต่อคน + การ์ด "คิวของฉัน"
+    "{Washer_ID}": { "Dorm_ID": "string", "Created_at": "timestamp" }
+  },                                 // เพิ่มตอนจอง · ลบ key เมื่อ ยกเลิก / เริ่มซัก / คิวหมดเวลา (ESP32)
   "created_at": "timestamp",
   "updated_at": "timestamp"
 
@@ -141,10 +151,10 @@ Collection: USER
     "Notification_ID": "string",
     "title": "string",
     "subtitle": "string",
-    "detail": "string",
+    "detail": "string", // [ไม่บังคับ] 
     "type": "string",                // "wash" | "topup" | "queue" | "clothes_left" | "system"
-    "Washer_ID": "string",           // (ถ้ามี) เครื่องที่เกี่ยวข้อง — ESP32 ใส่ให้
-    "Dormitory_ID": "string",        // (ถ้ามี)
+    "Washer_ID": "string",           // [ไม่บังคับ] (ถ้ามี) เครื่องที่เกี่ยวข้อง — ESP32 ใส่ให้
+    "Dormitory_ID": "string",        // [ไม่บังคับ] (ถ้ามี)
     "is_unread": "boolean",
     "created_at": "timestamp",
     "updated_at": "timestamp"
@@ -157,8 +167,8 @@ Collection: TOPUP_HISTORY
   "User_ID": "string",
   "Topup_amount": "number",
   "Topup_status": "string",
-  "Topup_method": "string",
-  "Reference_ID": "string",          // เลขอ้างอิงรายการ (แสดงในหน้ารายละเอียดประวัติ)
+  "Topup_method": "string", // [ไม่บังคับ] 
+  "Reference_ID": "string",          // [ไม่บังคับ] เลขอ้างอิงรายการ (แสดงในหน้ารายละเอียดประวัติ)
   "created_at": "timestamp",
   "updated_at": "timestamp"
 }
@@ -169,13 +179,13 @@ Collection: USAGE_HISTORY
   "User_ID": "string",
   "Washer_ID": "string",
   "UsageHistory_price": "number",
-  "UsageHistory_duration": "number", // ระยะเวลาซักจริง (นาที)
-  "total_water_L": "number",         // ปริมาณน้ำที่ใช้ทั้งรอบ (ลิตร) จาก YF-S201
-  "avg_current_A": "number",         // กระแสเฉลี่ยตลอดรอบซัก (แอมแปร์) จาก ACS712
-  "peak_current_A": "number",        // กระแสสูงสุดในรอบซัก (แอมแปร์)
-  "energy_Wh": "number",             // พลังงานไฟฟ้าทั้งรอบ (วัตต์-ชั่วโมง) = Σ(220V × I × เวลา)
-  "weight_before_kg": "number",      // น้ำหนักผ้าก่อนซัก (กก.) จาก load cell
-  "weight_after_kg": "number",       // น้ำหนักผ้าหลังซัก (กก.) ผ้าเปียกหนักกว่า
+  "UsageHistory_duration": "number", // [ไม่บังคับ] มีเฉพาะรอบที่ ESP32 บันทึก · ระยะเวลาซักจริง (นาที)
+  "total_water_L": "number",         // [ไม่บังคับ] มีเฉพาะรอบที่ ESP32 บันทึก · ปริมาณน้ำที่ใช้ทั้งรอบ (ลิตร) จาก YF-S201
+  "avg_current_A": "number",         // [ไม่บังคับ] มีเฉพาะรอบที่ ESP32 บันทึก · กระแสเฉลี่ยตลอดรอบซัก (แอมแปร์) จาก ACS712
+  "peak_current_A": "number",        // [ไม่บังคับ] มีเฉพาะรอบที่ ESP32 บันทึก · กระแสสูงสุดในรอบซัก (แอมแปร์)
+  "energy_Wh": "number",             // [ไม่บังคับ] มีเฉพาะรอบที่ ESP32 บันทึก · พลังงานไฟฟ้าทั้งรอบ (วัตต์-ชั่วโมง) = Σ(220V × I × เวลา)
+  "weight_before_kg": "number",      // [ไม่บังคับ] มีเฉพาะรอบที่ ESP32 บันทึก · น้ำหนักผ้าก่อนซัก (กก.) จาก load cell
+  "weight_after_kg": "number",       // [ไม่บังคับ] มีเฉพาะรอบที่ ESP32 บันทึก · น้ำหนักผ้าหลังซัก (กก.) ผ้าเปียกหนักกว่า
   "created_at": "timestamp",
   "updated_at": "timestamp"
 }
@@ -212,7 +222,8 @@ Collection: REPORT
 //       updated_at: string
 //     load_cell/
 //       weight_kg: number        ← น้ำหนักรวมจาก 4 load cell (กก.) จาก HX711
-//       has_clothes: boolean     ← true ถ้า weight_kg > 0.3 kg (มีผ้าอยู่ในเครื่อง)
+//       has_clothes: boolean     ← true ถ้าน้ำหนักผ้า ≥ threshold_g (มีผ้าอยู่ในเครื่อง)
+//       threshold_g: number      ← เกณฑ์มีผ้าที่ ESP32 ใช้ (กรัม · ตั้งด้วยคำสั่ง th)
 //       updated_at: string
 // ============================================================
 
@@ -244,8 +255,8 @@ Collection: REPORT
 //   "peak_current_A": "number",      ← ค่าสูงสุดกระแสใน 1 นาที
 //   "energy_Wh": "number",           ← พลังงานไฟฟ้าที่ใช้ในช่วงนั้น (วัตต์-ชั่วโมง)
 //   "water_volume_L": "number",      ← ปริมาตรน้ำสะสมในนาทีนั้น
-//   "weight_kg": "number",           ← น้ำหนักผ้า ณ เวลาที่บันทึก
-//   "has_clothes": "boolean",        ← สถานะมีผ้าหรือไม่
+//   "weight_kg": "number",           // [ไม่บังคับ] มีเฉพาะเมื่อเปิด load cell · ← น้ำหนักผ้า ณ เวลาที่บันทึก
+//   "has_clothes": "boolean",        // [ไม่บังคับ] มีเฉพาะเมื่อเปิด load cell · ← สถานะมีผ้าหรือไม่
 //   "is_running": "boolean",         ← อยู่ระหว่างรอบซักหรือไม่
 //   "Dormitory_ID": "string"         ← ใช้ query รวมทุกเครื่องของหอ (collectionGroup) บน Dashboard
 // }

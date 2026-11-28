@@ -1,0 +1,9 @@
+{
+  // ⚠️ ไฟล์นี้ยังไม่ใช่สำเนาของ rules จริงบน Firebase (ดึงอัตโนมัติไม่ได้)
+  // ก่อนสั่ง firebase deploy ให้คัดลอก rules จริงจาก Firebase Console →
+  // Realtime Database → Rules มาวางแทน มิฉะนั้น rules บนเซิร์ฟเวอร์จะถูกเขียนทับ
+  "rules": {
+    ".read": "auth != null",
+    ".write": "auth != null"
+  }
+}

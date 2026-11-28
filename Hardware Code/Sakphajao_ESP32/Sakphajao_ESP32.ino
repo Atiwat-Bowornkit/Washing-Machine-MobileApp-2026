@@ -16,7 +16,7 @@
  *   - "HX711 Arduino Library" by Bogdan Necula
  *  ค่าลับ (WiFi / service account) อยู่ใน secrets.h → คัดลอกจาก secrets.h.example
  *
- *  Serial Monitor (115200) คำสั่งทดสอบ: status | tare | start | stop
+ *  Serial Monitor (115200) คำสั่งทดสอบ: status | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2
  * ============================================================
  */
 #include <Arduino.h>
@@ -33,8 +33,8 @@
 // ============================================================
 // false = ยังไม่ได้ติด Load cell: ไม่อ่าน HX711, ไม่ส่งค่าน้ำหนัก, ถือว่า "ไม่มีผ้า" เสมอ
 //         (คิวทำงานต่อได้ทันทีหลังซักเสร็จ ไม่มีแจ้งเตือนผ้าค้าง)
-// true  = ติด Load cell แล้ว (ต้อง tare ตอนไม่มีผ้า และปรับ LOADCELL_CALIBRATION)
-const bool USE_LOADCELL = false;
+// true  = ติด Load cell แล้ว (บูตครั้งแรกต้องไม่มีผ้าในเครื่อง → tare อัตโนมัติ)
+const bool USE_LOADCELL = true;
 
 // รีเลย์ติดเมื่อขา IN เป็น HIGH (true) หรือ LOW (false)
 // โมดูลรีเลย์จีนส่วนใหญ่ (มี optocoupler) เป็น active-LOW → ถ้ารีเลย์ทำงานกลับด้าน ให้เปลี่ยนเป็น false
@@ -47,8 +47,8 @@ const int     PIN_RELAY_POWER = 33;
 const int     PIN_RELAY_START = 32;
 const int     ACS712_PIN      = 34;   // ACS712 OUT ผ่านตัวแบ่งแรงดัน (ADC1, input-only)
 const uint8_t FLOW_SENSOR_PIN = 27;   // YF-S201 สายสัญญาณ (ลดแรงดันให้ ≤ 3.3V)
-const int     HX711_DOUT_PIN  = 16;
-const int     HX711_SCK_PIN   = 17;
+const int     HX711_DOUT_PIN  = 19;   // HX711 DT  (VCC 3V)
+const int     HX711_SCK_PIN   = 18;   // HX711 SCK (ห้ามใช้ GPIO22 — เป็นขา LED บนบอร์ด ทำให้ค่าเพี้ยน)
 
 // ============================================================
 // 2) Water Flow Sensor (YF-S201) — ตาม ExampleCode.ino
@@ -78,11 +78,26 @@ const float RUNNING_CURRENT_A = 0.5; // > ค่านี้ = มอเตอ�
 // ============================================================
 // 4) Load cell (4 ตัว ต่อ full bridge เข้า HX711 ตัวเดียว)
 // ============================================================
-const float LOADCELL_CALIBRATION = 420.0f;  // หน่วยดิบต่อกรัม (ปรับด้วยของที่รู้น้ำหนัก)
-const float CLOTHES_ON_KG  = 0.30f;         // ≥ ค่านี้ = มีผ้า  (ต้องตรงกับแอป: loadCellEmptyThresholdGrams)
-const float CLOTHES_OFF_KG = 0.20f;         // ≤ ค่านี้ = ไม่มีผ้า (hysteresis)
-const float WEIGHT_EMA_ALPHA = 0.3f;        // ค่าเฉลี่ยเคลื่อนที่
-const unsigned long CLOTHES_STABLE_MS = 5000;  // สถานะต้องนิ่ง 5 วิ
+// ค่าดิบต่อ 1 kg (วัดจริงด้วย LoadCell_Kg) — คาลิเบรตใหม่ได้ด้วยคำสั่ง Serial "cal <kg>" (บันทึกใน flash)
+// ถ้าบอร์ดนี้เคยคาลิเบรตด้วย LoadCell_Kg แล้ว จะดึงค่านั้นมาใช้ให้อัตโนมัติ
+const float LOADCELL_FACTOR_DEFAULT = 21191.0f;
+const int   WEIGHT_MEDIAN_N = 7;            // ค่ากลางของ 7 ค่าล่าสุด (ตัดค่ากระโดด)
+const float WEIGHT_SMOOTH   = 0.3f;         // เปลี่ยนน้อย → เฉลี่ยให้นิ่ง
+const float WEIGHT_JUMP_KG  = 1.0f;         // เปลี่ยนเกินนี้ (ใส่/เอาผ้าออก) → ตามทันที
+const unsigned long SCALE_TIMEOUT_MS = 5000;   // ไม่มีค่าที่ใช้ได้นานเกินนี้ = HX711 เสีย
+// ---- ตรวจผ้าชิ้นเล็ก (ถุงเท้า 1 ข้าง ≈ 25–50 g แห้ง / 40–80 g เปียก) ----
+// เกณฑ์ "มีผ้า" ปรับได้ด้วยคำสั่ง Serial "th <กรัม>" (บันทึกใน flash) · "ไม่มีผ้า" = ครึ่งหนึ่งของเกณฑ์
+// วิธีเลือกค่า: พิมพ์ noise ตอนถังว่าง → ใช้ค่าที่แนะนำ แล้วลองวางถุงเท้าจริง
+const float CLOTHES_ON_G_DEFAULT = 30.0f;
+const int   FINE_N = 30;                    // ค่าละเอียด = เฉลี่ย 30 ค่าล่าสุด (~3 วิ) ลด noise ~5 เท่า
+const float BIG_LOAD_KG = 0.5f;             // เกินนี้ = ผ้าแน่นอน ตัดสินทันทีไม่ต้องรอนิ่ง
+const unsigned long CLOTHES_STABLE_MS = 1000;  // สถานะใหม่ต้องคงอยู่ 1 วิ (รวมกับเฉลี่ย 3 วิ)
+// ชดเชยศูนย์ลอย: เครื่องว่าง + ไม่มีผ้า + ค่านิ่ง 30 วิ + ต่ำกว่าเกณฑ์ → ตั้งศูนย์ใหม่ (ไม่บันทึก flash)
+// ของที่ "วางลงทันที" ≥ เกณฑ์ จะถูกจับเป็นผ้าก่อน ส่วนศูนย์ที่ค่อยๆ ลอยจะถูกแก้ทุก 30 วิ
+const unsigned long ZERO_TRACK_MS = 30000;
+// น้ำค้างในถังหลังซัก (ถังเปียก + น้ำในท่อ) ทำให้ถังเปล่าหนักขึ้นได้หลายสิบ–หลายร้อยกรัม
+// วัดครั้งเดียว: ซักรอบเปล่า (ไม่มีผ้า) → จบรอบแล้วพิมพ์ wet → ระบบจำค่าไว้ หักออกตอนตรวจผ้าหลังซัก
+const unsigned long WET_COMP_MAX_MS = 3UL * 3600000;   // หลัง 3 ชม. ถือว่าถังแห้งแล้ว
 
 // ============================================================
 // 5) Timing
@@ -94,9 +109,14 @@ const unsigned long POLL_INTERVAL_MS           = 3000;          // อ่าน 
 const unsigned long HEARTBEAT_INTERVAL_MS      = 30000;         // Washer_last_seen (แอปถือว่า offline ที่ 2 นาที)
 const unsigned long QUEUE_TICK_MS              = 5000;          // ตรวจคิว (เมื่อมีคิว)
 const unsigned long QUEUE_RESYNC_MS            = 120000;        // ตรวจ Queue_count ให้ตรงกับเอกสารจริง
-const long          QUEUE_TURN_SECONDS         = 10 * 60;       // เวลาเข้าใช้งานเมื่อถึงคิว
-// ผ้าค้างนานเกินนี้ → เริ่มนับ 10 นาทีให้คิวแรกอยู่ดี (กันคิวค้างตลอดไป) — ตั้ง 0 เพื่อปิด
-const unsigned long CLOTHES_WAIT_TIMEOUT_MS    = 15UL * 60000;
+// ⚡ โหมดสาธิต — ต้องตรงกับแอป (AppConstants.demoMode): ถึงคิว 1 นาที · เวลาเอาผ้าออก 30 วิ
+const bool          DEMO_MODE                  = true;
+const long          QUEUE_TURN_SECONDS         = DEMO_MODE ? 60 : 10 * 60;   // เวลาเข้าใช้งานเมื่อถึงคิว
+// เวลาเอาผ้าออกหลังซักเสร็จ: เกินนี้ → เริ่มนับเวลาให้คิวแรกอยู่ดี (ผ้าไม่ล็อกเครื่อง) — ตั้ง 0 เพื่อปิด
+const unsigned long CLOTHES_WAIT_TIMEOUT_MS    = DEMO_MODE ? 30000UL : 5UL * 60000;
+// จำกัดใช้งานต่อเนื่อง (ต้องตรงกับแอป AppConstants.maxContinuous / rest) — นับเฉพาะเวลาซักจริง
+const long          MAX_CONTINUOUS_SECONDS     = DEMO_MODE ? 3 * 60 : 5 * 3600;
+const long          REST_SECONDS               = DEMO_MODE ? 60 : 30 * 60;
 const unsigned long OWNER_CACHE_MS             = 60UL * 60000;  // โหลดรายชื่อเจ้าของหอใหม่ทุก 1 ชม.
 const long          FINISH_GRACE_SECONDS       = 10;            // ให้แอปปิดรอบก่อน แล้ว ESP32 ค่อยปิดให้
 const unsigned long WIFI_TIMEOUT_MS            = 20000;
@@ -121,8 +141,27 @@ HX711 scale;
 
 // ---- sensor values ----
 float currentA = 0, powerW = 0, flowLpm = 0;
-float weightKg = 0;
+float weightKg = 0;              // น้ำหนักผ้า (kg) ≥ 0 — tare ตอนเครื่องเปล่า
+float weightSigned = 0;          // ค่าก่อนตัดติดลบ (ใช้ชดเชยศูนย์)
 bool  weightInit = false, scaleOk = false;
+long  hxOffset = 0;              // ค่าดิบตอนเครื่องเปล่า
+float hxFactor = LOADCELL_FACTOR_DEFAULT;
+long  hxBuf[WEIGHT_MEDIAN_N];
+int   hxCount = 0, hxIdx = 0;
+unsigned long lastScaleOkMs = 0, zeroRefMs = 0;
+float zeroRefKg = 0;
+// HX711 อ่านใน task แยก (ไม่โดน WiFi/Firebase บล็อก) · mutex กัน tare/cal อ่านชนกับ task
+SemaphoreHandle_t scaleMutex = nullptr;
+volatile bool clothesChanged = false;   // สถานะผ้าเปลี่ยน → loop ส่ง RTDB ทันที
+float clothesOnKg  = CLOTHES_ON_G_DEFAULT / 1000.0f;
+float clothesOffKg = CLOTHES_ON_G_DEFAULT / 2000.0f;
+float wetResidualKg = 0;         // น้ำค้างหลังซัก (คำสั่ง wet)
+bool  wetComp = false;           // อยู่ในช่วงหลังซัก → หักน้ำค้างก่อนตัดสิน
+unsigned long wetCompSince = 0;
+float fineBuf[FINE_N];
+int   fineCount = 0, fineIdx = 0;
+float fineKg = 0, fineStdKg = 0; // น้ำหนักละเอียด (เฉลี่ย ~3 วิ) + ส่วนเบี่ยงเบน
+volatile float lastKgMed = 0;    // ค่าล่าสุดหลังกรองค่ากลาง (ใช้กับคำสั่ง noise)
 bool  clothesRaw = false, clothesStable = false;
 unsigned long clothesRawChangedAt = 0;
 float cycleWaterL = 0;           // = water_flow/total_volume_L (reset ตอนเริ่มรอบ)
@@ -147,6 +186,11 @@ float  weightBeforeKg = 0;
 String washerName = "เครื่องซักผ้า";
 String dormitoryId = "";
 int    queueCount = 0;
+// ตัวนับใช้งานต่อเนื่อง (แอปเขียนตอนเริ่มซัก) — ใช้ตัดสินว่าเครื่องต้องพักไหม
+long   runStreakSeconds = 0;     // WASHER.Run_streak_seconds
+time_t lastCycleEndAt = 0;       // WASHER.Last_cycle_end_at
+long   washDurationSec = 30 * 60; // WASHER.Washer_duration (นาที → วินาที)
+time_t restNotifiedUntil = 0;    // แจ้งคิวแรกเรื่องพักเครื่องไปแล้ว (กันแจ้งซ้ำ)
 bool   clothesDetectedRemote = false;
 
 // ---- post-wash / queue ----
@@ -164,6 +208,12 @@ unsigned long lastSensorMs = 0, lastHistoryMs = 0, lastPollMs = 0, lastHeartbeat
 unsigned long lastQueueTickMs = 0, lastQueueResyncMs = 0;
 
 // QUEUE.Queue_status (number) — ต้องตรงกับ AppConstants.queueWaiting/... ในแอป
+// Washer_status (number) — ต้องตรงกับแอป AppConstants.washerReady ...
+const int WASHER_READY = 0;        // ว่าง
+const int WASHER_BUSY = 1;         // กำลังซัก
+const int WASHER_MAINTENANCE = 2;  // ปิดปรับปรุง
+const int WASHER_OFFLINE = 3;      // ขาดการเชื่อมต่อ
+
 const int QUEUE_WAITING = 0;
 const int QUEUE_ACTIVE = 1;
 const int QUEUE_EXPIRED = 2;
@@ -290,49 +340,221 @@ float getAC_CurrentRMS() {
 // ============================================================
 // Sensor: Load cell
 // ============================================================
-void tareScale() {
-  if (!USE_LOADCELL) { Serial.println("ℹ️ Load cell disabled (USE_LOADCELL = false)"); return; }
-  if (!scale.wait_ready_timeout(1000)) { Serial.println("⚠️ HX711 not ready - tare skipped"); return; }
-  scale.tare(10);
-  prefs.begin("washer", false);
-  prefs.putLong("hxOffset", scale.get_offset());
-  prefs.end();
-  weightKg = 0; weightInit = false;
-  Serial.printf("✅ Scale tared (offset=%ld)\n", scale.get_offset());
+// ค่าที่เกิดจากการสื่อสารผิดพลาด ไม่ใช่ค่าน้ำหนัก (เจอตอนสายหลวม / SCK ชนขา LED)
+bool hxGarbage(long v) {
+  return v == 0 || v == -1 || v == 8388607 || v == -8388608 || v == 4194303 ||
+         (v <= -6000000 && v >= -7400000);
 }
+
+void sortLongs(long *a, int n) {
+  for (int i = 1; i < n; i++) {
+    long k = a[i]; int j = i - 1;
+    while (j >= 0 && a[j] > k) { a[j + 1] = a[j]; j--; }
+    a[j + 1] = k;
+  }
+}
+
+// อ่านแบบรอ (ใช้ตอน tare / คาลิเบรตเท่านั้น) → ค่ากลางของ n ค่า
+bool readRawBlocking(long &out, int n) {
+  long buf[21];
+  if (n > 21) n = 21;
+  int got = 0;
+  unsigned long t0 = millis();
+  while (got < n && millis() - t0 < 4000) {
+    if (!scale.is_ready()) { delay(2); continue; }
+    long v = scale.read();
+    if (!hxGarbage(v)) buf[got++] = v;
+  }
+  if (got < 3) return false;
+  sortLongs(buf, got);
+  out = buf[got / 2];
+  return true;
+}
+
+void tareScale() {                      // เครื่องต้องว่าง (ไม่มีผ้า/น้ำ)
+  if (!USE_LOADCELL) { Serial.println("ℹ️ Load cell disabled (USE_LOADCELL = false)"); return; }
+  long v;
+  xSemaphoreTake(scaleMutex, portMAX_DELAY);
+  bool ok = readRawBlocking(v, 15);
+  if (ok) {
+    hxOffset = v;
+    weightKg = weightSigned = 0; weightInit = false; hxCount = 0; zeroRefMs = 0;
+  }
+  xSemaphoreGive(scaleMutex);
+  if (!ok) { Serial.println("⚠️ HX711 not ready - tare skipped (ตรวจสาย DT=19 SCK=18)"); return; }
+  prefs.begin("washer", false);
+  prefs.putLong("hxOffset", hxOffset);
+  prefs.end();
+  Serial.printf("✅ Scale tared (offset=%ld)\n", hxOffset);
+}
+
+void calibrateScale(float kg) {         // วางของที่รู้น้ำหนักในถังซัก แล้วสั่ง cal <kg>
+  if (!USE_LOADCELL) { Serial.println("ℹ️ Load cell disabled"); return; }
+  if (kg <= 0) { Serial.println("❌ ใส่น้ำหนักเป็น kg เช่น cal 5"); return; }
+  long v;
+  xSemaphoreTake(scaleMutex, portMAX_DELAY);
+  bool ok = readRawBlocking(v, 15);
+  xSemaphoreGive(scaleMutex);
+  if (!ok) { Serial.println("❌ อ่าน HX711 ไม่ได้"); return; }
+  long diff = v - hxOffset;
+  if (labs(diff) < 1000) { Serial.println("❌ ค่าเปลี่ยนน้อยเกินไป — tare ตอนเครื่องว่างแล้วหรือยัง?"); return; }
+  hxFactor = diff / kg;                 // ติดลบได้ (ขึ้นกับทิศสาย) น้ำหนักยังออกมาเป็นบวก
+  prefs.begin("washer", false);
+  prefs.putFloat("hxFactor", hxFactor);
+  prefs.end();
+  weightInit = false;
+  Serial.printf("✅ factor = %.1f ค่าดิบ/kg (บันทึกแล้ว)\n", hxFactor);
+}
+
+void scaleTask(void *);                // อยู่ด้านล่าง
 
 void setupScale() {
   if (!USE_LOADCELL) { Serial.println("ℹ️ Load cell disabled → skip HX711"); return; }
   scale.begin(HX711_DOUT_PIN, HX711_SCK_PIN);
-  scale.set_scale(LOADCELL_CALIBRATION);
+  scaleMutex = xSemaphoreCreateMutex();
+  delay(500);                           // รอ HX711 พร้อมหลังเปิดไฟ
+
   prefs.begin("washer", true);
   bool hasOffset = prefs.isKey("hxOffset");
   long offset = prefs.getLong("hxOffset", 0);
+  float factor = prefs.isKey("hxFactor") ? prefs.getFloat("hxFactor", 0) : 0;
+  float onG = prefs.getFloat("clothOnG", CLOTHES_ON_G_DEFAULT);
+  wetResidualKg = prefs.getFloat("wetG", 0) / 1000.0f;
   prefs.end();
+  if (onG > 0) { clothesOnKg = onG / 1000.0f; clothesOffKg = clothesOnKg / 2; }
+
+  if (factor == 0 && prefs.begin("loadkg", true)) {   // ค่าจากสเก็ตช์ LoadCell_Kg (ถ้าเคยคาลิเบรต)
+    factor = prefs.getFloat("factor", 0);
+    prefs.end();
+    if (factor != 0) Serial.println("ℹ️ ใช้ factor จาก LoadCell_Kg");
+  }
+  if (factor != 0) hxFactor = factor;
+
   if (hasOffset) {
-    scale.set_offset(offset);           // ใช้ค่า tare เดิม → บูตตอนมีผ้าก็ไม่เพี้ยน
-    Serial.printf("HX711 offset restored: %ld\n", offset);
+    hxOffset = offset;                  // ใช้ค่า tare เดิม → บูตตอนมีผ้าก็ไม่เพี้ยน
+    Serial.printf("HX711 offset restored: %ld\n", hxOffset);
   } else {
     tareScale();                        // ครั้งแรก: ต้องไม่มีผ้าในเครื่อง
   }
+  Serial.printf("⚖️ HX711 DT=%d SCK=%d · factor=%.1f raw/kg · offset=%ld\n",
+                HX711_DOUT_PIN, HX711_SCK_PIN, hxFactor, hxOffset);
+  Serial.printf("👕 เกณฑ์มีผ้า %.0f g · ไม่มีผ้า %.0f g · น้ำค้างหลังซัก %.0f g\n",
+                clothesOnKg * 1000, clothesOffKg * 1000, wetResidualKg * 1000);
+  // อ่านน้ำหนักใน task แยก ~10 ครั้ง/วิ (priority สูงกว่า loop → ไม่ต้องรอ Firebase/ACS712 ที่บล็อกนาน)
+  xTaskCreatePinnedToCore(scaleTask, "scale", 4096, nullptr, 2, nullptr, 1);
 }
 
-void updateWeight() {                   // ไม่บล็อก — เรียกทุกรอบ loop
+// เลื่อนศูนย์ dk kg (ค่าที่อ่านได้ทั้งหมดลดลง dk)
+void shiftZero(float dk) {
+  hxOffset += (long)(dk * hxFactor);
+  weightSigned -= dk;
+  for (int i = 0; i < fineCount; i++) fineBuf[i] -= dk;
+  fineKg -= dk;
+}
+
+bool fineStable() {                     // ค่าละเอียดนิ่งพอจะตัดสินของชิ้นเล็ก
+  return fineCount >= FINE_N && fineStdKg < max(clothesOnKg / 3, 0.004f);
+}
+
+// ชดเชยศูนย์ลอย (ติดลบหลังยกของหนัก / อุณหภูมิ / ถังแห้ง) — เฉพาะตอนเครื่องว่างและไม่มีผ้า
+void zeroTrack() {
+  if (machineBusy || postWash || wetComp || clothesRaw || clothesStable ||
+      !fineStable() || fineKg >= clothesOnKg) {
+    zeroRefMs = 0;
+    return;
+  }
+  if (zeroRefMs == 0 || fabs(fineKg - zeroRefKg) > clothesOffKg) {   // ค่าขยับ → เริ่มจับเวลาใหม่
+    zeroRefKg = fineKg; zeroRefMs = millis();
+    return;
+  }
+  if (millis() - zeroRefMs < ZERO_TRACK_MS) return;
+  if (fabs(fineKg) >= 0.002f) {
+    Serial.printf("⚖️ Auto-zero %+.0f g → 0\n", fineKg * 1000);
+    shiftZero(fineKg);
+  }
+  zeroRefKg = 0; zeroRefMs = millis();
+}
+
+void updateWeight() {                   // ไม่บล็อก — อ่านทีละค่าเมื่อ HX711 พร้อม (≈10 ครั้ง/วิ)
   if (!USE_LOADCELL) return;
-  if (!scale.is_ready()) return;
-  float kg = scale.get_units(1) / 1000.0f;
-  if (kg < 0) kg = 0;
+  if (scaleOk && millis() - lastScaleOkMs > SCALE_TIMEOUT_MS) {
+    scaleOk = false;
+    Serial.println("⚠️ HX711 ไม่มีค่า → ถือว่าไม่มีผ้า (ตรวจสาย)");
+  }
+  if (xSemaphoreTake(scaleMutex, 0) != pdTRUE) return;   // tare/cal กำลังใช้ HX711
+  bool ready = scale.is_ready();
+  long v = ready ? scale.read() : 0;
+  xSemaphoreGive(scaleMutex);
+  if (!ready || hxGarbage(v)) return;
+
+  hxBuf[hxIdx] = v;
+  hxIdx = (hxIdx + 1) % WEIGHT_MEDIAN_N;
+  if (hxCount < WEIGHT_MEDIAN_N) hxCount++;
+  if (hxCount < 3) return;
+
+  long tmp[WEIGHT_MEDIAN_N];
+  memcpy(tmp, hxBuf, sizeof(long) * hxCount);
+  sortLongs(tmp, hxCount);
+  float kg = (tmp[hxCount / 2] - hxOffset) / hxFactor;
+  lastKgMed = kg;
+
   scaleOk = true;
-  weightKg = weightInit ? (WEIGHT_EMA_ALPHA * kg + (1 - WEIGHT_EMA_ALPHA) * weightKg) : kg;
+  lastScaleOkMs = millis();
+
+  // 1) ค่าเร็ว (แสดงผล / ผ้าเยอะ)
+  float a = fabs(kg - weightSigned) > WEIGHT_JUMP_KG ? 0.8f : WEIGHT_SMOOTH;
+  weightSigned = weightInit ? weightSigned + a * (kg - weightSigned) : kg;
   weightInit = true;
 
+  // 2) ค่าละเอียด: เฉลี่ย ~3 วิ + ส่วนเบี่ยงเบน (บอกว่านิ่งไหม)
+  if (fineCount > 0 && fabs(kg - fineKg) > WEIGHT_JUMP_KG) fineCount = 0;   // ใส่/เอาผ้าออกทีละเยอะ → เริ่มใหม่
+  if (fineCount == 0) fineIdx = 0;
+  fineBuf[fineIdx] = kg;
+  fineIdx = (fineIdx + 1) % FINE_N;
+  if (fineCount < FINE_N) fineCount++;
+  double sum = 0, sq = 0;
+  for (int i = 0; i < fineCount; i++) { sum += fineBuf[i]; sq += (double)fineBuf[i] * fineBuf[i]; }
+  double mean = sum / fineCount;
+  fineKg = mean;
+  fineStdKg = sqrt(max(0.0, sq / fineCount - mean * mean));
+
+  // 3) ตัดสินมีผ้า/ไม่มีผ้า
+  if (wetComp && millis() - wetCompSince > WET_COMP_MAX_MS) wetComp = false;
+  float wet = wetComp ? wetResidualKg : 0;
+  float content = fineKg - wet;         // น้ำหนักผ้า (หักน้ำค้างหลังซักแล้ว)
   bool raw = clothesRaw;
-  if (!clothesRaw && weightKg >= CLOTHES_ON_KG) raw = true;
-  else if (clothesRaw && weightKg <= CLOTHES_OFF_KG) raw = false;
+  if (weightSigned - wet >= BIG_LOAD_KG) raw = true;             // ผ้าเยอะ → รู้ทันที
+  else if (fineStable()) {
+    if (!clothesRaw && content >= clothesOnKg) raw = true;
+    else if (clothesRaw && content <= clothesOffKg) raw = false;
+  }
   if (raw != clothesRaw) { clothesRaw = raw; clothesRawChangedAt = millis(); }
   if (clothesStable != clothesRaw && millis() - clothesRawChangedAt >= CLOTHES_STABLE_MS) {
     clothesStable = clothesRaw;
-    Serial.printf("👕 Clothes %s (%.2f kg)\n", clothesStable ? "DETECTED" : "REMOVED", weightKg);
+    clothesChanged = true;
+    Serial.printf("👕 Clothes %s (%.0f g)\n", clothesStable ? "DETECTED" : "REMOVED", max(0.0f, content) * 1000);
+    if (!clothesStable && wetComp) {    // เอาผ้าออกหมดหลังซัก → ถือค่าปัจจุบัน (ถังเปียก) เป็นศูนย์ใหม่
+      shiftZero(fineKg);
+      wetComp = false;
+      Serial.println("⚖️ ถังเปล่าหลังซัก → ตั้งศูนย์ใหม่ (รวมน้ำค้าง)");
+    }
+  }
+  zeroTrack();
+
+  float shown = weightSigned - wet;
+  weightKg = shown < 0.005f ? 0 : shown;   // น้ำหนักผ้าที่แสดง (ตัดค่าแกว่ง ±5 g)
+}
+
+// ข้อความน้ำหนัก เช่น "35 กรัม" / "2.4 กก."
+String weightText(float kg) {
+  if (kg < 1.0f) return String((int)roundf(kg * 1000)) + " กรัม";
+  return String(kg, 1) + " กก.";
+}
+
+void scaleTask(void *) {
+  for (;;) {
+    updateWeight();
+    vTaskDelay(pdMS_TO_TICKS(20));      // HX711 ให้ค่าใหม่ ~10 ครั้ง/วิ
   }
 }
 
@@ -352,6 +574,7 @@ void publishRealtime() {
   if (USE_LOADCELL) {   // ไม่มี load cell → ไม่ส่ง node นี้ (แอปจะแสดงว่า "ยังไม่ได้ติดตั้ง")
     j.set("load_cell/weight_kg", round3(weightKg));
     j.set("load_cell/has_clothes", clothesStable);
+    j.set("load_cell/threshold_g", round3(clothesOnKg * 1000));   // แอปใช้แสดงเกณฑ์
     j.set("load_cell/updated_at", ts);
   }
   String path = "washers/" + WASHER_ID;
@@ -390,6 +613,23 @@ int jsonNumber(FirebaseJson &json, const String &field, int def) {
   json.get(d, field + "/doubleValue");
   if (d.success) return (int)d.stringValue.toFloat();
   return def;
+}
+
+// Washer_status → ตัวเลข (รับได้ทั้ง 1, "1" และค่าเก่า "busy" ช่วงย้ายข้อมูล / WebApp เขียน string)
+int washerStatusOf(FirebaseJson &json) {
+  FirebaseJsonData d;
+  json.get(d, "fields/Washer_status/integerValue");
+  if (d.success) return d.stringValue.toInt();
+  json.get(d, "fields/Washer_status/doubleValue");
+  if (d.success) return (int)d.stringValue.toFloat();
+  json.get(d, "fields/Washer_status/stringValue");
+  if (!d.success) return WASHER_READY;
+  String v = d.stringValue; v.trim();
+  if (v.length() && isDigit(v[0])) return v.toInt();
+  if (v == "busy") return WASHER_BUSY;
+  if (v == "maintenance") return WASHER_MAINTENANCE;
+  if (v == "offline") return WASHER_OFFLINE;
+  return WASHER_READY;
 }
 
 bool jsonBool(FirebaseJson &json, const String &field) {
@@ -511,10 +751,18 @@ void notifyOwners(const String &title, const String &body, const String &type) {
   for (int i = 0; i < ownerCount; i++) notifyTarget("OWNER", ownerIds[i], title, body, type);
 }
 
+unsigned long clothesPatchFailedMs = 0;
 void setClothesDetected(bool value) {
+  if (clothesPatchFailedMs && millis() - clothesPatchFailedMs < 5000) return;   // เพิ่งล้มเหลว → รอ 5 วิค่อยลองใหม่
   FirebaseJson d;
   d.set("fields/Clothes_detected/booleanValue", value);
-  if (patchDoc(WASHER_PATH, d, "Clothes_detected")) clothesDetectedRemote = value;
+  if (patchDoc(WASHER_PATH, d, "Clothes_detected")) {
+    clothesDetectedRemote = value;
+    clothesPatchFailedMs = 0;
+    Serial.printf("👕 Clothes_detected = %s\n", value ? "true" : "false");
+  } else {
+    clothesPatchFailedMs = millis();
+  }
 }
 
 void setQueueCount(int count) {
@@ -564,7 +812,21 @@ void syncQueueMeta(QueueEntry *q, int n) {          // เรียง Queue_pos
   if (n != queueCount) setQueueCount(n);
 }
 
-void activateTurn(QueueEntry &e) {                  // waiting → active + เริ่มนับ 10 นาที
+// ข้อความเวลาเข้าใช้งาน เช่น "10 นาที" / "1 นาที" / "45 วินาที"
+String turnText() {
+  if (QUEUE_TURN_SECONDS % 60 == 0) return String(QUEUE_TURN_SECONDS / 60) + " นาที";
+  return String(QUEUE_TURN_SECONDS) + " วินาที";
+}
+
+// ลบ USER/{uid}.Active_queues.<เครื่องนี้> (key ขึ้นต้นด้วยตัวเลขได้ จึงครอบด้วย backtick)
+// ใส่ใน updateMask แต่ไม่ใส่ใน body = ลบฟิลด์นั้น · ถ้าไม่สำเร็จ แอปจะล้างให้เองตอนเปิดหน้า "คิวของฉัน"
+void clearActiveQueue(const String &uid) {
+  if (!uid.length()) return;
+  FirebaseJson d;   // body ว่าง {} + mask = ลบฟิลด์ใน mask
+  patchDoc("USER/" + uid, d, "Active_queues.`" + WASHER_ID + "`");
+}
+
+void activateTurn(QueueEntry &e) {                  // waiting → active + เริ่มนับเวลาเข้าใช้งาน
   time_t now = time(nullptr);
   FirebaseJson d;
   d.set("fields/Queue_status/integerValue", String(QUEUE_ACTIVE));
@@ -573,7 +835,7 @@ void activateTurn(QueueEntry &e) {                  // waiting → active + เ�
   if (!patchDoc(QUEUE_PATH + "/" + e.id, d, "Queue_status,Queue_turn_started_at,Queue_expires_at")) return;
   Serial.println("⏱️ Queue turn: " + e.userId);
 
-  String body = washerName + " ว่างแล้ว กรุณาเริ่มซักภายใน 10 นาที มิฉะนั้นคิวจะถูกยกเลิก";
+  String body = washerName + " ว่างแล้ว กรุณาเริ่มซักภายใน " + turnText() + " มิฉะนั้นคิวจะถูกยกเลิก";
   if (clothesStable) body += " (ยังมีผ้าของผู้ใช้ก่อนหน้าอยู่ในเครื่อง แต่คุณเริ่มซักได้ตามปกติ)";
   notifyUser(e.userId, "ถึงคิวของคุณแล้ว!", body, "queue");
 }
@@ -585,12 +847,29 @@ void expireTurn(QueueEntry *q, int &n) {            // หมดเวลา →
     return;
   }
   Serial.println("⌛ Queue expired: " + e.userId);
+  clearActiveQueue(e.userId);
   for (int i = 1; i < n; i++) q[i - 1] = q[i];
   n--;
   syncQueueMeta(q, n);
   notifyUser(e.userId, "คิวของคุณถูกยกเลิก",
-             "คุณไม่ได้เริ่มใช้งาน " + washerName + " ภายใน 10 นาที ระบบจึงยกเลิกคิวและให้คิวถัดไปใช้งานแทน",
+             "คุณไม่ได้เริ่มใช้งาน " + washerName + " ภายใน " + turnText() + " ระบบจึงยกเลิกคิวและให้คิวถัดไปใช้งานแทน",
              "queue");
+}
+
+// เครื่องต้องพักถึงเมื่อไร (0 = ไม่ต้องพัก) — สูตรเดียวกับแอป lib/usage_limit.dart
+time_t restingUntil() {
+  time_t now = time(nullptr);
+  if (lastCycleEndAt <= 0 || lastCycleEndAt > now) return 0;          // ยังไม่เคยซัก / รอบล่าสุดยังไม่จบ
+  long streak = now < lastCycleEndAt + REST_SECONDS ? runStreakSeconds : 0;  // ว่างครบเวลาพัก = นับใหม่
+  if (streak <= 0 || streak + washDurationSec <= MAX_CONTINUOUS_SECONDS) return 0;
+  return lastCycleEndAt + REST_SECONDS;
+}
+
+String hhmm(time_t t) {                  // เวลาไทย HH:MM
+  t += 7 * 3600;
+  struct tm tmv; gmtime_r(&t, &tmv);
+  char buf[6]; snprintf(buf, sizeof(buf), "%02d:%02d", tmv.tm_hour, tmv.tm_min);
+  return String(buf);
 }
 
 void queueTick() {
@@ -608,9 +887,20 @@ void queueTick() {
 
   if (q[0].status == QUEUE_ACTIVE) {
     if (q[0].expiresAt > 0 && time(nullptr) > q[0].expiresAt) expireTurn(q, n);
-  } else {
-    activateTurn(q[0]);   // 0 (waiting) → 1 (active)
+    return;
   }
+  time_t restUntil = restingUntil();
+  if (restUntil > 0) {                  // ☕ เครื่องพัก → ยังไม่เปิดคิว (0 → 1) จนกว่าจะพักเสร็จ
+    if (restNotifiedUntil != restUntil) {
+      restNotifiedUntil = restUntil;
+      Serial.println("☕ Machine resting until " + hhmm(restUntil) + " → queue waits");
+      notifyUser(q[0].userId, "เครื่องกำลังพัก",
+                 washerName + " ใช้งานต่อเนื่องครบกำหนดแล้ว ต้องพักถึง " + hhmm(restUntil) +
+                 " น. พักเสร็จเราจะแจ้งให้มาเริ่มซัก", "queue");
+    }
+    return;
+  }
+  activateTurn(q[0]);   // 0 (waiting) → 1 (active)
 }
 
 // ============================================================
@@ -625,6 +915,7 @@ void onCycleStarted(const String &userId, const String &usageId) {
   cycleWaterL = 0;
   postWash = false;
   clothesNotified = false;
+  wetComp = false;
   if (clothesDetectedRemote) setClothesDetected(false);
   Serial.printf("▶️ Cycle started by %s (%.2f kg)\n", userId.c_str(), weightBeforeKg);
 }
@@ -657,12 +948,14 @@ void onCycleEnded() {
   postWash = true;
   postWashStartedMs = millis();
   clothesNotified = false;
+  wetComp = wetResidualKg > 0;          // ถังเปียก → หักน้ำค้างตอนตรวจผ้า
+  wetCompSince = millis();
   Serial.println("⏹️ Cycle ended → checking load cell");
 }
 
 void finishCycleOnFirestore() {       // แอปไม่ได้ปิดรอบให้ → ESP32 ปิดเองเมื่อถึงเวลา
   FirebaseJson d;
-  d.set("fields/Washer_status/stringValue", "ready");
+  d.set("fields/Washer_status/integerValue", String(WASHER_READY));
   d.set("fields/Washer_command/integerValue", "0");
   // ฟิลด์ใน mask ที่ไม่มีใน data จะถูกลบ
   if (patchDoc(WASHER_PATH, d, "Washer_status,Washer_command,Washer_finish_time,Current_User_ID,Current_Usage_ID")) {
@@ -673,12 +966,12 @@ void finishCycleOnFirestore() {       // แอปไม่ได้ปิดร
 }
 
 void notifyClothesLeft() {
-  String kg = String(weightKg, 1);
+  String w = weightText(weightKg);
   notifyUser(previousUserId, "กรุณานำผ้าออกจากเครื่อง",
-             washerName + " ซักเสร็จแล้ว แต่ยังมีผ้าค้างอยู่ประมาณ " + kg +
-             " กก. กรุณานำผ้าออกเพื่อให้ผู้ใช้คิวถัดไปใช้งาน", "clothes_left");
+             washerName + " ซักเสร็จแล้ว แต่ยังมีผ้าค้างอยู่ประมาณ " + w +
+             " กรุณานำผ้าออกเพื่อให้ผู้ใช้คิวถัดไปใช้งาน", "clothes_left");
   notifyOwners("มีผ้าค้างในเครื่องซักผ้า",
-               washerName + " ซักเสร็จแล้วแต่ผู้ใช้ยังไม่นำผ้าออก (ประมาณ " + kg + " กก.)", "clothes_left");
+               washerName + " ซักเสร็จแล้วแต่ผู้ใช้ยังไม่นำผ้าออก (ประมาณ " + w + ")", "clothes_left");
 
   QueueEntry q[MAX_QUEUE + 3];
   int n = listQueue(q, MAX_QUEUE + 3);
@@ -694,12 +987,13 @@ void postWashTick() {
   bool hasClothes = scaleOk && clothesStable;   // HX711 เสีย → ถือว่าไม่มีผ้า (ไม่ให้คิวค้าง)
 
   if (!postWash) {
-    if (clothesDetectedRemote && !hasClothes) setClothesDetected(false);
+    // เครื่องว่าง: Clothes_detected = "ตอนนี้มีผ้าอยู่ในเครื่อง" ให้แอปแสดง (ไม่แจ้งเตือน ไม่ล็อกเครื่อง)
+    if (hasClothes != clothesDetectedRemote) setClothesDetected(hasClothes);
     return;
   }
   if (hasClothes) {
+    if (!clothesDetectedRemote) setClothesDetected(true);   // แอปแสดง "มีผ้าอยู่ในเครื่อง" ทันทีที่ซักเสร็จ
     if (!clothesNotified) {
-      setClothesDetected(true);
       notifyClothesLeft();
       clothesNotified = true;
     }
@@ -708,7 +1002,7 @@ void postWashTick() {
       postWash = false;
     }
   } else {
-    postWash = false;   // เอาผ้าออกแล้ว → queueTick เริ่มนับ 10 นาทีให้คิวแรก
+    postWash = false;   // เอาผ้าออกแล้ว → queueTick เริ่มนับเวลาเข้าใช้งานให้คิวแรก
     if (clothesDetectedRemote) setClothesDetected(false);
     Serial.println("✅ Drum empty → queue may proceed");
   }
@@ -720,13 +1014,14 @@ void postWashTick() {
 void pollWasher() {
   if (!Firebase.Firestore.getDocument(&fbdo, FIREBASE_PROJECT_ID, "", WASHER_PATH.c_str(),
         "Washer_command,Washer_status,Washer_finish_time,Current_User_ID,Current_Usage_ID,"
-        "Dormitory_ID,Washer_name,Queue_count,Clothes_detected")) {
+        "Dormitory_ID,Washer_name,Queue_count,Clothes_detected,"
+        "Run_streak_seconds,Last_cycle_end_at,Washer_duration")) {
     Serial.println("❌ get WASHER: " + fbdo.errorReason());
     return;
   }
   FirebaseJson json; json.setJsonData(fbdo.payload());
   int command = jsonNumber(json, "fields/Washer_command", 0);
-  String status = jsonString(json, "fields/Washer_status/stringValue");
+  int status = washerStatusOf(json);
   time_t finishAt = parseIso(jsonString(json, "fields/Washer_finish_time/timestampValue"));
   String currentUser = jsonString(json, "fields/Current_User_ID/stringValue");
   String usageId = jsonString(json, "fields/Current_Usage_ID/stringValue");
@@ -736,9 +1031,17 @@ void pollWasher() {
   if (dorm.length() && dorm != dormitoryId) { dormitoryId = dorm; ownersLoaded = false; }
   queueCount = jsonNumber(json, "fields/Queue_count", 0);
   clothesDetectedRemote = jsonBool(json, "fields/Clothes_detected");
+  runStreakSeconds = jsonNumber(json, "fields/Run_streak_seconds", 0);
+  lastCycleEndAt = parseIso(jsonString(json, "fields/Last_cycle_end_at/timestampValue"));
+  {
+    FirebaseJsonData d;
+    json.get(d, "fields/Washer_duration/doubleValue");
+    if (!d.success) json.get(d, "fields/Washer_duration/integerValue");
+    if (d.success && d.stringValue.toFloat() > 0) washDurationSec = max(1L, (long)lroundf(d.stringValue.toFloat() * 60));
+  }
 
   // ---------- คำสั่งจากแอป ----------
-  if (command == 1 && status == "busy") {
+  if (command == 1 && status == WASHER_BUSY) {
     Serial.println("🔔 [Command] Start");
     FirebaseJson d; d.set("fields/Washer_command/integerValue", "0");
     if (patchDoc(WASHER_PATH, d, "Washer_command")) performStartSequence();
@@ -746,10 +1049,10 @@ void pollWasher() {
     Serial.println("🔔 [Command] Stop/Finish");
     FirebaseJson d;
     d.set("fields/Washer_command/integerValue", "0");
-    d.set("fields/Washer_status/stringValue", "ready");
+    d.set("fields/Washer_status/integerValue", String(WASHER_READY));
     if (patchDoc(WASHER_PATH, d, "Washer_command,Washer_status")) {
       performStopSequence();
-      status = "ready";
+      status = WASHER_READY;
     }
   } else if (command == 3) {
     Serial.println("🔔 [Command] Tare load cell");
@@ -759,7 +1062,7 @@ void pollWasher() {
   }
 
   // ---------- สถานะรอบซัก ----------
-  bool busy = status == "busy";
+  bool busy = status == WASHER_BUSY;
   if (firstPoll) {
     firstPoll = false;
     if (!busy && clothesDetectedRemote) {          // รีบูตระหว่างรอคนเอาผ้าออก
@@ -801,6 +1104,46 @@ void handleSerial() {
                   machineBusy, postWash, queueCount, WiFi.status() == WL_CONNECTED, Firebase.ready());
   } else if (cmd == "tare") {
     tareScale();
+  } else if (cmd.startsWith("cal")) {
+    calibrateScale(cmd.substring(3).toFloat());
+  } else if (cmd == "scale") {
+    if (!USE_LOADCELL) { Serial.println("Load cell: disabled"); return; }
+    long raw = hxCount ? hxBuf[(hxIdx + WEIGHT_MEDIAN_N - 1) % WEIGHT_MEDIAN_N] : 0;
+    Serial.printf("HX711 ok=%d raw=%ld offset=%ld factor=%.1f\n", scaleOk, raw, hxOffset, hxFactor);
+    Serial.printf("ละเอียด %+.1f g (±%.1f g, %s) · แสดง %.0f g · มีผ้า=%d\n",
+                  fineKg * 1000, fineStdKg * 1000, fineStable() ? "นิ่ง" : "ไม่นิ่ง", weightKg * 1000, clothesStable);
+    Serial.printf("เกณฑ์มีผ้า %.0f g / ไม่มีผ้า %.0f g · น้ำค้างหลังซัก %.0f g (%s)\n",
+                  clothesOnKg * 1000, clothesOffKg * 1000, wetResidualKg * 1000, wetComp ? "กำลังหัก" : "ไม่หัก");
+  } else if (cmd.startsWith("th")) {             // th 30 = มีผ้าเมื่อ ≥ 30 กรัม
+    float g = cmd.substring(2).toFloat();
+    if (g < 5 || g > 1000) { Serial.println("❌ ใช้ th <กรัม> เช่น th 30 (5–1000)"); return; }
+    clothesOnKg = g / 1000.0f; clothesOffKg = clothesOnKg / 2;
+    prefs.begin("washer", false); prefs.putFloat("clothOnG", g); prefs.end();
+    Serial.printf("✅ มีผ้าเมื่อ ≥ %.0f g · ไม่มีผ้าเมื่อ ≤ %.0f g (บันทึกแล้ว)\n", g, g / 2);
+  } else if (cmd.startsWith("wet")) {            // wet = วัดน้ำค้างตอนนี้ (หลังซักรอบเปล่า) · wet 120 = ตั้งเอง · wet 0 = ปิด
+    String arg = cmd.substring(3); arg.trim();
+    float g = arg.length() ? arg.toFloat() : fineKg * 1000;   // ค่าละเอียดเทียบกับ tare ตอนถังแห้ง
+    if (g < 0) g = 0;
+    wetResidualKg = g / 1000.0f;
+    prefs.begin("washer", false); prefs.putFloat("wetG", g); prefs.end();
+    Serial.printf("✅ น้ำค้างหลังซัก = %.0f g (บันทึกแล้ว)\n", g);
+  } else if (cmd == "noise") {                   // วัด noise 10 วิ ตอนถังว่าง → แนะนำเกณฑ์
+    if (!USE_LOADCELL) { Serial.println("Load cell: disabled"); return; }
+    Serial.println("กำลังวัด 10 วินาที... อย่าแตะเครื่อง");
+    double sum = 0, sq = 0; float mn = 1e9, mx = -1e9; int n = 0;
+    double fsum = 0, fsq = 0; int fn = 0;
+    unsigned long t0 = millis();
+    while (millis() - t0 < 10000) {
+      float k = lastKgMed * 1000;
+      sum += k; sq += (double)k * k; mn = min(mn, k); mx = max(mx, k); n++;
+      if (fineCount >= FINE_N) { float f = fineKg * 1000; fsum += f; fsq += (double)f * f; fn++; }
+      delay(100);
+    }
+    double sd = sqrt(max(0.0, sq / n - (sum / n) * (sum / n)));
+    double fsd = fn ? sqrt(max(0.0, fsq / fn - (fsum / fn) * (fsum / fn))) : sd;
+    float suggest = max(10.0, ceil(max(6 * fsd, (double)(mx - mn) / 2) / 5) * 5);
+    Serial.printf("ค่าดิบ: เฉลี่ย %+.1f g · SD %.1f g · กว้าง %.1f g | ค่าละเอียด SD %.1f g\n", sum / n, sd, mx - mn, fsd);
+    Serial.printf("👉 แนะนำ: th %.0f  (ของที่เบากว่านี้ตรวจไม่ได้)\n", suggest);
   } else if (cmd == "start") {
     performStartSequence();      // ทดสอบรีเลย์เท่านั้น (ไม่เปลี่ยนสถานะใน Firestore)
   } else if (cmd == "stop") {
@@ -810,7 +1153,7 @@ void handleSerial() {
   } else if (cmd == "r2") {
     Serial.println("Relay START (GPIO32) 1s"); pressRelay(PIN_RELAY_START, 1000);
   } else if (cmd.length()) {
-    Serial.println("Commands: status | tare | start | stop | r1 | r2");
+    Serial.println("Commands: status | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
   }
 }
 
@@ -863,12 +1206,11 @@ void setup() {
   Firebase.reconnectWiFi(true);
 
   lastFlowMs = millis();
-  Serial.println("Commands: status | tare | start | stop | r1 | r2");
+  Serial.println("Commands: status | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
 }
 
 void loop() {
-  handleSerial();
-  updateWeight();
+  handleSerial();                    // updateWeight() อยู่ใน scaleTask แล้ว
 
   static unsigned long ntpRetryMs = 0;
   if (!timeSynced()) {               // ยังไม่มีเวลาที่ถูกต้อง → ยังไม่ส่งข้อมูล
@@ -881,6 +1223,10 @@ void loop() {
 
   if (millis() - lastSensorMs >= SENSOR_INTERVAL_MS) sensorTick();
   if (!Firebase.ready()) return;
+  if (clothesChanged) {              // ผ้าเปลี่ยน → ส่ง RTDB ทันที (Firestore ส่งใน postWashTick ด้านล่าง)
+    clothesChanged = false;
+    publishRealtime();
+  }
 
   if (lastPollMs == 0 || millis() - lastPollMs >= POLL_INTERVAL_MS) {
     lastPollMs = millis();

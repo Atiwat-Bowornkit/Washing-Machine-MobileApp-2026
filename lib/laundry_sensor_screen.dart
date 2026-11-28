@@ -65,7 +65,7 @@ class LaundrySensorScreen extends StatelessWidget {
           }
 
           final data = snapshot.data?.data() ?? {};
-          final washStatus = data['Washer_status']?.toString() ?? 'ready';
+          final washStatus = AppConstants.washerStatusOf(data['Washer_status']);
           final finishTime = data['Washer_finish_time'] as Timestamp?;
 
           return StreamBuilder<LiveSensorData>(
@@ -74,14 +74,14 @@ class LaundrySensorScreen extends StatelessWidget {
           final sensor = sensorSnap.data ?? LiveSensorData.empty;
           final hasSensorData = sensor.hasData && !sensor.isStale;
           final weightGrams = sensor.weightKg != null ? sensor.weightKg! * 1000 : null;
-          const threshold = AppConstants.loadCellEmptyThresholdGrams;
+          final threshold = sensor.thresholdG ?? AppConstants.loadCellEmptyThresholdGrams;
           final updatedAt = sensor.updatedAt;
 
           final hasLoadData = hasSensorData && sensor.hasLoadCell;
           final hasLaundry = hasLoadData && sensor.hasClothes;
-          final washFinished = washStatus != 'busy' ||
+          final washFinished = washStatus != AppConstants.washerBusy ||
               (finishTime != null && DateTime.now().isAfter(finishTime.toDate()));
-          final forgottenLaundry = hasLaundry && washFinished && washStatus != 'maintenance';
+          final forgottenLaundry = hasLaundry && washFinished && washStatus != AppConstants.washerMaintenance;
 
           final sensorState = !hasSensorData
               ? _SensorUiState.noData
@@ -387,7 +387,7 @@ class LaundrySensorScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                kg != null ? '${kg.toStringAsFixed(2)} kg' : '—',
+                kg != null ? AppConstants.weightLabel(kg, thai: false) : '—',
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
@@ -416,8 +416,8 @@ class LaundrySensorScreen extends StatelessWidget {
             children: [
               Text(
                 appProvider.translate(
-                  'เกณฑ์ว่าง < ${thresholdKg.toStringAsFixed(2)} kg',
-                  'Empty if < ${thresholdKg.toStringAsFixed(2)} kg',
+                  'มีผ้าเมื่อ ≥ ${AppConstants.weightLabel(thresholdKg)}',
+                  'Laundry if ≥ ${AppConstants.weightLabel(thresholdKg, thai: false)}',
                 ),
                 style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor),
               ),
@@ -434,16 +434,16 @@ class LaundrySensorScreen extends StatelessWidget {
 
   Widget _buildMachineMeta(
     AppProvider appProvider,
-    String washStatus,
+    int washStatus,
     Timestamp? finishTime,
     bool isDark,
   ) {
     String cycleText;
     Color cycleColor;
-    if (washStatus == 'maintenance') {
+    if (washStatus == AppConstants.washerMaintenance) {
       cycleText = appProvider.translate('ปิดปรับปรุง', 'Maintenance');
       cycleColor = AppConstants.errorColor;
-    } else if (washStatus == 'busy') {
+    } else if (washStatus == AppConstants.washerBusy) {
       final end = finishTime != null
           ? DateFormat('HH:mm').format(finishTime.toDate())
           : '--:--';

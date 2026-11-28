@@ -3,7 +3,7 @@
 เฟิร์มแวร์: `Hardware Code/Sakphajao_ESP32/Sakphajao_ESP32.ino` (แทน `ESP32 Code` และ `esp32/Sakphajao_Washer` เดิม)
 รวม: รีเลย์สั่งเครื่อง · ACS712 · YF-S201 · Load cell + HX711 · Realtime Database · SENSOR_HISTORY · USAGE_HISTORY · ระบบคิว · แจ้งเตือน (Firestore + FCM)
 
-การอ่านค่ากระแสไฟและน้ำใช้วิธีเดียวกับ `Hardware Code/ExampleCode.ino`
+การอ่านค่ากระแสไฟและน้ำใช้วิธีเดียวกับ `Hardware Code/Tests/ExampleCode/ExampleCode.ino`
 - กระแส: สุ่ม `analogRead` 1 วินาที → RMS → `× VREF/4095 × 1.5 ÷ 0.066` ต่ำกว่า 0.3 A = 0 · กำลังไฟ `P = 220 × I`
 - น้ำ: interrupt นับพัลส์ (debounce 2 ms, ต้องต่อเนื่อง 5 พัลส์) → `L/min = Hz ÷ 7.5`
 - เพิ่ม: พลังงาน `energy_Wh` สะสมต่อนาที (SENSOR_HISTORY) และต่อรอบซัก (USAGE_HISTORY)
@@ -16,16 +16,18 @@
 | รีเลย์ Start | GPIO32 | เหมือนเดิม |
 | ACS712-30A OUT | GPIO34 | ผ่านตัวแบ่งแรงดัน (DIVIDER_RATIO = 1.5) |
 | YF-S201 สัญญาณ (เหลือง) | GPIO27 | สัญญาณ 5V → ต้องลดเหลือ ≤ 3.3V (เช่น 10k/20k) · แดง 5V · ดำ GND |
-| HX711 DT | GPIO16 | Load cell 50kg ×4 ต่อเป็น full bridge เข้า HX711 ตัวเดียว (combinator board) |
-| HX711 SCK | GPIO17 | |
+| HX711 DT | GPIO19 | Load cell 50kg ×4 (full bridge 4 สาย) ต่อขนานเข้า HX711 ตัวเดียว · VCC 3V |
+| HX711 SCK | GPIO18 | ห้ามใช้ GPIO22 (ขา LED บนบอร์ด → ค่าเพี้ยน 4194303 / −7340033) |
 
-> Load cell 50kg แบบ 3 สาย 4 ตัว ต่อเข้า HX711 ตัวเดียวเป็น Wheatstone bridge เต็มวง แล้วอ่านเป็นน้ำหนักรวม
+> Load cell 50kg แบบ 4 สาย 4 ตัว (แดง E+ · ดำ E− · เขียว A+ · ขาว A−) ต่อขนานเข้า HX711 ตัวเดียวโดยตรง (ไม่ผ่าน shield) แล้วอ่านเป็นน้ำหนักรวม
 
 ## 2. ติดตั้ง Library (Arduino IDE → Library Manager)
 
 - **Firebase Arduino Client Library for ESP8266 and ESP32** (Mobizt, `Firebase_ESP_Client`) v4.4.x
 - **HX711 Arduino Library** (Bogdan Necula)
-- Board: ESP32 (Espressif) — เลือก Partition Scheme แบบ *Huge APP* / *Minimal SPIFFS* ถ้าโค้ดใหญ่เกิน
+- Board: **ESP32 Dev Module** (ใช้กับ LOLIN32 Lite ได้)
+- **Tools → Partition Scheme → "Huge APP (3MB No OTA/1MB SPIFFS)"** ⚠️ ต้องตั้ง — โค้ดใหญ่ ~1.33 MB เกินค่าเริ่มต้น 1.25 MB
+  (ถ้าไม่ตั้งจะขึ้น `Sketch too big` / `text section exceeds available space in board`)
 
 ## 3. ตั้งค่า Firebase (ทำครั้งเดียว)
 
@@ -67,15 +69,28 @@ match /WASHER/{washerId} {
 
 ## 4. Calibrate
 
-- **ยังไม่ได้ติด Load cell?** ตั้ง `USE_LOADCELL = false` (ค่าเริ่มต้น) ที่หัวไฟล์ `.ino` — ระบบจะไม่อ่าน HX711 และถือว่าไม่มีผ้าเสมอ (คิวทำงานต่อทันทีหลังซักเสร็จ) ติดตั้งแล้วค่อยเปลี่ยนเป็น `true`
+- **ปิด Load cell ชั่วคราว**: ตั้ง `USE_LOADCELL = false` ที่หัวไฟล์ `.ino` — ระบบจะไม่อ่าน HX711 และถือว่าไม่มีผ้าเสมอ (ค่าเริ่มต้นตอนนี้ `true`)
 
-- **Load cell**: บูตครั้งแรกต้อง *ไม่มีผ้าในเครื่อง* (ระบบ tare แล้วจำค่าไว้ใน flash) — tare ใหม่ได้โดยตั้ง `Washer_command = 3` ใน Firestore
-  ปรับ `LOADCELL_CALIBRATION` ด้วยของที่รู้น้ำหนัก: `ค่า = ค่าดิบที่อ่านได้ / น้ำหนักจริง(กรัม)`
-- **มีผ้า/ไม่มีผ้า**: มีผ้าเมื่อ ≥ 0.30 kg, ไม่มีผ้าเมื่อ ≤ 0.20 kg (ต้องนิ่ง 5 วินาที) — ปรับที่ `CLOTHES_ON_KG` / `CLOTHES_OFF_KG`
-  (ถ้าเปลี่ยน ให้แก้ `AppConstants.loadCellEmptyThresholdGrams` ในแอปให้ตรงกัน)
+- **Load cell**: tare = ตั้งศูนย์ตอน *เครื่องซักผ้าว่าง* (น้ำหนักที่ได้ = น้ำหนักผ้าอย่างเดียว)
+  - บูตครั้งแรกระบบ tare ให้เอง แล้วจำไว้ใน flash · tare ใหม่: พิมพ์ `tare` ใน Serial หรือตั้ง `Washer_command = 3` ใน Firestore
+  - คาลิเบรต: tare ตอนว่าง → วางของที่รู้น้ำหนักในถัง → พิมพ์ `cal 5` (5 = kg) ค่าจะถูกบันทึกใน flash
+  - ค่าเริ่มต้น `LOADCELL_FACTOR_DEFAULT = 21191` ค่าดิบ/kg (ถ้าบอร์ดเคยคาลิเบรตด้วย `LoadCell_Kg` จะใช้ค่านั้นให้เอง)
+  - กรองค่า: ตัดค่าเสียจากการสื่อสาร · ค่ากลาง 7 ค่า · เฉลี่ยให้นิ่ง (เปลี่ยน > 1 kg ตามทันที)
+  - ชดเชยศูนย์ลอย: เครื่องว่าง + ไม่มีผ้า + นิ่ง 30 วิ → ตั้งศูนย์ใหม่อัตโนมัติ (แก้อาการค้าง −1.5 kg หลังยกของหนัก)
+  - `scale` ใน Serial = ดูค่าดิบ / offset / factor / น้ำหนัก
+- **มีผ้า/ไม่มีผ้า (ตรวจได้ถึงถุงเท้า 1 ข้าง)**: ค่าเริ่มต้น มีผ้าเมื่อ ≥ 30 g · ไม่มีผ้าเมื่อ ≤ 15 g
+  - ค่าละเอียด = เฉลี่ย ~3 วินาที ตัดสินเฉพาะตอนค่านิ่ง · ผ้า ≥ 0.5 kg ตัดสินทันที · แอปเห็นภายใน ~4–6 วินาที
+  - ตั้งค่าครั้งแรก (ทำตามลำดับ):
+    1. ถังแห้งและว่าง → `tare`
+    2. `noise` (วัด 10 วินาที) → พิมพ์ `th <ค่าที่แนะนำ>` เช่น `th 30`
+    3. ซักรอบเปล่า (ไม่ใส่ผ้า) → จบรอบแล้วพิมพ์ `wet` **ภายใน 30 วินาที** = จำน้ำค้างในถังเปียก ระบบจะหักค่านี้ตอนตรวจผ้าหลังซัก
+    4. ทดสอบ: วางถุงเท้า 1 ข้าง → ต้องเห็น `👕 Clothes DETECTED`
+  - แอปอ่านเกณฑ์จริงจาก RTDB `load_cell/threshold_g` (ไม่ต้องแก้แอปเมื่อเปลี่ยน `th`)
+  - ข้อจำกัด: load cell 4×50 kg รับน้ำหนักทั้งเครื่อง (~35 kg) ของ 30 g = 0.015% ของพิกัด — ทำได้เมื่อค่าศูนย์นิ่ง
+    ศูนย์ที่ค่อยๆ ลอยระบบแก้เองทุก 30 วิ · น้ำค้างหลังซักแต่ละรอบไม่เท่ากันเป๊ะ → ถ้าต่างกันมากกว่าเกณฑ์ อาจแจ้งผิด
 - **ACS712**: ค่าต่ำกว่า `CURRENT_ZERO_A` (0.3 A) = 0 · เครื่องถือว่าทำงานเมื่อ > `RUNNING_CURRENT_A` (0.5 A) · ถ้าค่าคลาดเคลื่อนเทียบกับ clamp meter แล้วปรับ `SENSITIVITY` / `DIVIDER_RATIO`
 - **YF-S201**: `HZ_PER_LPM = 7.5` — ถ้าปริมาณน้ำคลาดเคลื่อน ให้เทียบกับถังตวงแล้วปรับค่านี้
-- **ทดสอบผ่าน Serial Monitor (115200)**: `status` ดูค่าเซนเซอร์/สถานะ · `tare` ตั้งศูนย์ load cell · `start` / `stop` ทดสอบรีเลย์
+- **ทดสอบผ่าน Serial Monitor (115200, Newline)**: `status` ดูค่าเซนเซอร์/สถานะ · `scale` ค่า load cell · `tare` ตั้งศูนย์ · `cal <kg>` คาลิเบรต · `noise` วัด noise · `th <g>` เกณฑ์มีผ้า · `wet [g]` น้ำค้างหลังซัก · `start` / `stop` ทดสอบรีเลย์
 
 ## 5. การทำงาน
 
