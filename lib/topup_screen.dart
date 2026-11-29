@@ -312,14 +312,6 @@ class _TopupScreenState extends State<TopupScreen> {
     }
   }
 
-  Future<void> _updateUserBalance(AppProvider appProvider) async {
-    // This is no longer called by the UI Timer.
-    // In a real system, the balance is updated by a Cloud Function (Backend).
-    // For this prototype, if the status is success, we assume balance is already updated by backend.
-    // We just need to refresh UI.
-    setState(() {});
-  }
-
   void _showSuccessDialog(AppProvider appProvider) {
     showDialog(
       context: context,
@@ -333,7 +325,7 @@ class _TopupScreenState extends State<TopupScreen> {
             Container(
               width: 64,
               height: 64,
-              decoration: BoxDecoration(color: AppConstants.successColor.withOpacity(0.12), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppConstants.successColor.withValues(alpha: 0.12), shape: BoxShape.circle),
               child: const Icon(Icons.check_rounded, color: AppConstants.successColor, size: 36),
             ).animate().scale(begin: const Offset(0.5, 0.5), duration: 450.ms, curve: Curves.easeOutBack),
             const SizedBox(height: 16),
@@ -516,7 +508,7 @@ class _TopupScreenState extends State<TopupScreen> {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
-            color: isSelected ? AppConstants.primaryColor.withOpacity(0.08) : Theme.of(context).cardColor,
+            color: isSelected ? AppConstants.primaryColor.withValues(alpha: 0.08) : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
             border: Border.all(color: isSelected ? AppConstants.primaryColor : border, width: isSelected ? 1.5 : 1),
           ),
@@ -548,7 +540,7 @@ class _TopupScreenState extends State<TopupScreen> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            color: isCustom ? AppConstants.primaryColor.withOpacity(0.08) : Colors.transparent,
+            color: isCustom ? AppConstants.primaryColor.withValues(alpha: 0.08) : Colors.transparent,
             borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
             border: Border.all(
               color: isCustom ? AppConstants.primaryColor : AppConstants.borderOf(context),

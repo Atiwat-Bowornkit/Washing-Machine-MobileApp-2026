@@ -180,7 +180,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                       child: CircleAvatar(
                         radius: 60,
-                        backgroundColor: Theme.of(context).dividerColor.withOpacity(0.1),
+                        backgroundColor: Theme.of(context).dividerColor.withValues(alpha: 0.1),
                         backgroundImage: _pickedImage != null
                             ? FileImage(_pickedImage!)
                             : (_currentImageUrl != null
@@ -278,11 +278,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         fillColor: Theme.of(context).cardColor,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15), 
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.1))
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15), 
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withOpacity(0.1))
+          borderSide: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.1))
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15), 

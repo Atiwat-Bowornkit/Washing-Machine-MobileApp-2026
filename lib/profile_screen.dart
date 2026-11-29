@@ -120,7 +120,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () => appProvider.setDarkMode(!appProvider.isDarkMode),
                   trailing: Switch.adaptive(
                     value: appProvider.isDarkMode,
-                    activeColor: AppConstants.primaryColor,
+                    activeThumbColor: AppConstants.primaryColor,
                     onChanged: appProvider.setDarkMode,
                   ),
                 ),
@@ -172,7 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           CircleAvatar(
             radius: 32,
-            backgroundColor: AppConstants.primaryColor.withOpacity(0.12),
+            backgroundColor: AppConstants.primaryColor.withValues(alpha: 0.12),
             backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
             child: imageUrl == null ? const Icon(Icons.person_outline_rounded, size: 30, color: AppConstants.primaryColor) : null,
           ),
@@ -391,7 +391,7 @@ class _MenuRow extends StatelessWidget {
             if (trailing != null)
               trailing!
             else if (showChevron)
-              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withOpacity(0.6)),
+              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withValues(alpha: 0.6)),
           ],
         ),
       ),

@@ -89,7 +89,7 @@ class AppDrawer extends StatelessWidget {
                     onTap: () => appProvider.setDarkMode(!appProvider.isDarkMode),
                     trailing: Switch.adaptive(
                       value: appProvider.isDarkMode,
-                      activeColor: AppConstants.primaryColor,
+                      activeThumbColor: AppConstants.primaryColor,
                       onChanged: appProvider.setDarkMode,
                     ),
                   ),
@@ -191,7 +191,7 @@ class _DrawerHeader extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 24,
-                        backgroundColor: AppConstants.primaryColor.withOpacity(0.12),
+                        backgroundColor: AppConstants.primaryColor.withValues(alpha: 0.12),
                         backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
                         child: imageUrl == null ? const Icon(Icons.person_outline_rounded, color: AppConstants.primaryColor) : null,
                       ),
@@ -295,7 +295,7 @@ class _DrawerItem extends StatelessWidget {
     return PressableScale(
       pressedScale: 0.97,
       child: Material(
-        color: selected ? AppConstants.primaryColor.withOpacity(0.1) : Colors.transparent,
+        color: selected ? AppConstants.primaryColor.withValues(alpha: 0.1) : Colors.transparent,
         borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
         child: InkWell(
           onTap: () {
@@ -315,7 +315,7 @@ class _DrawerItem extends StatelessWidget {
                     style: TextStyle(fontSize: 14.5, fontWeight: selected ? FontWeight.w600 : FontWeight.w500, color: foreground),
                   ),
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
           ),
@@ -329,7 +329,7 @@ class LanguageToggle extends StatelessWidget {
   final String language;
   final ValueChanged<String> onChanged;
 
-  const LanguageToggle({required this.language, required this.onChanged});
+  const LanguageToggle({super.key, required this.language, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {

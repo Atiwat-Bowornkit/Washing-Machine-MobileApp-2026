@@ -133,7 +133,7 @@ class _MapScreenState extends State<MapScreen> {
 
     final ui.Image image = await pictureRecorder.endRecording().toImage(width.toInt(), height.toInt());
     final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.fromBytes(byteData!.buffer.asUint8List());
+    return BitmapDescriptor.bytes(byteData!.buffer.asUint8List(), bitmapScaling: MapBitmapScaling.none);
   }
 
   void _showDormitoryDetail(Map<String, dynamic> data, String docId) {
@@ -162,7 +162,7 @@ class _MapScreenState extends State<MapScreen> {
           color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(28),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, -5))
+            BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 20, offset: const Offset(0, -5))
           ],
         ),
         child: Column(
@@ -179,7 +179,7 @@ class _MapScreenState extends State<MapScreen> {
                       width: double.infinity,
                       child: imageUrl.isNotEmpty
                           ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover)
-                          : Container(color: AppConstants.primaryColor.withOpacity(0.1), child: const Icon(Icons.domain, size: 50, color: Colors.grey)),
+                          : Container(color: AppConstants.primaryColor.withValues(alpha: 0.1), child: const Icon(Icons.domain, size: 50, color: Colors.grey)),
                     ),
                   ),
                 ),
@@ -188,7 +188,7 @@ class _MapScreenState extends State<MapScreen> {
                   child: GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: CircleAvatar(
-                      backgroundColor: Colors.black.withOpacity(0.3),
+                      backgroundColor: Colors.black.withValues(alpha: 0.3),
                       radius: 15,
                       child: const Icon(Icons.close, color: Colors.white, size: 18),
                     ),

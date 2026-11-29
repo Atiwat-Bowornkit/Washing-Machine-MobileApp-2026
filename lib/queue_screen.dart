@@ -447,7 +447,7 @@ class _QueueScreenState extends State<QueueScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(
-              color: AppConstants.primaryColor.withOpacity(0.1),
+              color: AppConstants.primaryColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
@@ -607,11 +607,11 @@ class _QueueScreenState extends State<QueueScreen> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
         gradient: LinearGradient(
-          colors: [color.withOpacity(0.16), color.withOpacity(0.05)],
+          colors: [color.withValues(alpha: 0.16), color.withValues(alpha: 0.05)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(color: color.withOpacity(0.25)),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -644,7 +644,7 @@ class _QueueScreenState extends State<QueueScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor.withOpacity(0.7),
+                color: Theme.of(context).cardColor.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -785,7 +785,7 @@ class _BigValue extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Theme.of(context).cardColor,
-        border: Border.all(color: color.withOpacity(0.35), width: 3),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 3),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -869,7 +869,7 @@ class _CountdownRingState extends State<_CountdownRing> {
               strokeWidth: 7,
               strokeCap: StrokeCap.round,
               color: c,
-              backgroundColor: c.withOpacity(0.15),
+              backgroundColor: c.withValues(alpha: 0.15),
             ),
           ),
           Column(
@@ -935,7 +935,7 @@ class _StepTracker extends StatelessWidget {
                     color: i < step
                         ? AppConstants.primaryColor
                         : i == step
-                            ? AppConstants.primaryColor.withOpacity(0.15)
+                            ? AppConstants.primaryColor.withValues(alpha: 0.15)
                             : Colors.transparent,
                     border: Border.all(
                       color: i <= step ? AppConstants.primaryColor : inactive,
@@ -945,7 +945,7 @@ class _StepTracker extends StatelessWidget {
                   child: Icon(
                     i < step ? Icons.check_rounded : icons[i],
                     size: 17,
-                    color: i < step ? Colors.white : (i == step ? AppConstants.primaryColor : hint.withOpacity(0.6)),
+                    color: i < step ? Colors.white : (i == step ? AppConstants.primaryColor : hint.withValues(alpha: 0.6)),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1014,7 +1014,7 @@ class _QueueStrip extends StatelessWidget {
             child: _slot(
               context,
               circle: Container(
-                decoration: BoxDecoration(color: machineColor.withOpacity(0.15), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: machineColor.withValues(alpha: 0.15), shape: BoxShape.circle),
                 child: Icon(resting ? Icons.coffee_rounded : Icons.local_laundry_service_rounded, color: machineColor, size: 22),
               ),
               label: isBusy
@@ -1046,8 +1046,8 @@ class _QueueStrip extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isMe ? color : color.withOpacity(0.12),
-          border: isMe ? Border.all(color: color.withOpacity(0.35), width: 3) : null,
+          color: isMe ? color : color.withValues(alpha: 0.12),
+          border: isMe ? Border.all(color: color.withValues(alpha: 0.35), width: 3) : null,
         ),
         child: Text(
           '${i + 1}',
@@ -1081,10 +1081,10 @@ class _QueueStrip extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: Theme.of(context).dividerColor, width: 1.5),
         ),
-        child: Text('${i + 1}', style: TextStyle(fontSize: 14, color: Theme.of(context).hintColor.withOpacity(0.5))),
+        child: Text('${i + 1}', style: TextStyle(fontSize: 14, color: Theme.of(context).hintColor.withValues(alpha: 0.5))),
       ),
       label: t.translate('ว่าง', 'Open'),
-      labelColor: Theme.of(context).hintColor.withOpacity(0.6),
+      labelColor: Theme.of(context).hintColor.withValues(alpha: 0.6),
     );
   }
 
@@ -1196,7 +1196,7 @@ class _LiveClothesCard extends StatelessWidget {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
                     child: Icon(icon, color: color, size: 21),
                   ),
                   const SizedBox(width: 12),
@@ -1275,7 +1275,7 @@ class _HowItWorksSheet extends StatelessWidget {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: BoxDecoration(color: AppConstants.primaryColor.withOpacity(0.12), shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: AppConstants.primaryColor.withValues(alpha: 0.12), shape: BoxShape.circle),
                   child: Icon(steps[i].$1, color: AppConstants.primaryColor, size: 18),
                 ),
                 const SizedBox(width: 12),
@@ -1296,7 +1296,7 @@ class _HowItWorksSheet extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: AppConstants.warningColor.withOpacity(0.1),
+            color: AppConstants.warningColor.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(

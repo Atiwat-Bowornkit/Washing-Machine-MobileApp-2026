@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -412,7 +411,7 @@ class _WashScreenState extends State<WashScreen> {
             Container(
               width: 56,
               height: 56,
-              decoration: BoxDecoration(color: AppConstants.warningColor.withOpacity(0.12), shape: BoxShape.circle),
+              decoration: BoxDecoration(color: AppConstants.warningColor.withValues(alpha: 0.12), shape: BoxShape.circle),
               child: const Icon(Icons.account_balance_wallet_outlined, color: AppConstants.warningColor, size: 28),
             ).animate().scale(begin: const Offset(0.6, 0.6), duration: 400.ms, curve: Curves.easeOutBack),
             const SizedBox(height: 16),
@@ -647,7 +646,7 @@ class _WashScreenState extends State<WashScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(

@@ -109,7 +109,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor, 
                 borderRadius: BorderRadius.circular(28), 
-                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.05))
+                border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.05))
               ),
               child: Column(
                 children: [
@@ -191,7 +191,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         BoxShadow(
                           color: (isOffline 
                               ? AppConstants.offlineColor 
-                              : (isDark ? Colors.black : const Color(0xFF0EA5E9))).withOpacity(isDark ? 0.4 : 0.3),
+                              : (isDark ? Colors.black : const Color(0xFF0EA5E9))).withValues(alpha: isDark ? 0.4 : 0.3),
                           blurRadius: 12,
                           offset: const Offset(0, 6),
                         )
@@ -326,7 +326,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       ],
                     ),
-                  ).animate(onPlay: (controller) => controller.repeat()).shimmer(duration: 2500.ms, color: Colors.white.withOpacity(0.15)),
+                  ).animate(onPlay: (controller) => controller.repeat()).shimmer(duration: 2500.ms, color: Colors.white.withValues(alpha: 0.15)),
                 ),
               );
             },
@@ -342,7 +342,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       width: 45,
       height: 60,
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0),
+        color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
@@ -350,7 +350,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Container(
             height: 10,
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFCBD5E1),
+              color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFCBD5E1),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
             ),
           ),
@@ -361,7 +361,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 height: 26,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark ? Colors.white.withOpacity(0.2) : const Color(0xFFDBEAFE),
+                  color: isDark ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFDBEAFE),
                   border: Border.all(color: isDark ? Colors.white38 : const Color(0xFF94A3B8), width: 2),
                 ),
               ),
@@ -370,7 +370,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           Container(
             height: 10,
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withOpacity(0.15) : const Color(0xFF94A3B8),
+              color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFF94A3B8),
               borderRadius: const BorderRadius.vertical(bottom: Radius.circular(6)),
             ),
           ),
@@ -386,7 +386,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         Container(
           padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: isDark ? Colors.white.withOpacity(0.2) : const Color(0xFFE0F2FE),
+            color: isDark ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFE0F2FE),
             shape: BoxShape.circle,
           ),
           child: Icon(Icons.water_drop_outlined, color: isDark ? Colors.white : const Color(0xFF0284C7), size: 16),
@@ -395,7 +395,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.15),
+            color: Colors.white.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Colors.white24),
           ),
@@ -600,7 +600,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
                     child: Icon(
                       isTopup ? Icons.account_balance_wallet_outlined : Icons.local_laundry_service_outlined,
                       color: color,
@@ -720,7 +720,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Container(
                 width: 40, height: 4, 
                 decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor.withOpacity(0.2), 
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.2), 
                   borderRadius: BorderRadius.circular(2)
                 )
               ),
@@ -734,7 +734,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.1)),
+                  border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.1)),
                 ),
                 child: FutureBuilder<Map<String, String>>(
                   future: () async {
@@ -865,7 +865,6 @@ class LiveCountdownText extends StatefulWidget {
 class _LiveCountdownTextState extends State<LiveCountdownText> {
   Timer? _timer;
   String _displayTime = "00:00";
-  bool _hasCleanedUp = false;
 
   @override
   void initState() {
@@ -962,7 +961,7 @@ class _LiveWashingProgressState extends State<LiveWashingProgress> {
         height: 8,
         child: LinearProgressIndicator(
           value: _progress, 
-          backgroundColor: Colors.white.withOpacity(0.2),
+          backgroundColor: Colors.white.withValues(alpha: 0.2),
           valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
         ),
       ),

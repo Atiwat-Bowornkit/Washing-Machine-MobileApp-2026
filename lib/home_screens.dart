@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -72,7 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
       key: _scaffoldKey,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       drawer: const AppDrawer(),
-      drawerScrimColor: Colors.black.withOpacity(0.35),
+      drawerScrimColor: Colors.black.withValues(alpha: 0.35),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _onRefresh,
@@ -124,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          if (trailing != null) trailing,
+          ?trailing,
         ],
       ),
     );
@@ -247,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                     isOffline
                                                         ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
                                                         : '$location · $maxLoad kg',
-                                                    style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12.5),
+                                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5),
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
                                                   );
@@ -274,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: LinearProgressIndicator(
                                       value: 0.0,
                                       minHeight: 8,
-                                      backgroundColor: Colors.white.withOpacity(0.2),
+                                      backgroundColor: Colors.white.withValues(alpha: 0.2),
                                     ),
                                   ),
                               ],
@@ -298,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.15),
+        color: Colors.white.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(
@@ -354,7 +353,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 return CircleAvatar(
                   radius: 22,
-                  backgroundColor: AppConstants.primaryColor.withOpacity(0.12),
+                  backgroundColor: AppConstants.primaryColor.withValues(alpha: 0.12),
                   backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
                   child: imageUrl == null ? const Icon(Icons.person_outline_rounded, color: AppConstants.primaryColor) : null,
                 );
@@ -473,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   appProvider.translate('ยอดเงินคงเหลือ', 'Remaining Balance'),
-                  style: TextStyle(fontSize: 13, color: Colors.white.withOpacity(0.6)),
+                  style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.6)),
                 ),
                 const SizedBox(height: 4),
                 StreamBuilder<DocumentSnapshot>(
@@ -490,7 +489,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Text(
                           '฿',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: Colors.white.withOpacity(0.6)),
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.6)),
                         ),
                         const SizedBox(width: 4),
                         Text(
@@ -660,7 +659,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(10),
                                   child: Container(
-                                    width: 72, height: 72, color: Theme.of(context).dividerColor.withOpacity(0.4),
+                                    width: 72, height: 72, color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
                                     child: imageUrl.isNotEmpty
                                         ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover)
                                         : Icon(Icons.domain, size: 28, color: Theme.of(context).hintColor),
@@ -695,7 +694,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-                              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withOpacity(0.6)),
+                              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withValues(alpha: 0.6)),
                             ],
                           ),
                         ),

@@ -238,7 +238,7 @@ class NotificationListScreen extends StatelessWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: 20),
           decoration: BoxDecoration(
-            color: AppConstants.errorColor.withOpacity(0.12),
+            color: AppConstants.errorColor.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(AppConstants.cardRadius),
           ),
           child: const Icon(Icons.delete_outline_rounded, color: AppConstants.errorColor),
@@ -247,7 +247,7 @@ class NotificationListScreen extends StatelessWidget {
           color: Theme.of(context).cardColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-            side: BorderSide(color: isUnread ? AppConstants.primaryColor.withOpacity(0.35) : AppConstants.borderOf(context)),
+            side: BorderSide(color: isUnread ? AppConstants.primaryColor.withValues(alpha: 0.35) : AppConstants.borderOf(context)),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -265,7 +265,7 @@ class NotificationListScreen extends StatelessWidget {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: BoxDecoration(color: color.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
                     child: Icon(_getIcon(type), color: color, size: 20),
                   ),
                   const SizedBox(width: 12),
@@ -282,7 +282,7 @@ class NotificationListScreen extends StatelessWidget {
                                 style: TextStyle(
                                   fontWeight: isUnread ? FontWeight.w600 : FontWeight.w500,
                                   fontSize: 15,
-                                  color: isUnread ? null : Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(0.75),
+                                  color: isUnread ? null : Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.75),
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,

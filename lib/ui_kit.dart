@@ -52,7 +52,7 @@ class _AppLoaderState extends State<AppLoader> with SingleTickerProviderStateMix
                   height: dot,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: color.withOpacity(0.45 + 0.55 * wave),
+                    color: color.withValues(alpha: 0.45 + 0.55 * wave),
                   ),
                 ),
               );
@@ -103,7 +103,7 @@ class SkeletonBox extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.07) : const Color(0xFFE8EEF3),
+        color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE8EEF3),
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -122,7 +122,7 @@ class Shimmer extends StatelessWidget {
         .animate(onPlay: (c) => c.repeat())
         .shimmer(
           duration: 1300.ms,
-          color: isDark ? Colors.white.withOpacity(0.10) : Colors.white.withOpacity(0.75),
+          color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.75),
         );
   }
 }
@@ -397,7 +397,7 @@ class StateView extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [c.withOpacity(0.16), c.withOpacity(0.06)],
+                  colors: [c.withValues(alpha: 0.16), c.withValues(alpha: 0.06)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),

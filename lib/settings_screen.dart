@@ -62,7 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => appProvider.setNotificationsEnabled(!appProvider.notificationsEnabled),
               trailing: Switch.adaptive(
                 value: appProvider.notificationsEnabled,
-                activeColor: AppConstants.primaryColor,
+                activeThumbColor: AppConstants.primaryColor,
                 onChanged: appProvider.setNotificationsEnabled,
               ),
             ),
@@ -167,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             if (trailing != null) ...[const SizedBox(width: 8), trailing],
-            if (showChevron) Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withOpacity(0.6)),
+            if (showChevron) Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withValues(alpha: 0.6)),
           ],
         ),
       ),

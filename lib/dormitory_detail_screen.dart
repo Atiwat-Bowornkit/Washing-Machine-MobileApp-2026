@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -80,7 +79,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
       leading: Padding(
         padding: const EdgeInsets.all(8.0),
         child: CircleAvatar(
-          backgroundColor: Colors.black.withOpacity(0.3),
+          backgroundColor: Colors.black.withValues(alpha: 0.3),
           child: IconButton(
             icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
             onPressed: () => Navigator.pop(context),
@@ -115,9 +114,9 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withOpacity(0.4),
+                    Colors.black.withValues(alpha: 0.4),
                     Colors.transparent,
-                    Colors.black.withOpacity(0.7),
+                    Colors.black.withValues(alpha: 0.7),
                   ],
                 ),
               ),
@@ -128,7 +127,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
               right: 15,
               child: CircleAvatar(
                 radius: 20,
-                backgroundColor: Colors.black.withOpacity(0.3),
+                backgroundColor: Colors.black.withValues(alpha: 0.3),
                 child: IconButton(
                   tooltip: 'Report',
                   padding: EdgeInsets.zero,
@@ -372,7 +371,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                                       width: 44,
                                       height: 44,
                                       decoration: BoxDecoration(
-                                        color: statusColor.withOpacity(0.1),
+                                        color: statusColor.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Icon(statusIcon, color: statusColor, size: 22),
@@ -538,7 +537,6 @@ class BusyWasherTimer extends StatefulWidget {
 class _BusyWasherTimerState extends State<BusyWasherTimer> {
   Timer? _timer;
   String _timeLeft = "00:00";
-  bool _hasCleanedUp = false;
 
   @override
   void initState() {
@@ -632,7 +630,7 @@ class _BusyWasherProgressState extends State<BusyWasherProgress> {
       child: LinearProgressIndicator(
         value: _progress,
         minHeight: 4,
-        backgroundColor: Colors.orange.withOpacity(0.12),
+        backgroundColor: Colors.orange.withValues(alpha: 0.12),
         valueColor: const AlwaysStoppedAnimation<Color>(Colors.orange),
       ),
     );
