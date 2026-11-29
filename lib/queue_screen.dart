@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'animations.dart';
 import 'app_provider.dart';
 import 'constants.dart';
+import 'dorm_booking_service.dart';
 import 'dorm_booking_ui.dart';
 import 'laundry_sensor_screen.dart';
 import 'queue_service.dart';
@@ -64,6 +65,93 @@ enum _Mode {
 
 /// สีของสถานะ "พักเครื่อง"
 const Color _restColor = Color(0xFF8D6E63);
+
+/// แถบสลับเครื่อง — แสดงเมื่อผู้ใช้มีคิวมากกว่า 1 เครื่อง (USER.Active_queues)
+class _QueueSwitcher extends StatefulWidget {
+  final String currentWasherId;
+  final String? uid;
+  final AppProvider t;
+  const _QueueSwitcher({required this.currentWasherId, required this.uid, required this.t});
+
+  @override
+  State<_QueueSwitcher> createState() => _QueueSwitcherState();
+}
+
+class _QueueSwitcherState extends State<_QueueSwitcher> {
+  late final Stream<List<MyQueueRef>>? _refs =
+      widget.uid == null ? null : DormBookingService.watchMyQueues(widget.uid!);
+  final Map<String, Map<String, dynamic>> _washers = {}; // cache ข้อมูลเครื่อง
+  final Set<String> _loading = {};
+
+  void _load(Iterable<String> ids) {
+    final missing = ids.where((id) => !_washers.containsKey(id) && !_loading.contains(id)).toList();
+    if (missing.isEmpty) return;
+    _loading.addAll(missing);
+    for (final id in missing) {
+      FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(id).get().then((d) {
+        if (!mounted) return;
+        setState(() {
+          _washers[id] = d.data() ?? const {};
+          _loading.remove(id);
+        });
+      }).catchError((_) {
+        _loading.remove(id);
+      });
+    }
+  }
+
+  void _open(MyQueueRef r) {
+    final w = _washers[r.washerId] ?? const {};
+    final duration = AppConstants.washDurationSeconds(w['Washer_duration']);
+    Navigator.pushReplacement(
+      context,
+      smoothRoute(QueueScreen(
+        washerId: r.washerId,
+        washerName: (w['Washer_name'] as String?) ?? 'เครื่องซักผ้า',
+        dormitoryId: r.dormId,
+        location: (w['Washer_location'] as String?) ?? '',
+        price: int.tryParse(w['Washer_price']?.toString() ?? '') ?? 0,
+        durationMinutes: (duration / 60).ceil(),
+      )),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stream = _refs;
+    if (stream == null) return const SizedBox.shrink();
+    return StreamBuilder<List<MyQueueRef>>(
+      stream: stream,
+      builder: (context, snap) {
+        final refs = snap.data ?? const <MyQueueRef>[];
+        if (refs.length < 2 || !refs.any((r) => r.washerId == widget.currentWasherId)) return const SizedBox.shrink();
+        _load(refs.map((r) => r.washerId));
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final r in refs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      avatar: const Icon(Icons.local_laundry_service_rounded, size: 16),
+                      label: Text((_washers[r.washerId]?['Washer_name'] as String?) ?? widget.t.translate('เครื่อง...', 'Machine...')),
+                      selected: r.washerId == widget.currentWasherId,
+                      onSelected: (sel) {
+                        if (r.washerId != widget.currentWasherId && _washers.containsKey(r.washerId)) _open(r);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 class _QueueScreenState extends State<QueueScreen> {
   bool _isJoining = false;
@@ -275,6 +363,8 @@ class _QueueScreenState extends State<QueueScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                       physics: const BouncingScrollPhysics(),
                       children: [
+                        // สลับเครื่อง (มีคิวหลายเครื่อง)
+                        _QueueSwitcher(currentWasherId: widget.washerId, uid: uid, t: t),
                         _buildHero(
                           t,
                           mode,

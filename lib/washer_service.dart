@@ -53,7 +53,7 @@ class WasherService {
           .collection(AppConstants.colNotification)
           .add({
         'title': 'การซักผ้าเสร็จสิ้น',
-        'subtitle': 'เครื่องซักผ้า $washerName ทำงานเสร็จสิ้นแล้ว กรุณารับผ้าของท่านที่เครื่อง',
+        'subtitle': 'เครื่องซักผ้า $washerName ทำงานเสร็จสิ้นแล้ว กรุณานำผ้าออกภายใน ${AppConstants.durationLabel(AppConstants.clothesRemoveGrace)}',
         'created_at': Timestamp.now(),
         'type': 'wash',
         'is_unread': true,

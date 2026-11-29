@@ -152,7 +152,7 @@ Collection: USER
     "title": "string",
     "subtitle": "string",
     "detail": "string", // [ไม่บังคับ] 
-    "type": "string",                // "wash" | "topup" | "queue" | "clothes_left" | "system"
+    "type": "string",                // "wash" | "wash_soon" | "topup" | "queue" | "queue_soon" | "clothes_left" | "system"
     "Washer_ID": "string",           // [ไม่บังคับ] (ถ้ามี) เครื่องที่เกี่ยวข้อง — ESP32 ใส่ให้
     "Dormitory_ID": "string",        // [ไม่บังคับ] (ถ้ามี)
     "is_unread": "boolean",

@@ -42,6 +42,8 @@ class NotificationListScreen extends StatelessWidget {
       case 'topup': return Icons.account_balance_wallet_outlined;
       case 'wash': return Icons.local_laundry_service_outlined;
       case 'queue': return Icons.people_alt_outlined;
+      case 'queue_soon': return Icons.alarm_rounded; // อีกประมาณ 10 นาทีจะถึงคิว
+      case 'wash_soon': return Icons.timer_outlined; // อีกประมาณ 10 นาทีจะซักเสร็จ
       case 'clothes_left': return Icons.checkroom_outlined;
       case 'system': return Icons.campaign_outlined;
       default: return Icons.notifications_none_rounded;
@@ -53,6 +55,8 @@ class NotificationListScreen extends StatelessWidget {
       case 'topup': return AppConstants.successColor;
       case 'wash': return AppConstants.primaryColor;
       case 'queue': return AppConstants.primaryColor;
+      case 'queue_soon': return AppConstants.primaryColor;
+      case 'wash_soon': return AppConstants.primaryColor;
       case 'clothes_left': return AppConstants.warningColor;
       case 'system': return AppConstants.warningColor;
       default: return AppConstants.offlineColor;

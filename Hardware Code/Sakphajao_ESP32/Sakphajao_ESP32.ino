@@ -117,6 +117,8 @@ const unsigned long CLOTHES_WAIT_TIMEOUT_MS    = DEMO_MODE ? 30000UL : 5UL * 600
 // จำกัดใช้งานต่อเนื่อง (ต้องตรงกับแอป AppConstants.maxContinuous / rest) — นับเฉพาะเวลาซักจริง
 const long          MAX_CONTINUOUS_SECONDS     = DEMO_MODE ? 3 * 60 : 5 * 3600;
 const long          REST_SECONDS               = DEMO_MODE ? 60 : 30 * 60;
+// แจ้งเตือนล่วงหน้า "อีกประมาณ 10 นาทีจะถึงคิว / จะซักเสร็จ" (ต้องตรงกับแอป AppConstants.notifyAhead)
+const long          NOTIFY_AHEAD_SECONDS       = DEMO_MODE ? 30 : 10 * 60;
 const unsigned long OWNER_CACHE_MS             = 60UL * 60000;  // โหลดรายชื่อเจ้าของหอใหม่ทุก 1 ชม.
 const long          FINISH_GRACE_SECONDS       = 10;            // ให้แอปปิดรอบก่อน แล้ว ESP32 ค่อยปิดให้
 const unsigned long WIFI_TIMEOUT_MS            = 20000;
@@ -191,6 +193,9 @@ long   runStreakSeconds = 0;     // WASHER.Run_streak_seconds
 time_t lastCycleEndAt = 0;       // WASHER.Last_cycle_end_at
 long   washDurationSec = 30 * 60; // WASHER.Washer_duration (นาที → วินาที)
 time_t restNotifiedUntil = 0;    // แจ้งคิวแรกเรื่องพักเครื่องไปแล้ว (กันแจ้งซ้ำ)
+time_t washerFinishAt = 0;       // WASHER.Washer_finish_time ของรอบที่กำลังซัก (0 = ไม่ได้ซัก)
+bool   finishSoonEligible = false; // รอบนี้ยาวกว่าเวลาแจ้งล่วงหน้า → แจ้ง "ใกล้เสร็จ" ได้
+bool   finishSoonNotified = false; // แจ้ง "อีกประมาณ 10 นาทีจะซักเสร็จ" ไปแล้ว (รอบนี้)
 bool   clothesDetectedRemote = false;
 
 // ---- post-wash / queue ----
@@ -219,7 +224,7 @@ const int QUEUE_ACTIVE = 1;
 const int QUEUE_EXPIRED = 2;
 const int QUEUE_CANCELLED = 3;
 
-struct QueueEntry { String id; String userId; int status; time_t expiresAt; int position; };
+struct QueueEntry { String id; String userId; int status; time_t expiresAt; int position; bool notifiedAhead; };
 
 // ============================================================
 // Time helpers (configTime(0,0) → UTC)
@@ -777,7 +782,7 @@ void setQueueCount(int count) {
 int listQueue(QueueEntry *out, int maxEntries) {   // เรียงตาม Queue_created_at, -1 = error
   if (!Firebase.Firestore.listDocuments(&fbdo, FIREBASE_PROJECT_ID, "", QUEUE_PATH.c_str(), 10, "",
                                         "Queue_created_at",
-                                        "Queue_User_ID,Queue_status,Queue_expires_at,Queue_position", false)) {
+                                        "Queue_User_ID,Queue_status,Queue_expires_at,Queue_position,Queue_notified_ahead", false)) {
     Serial.println("❌ list QUEUE: " + fbdo.errorReason());
     return -1;
   }
@@ -797,6 +802,7 @@ int listQueue(QueueEntry *out, int maxEntries) {   // เรียงตาม Q
     }
     e.expiresAt = parseIso(jsonString(json, base + "/fields/Queue_expires_at/timestampValue"));
     e.position = jsonNumber(json, base + "/fields/Queue_position", 0);
+    e.notifiedAhead = jsonBool(json, base + "/fields/Queue_notified_ahead");
   }
   return n;
 }
@@ -810,6 +816,13 @@ void syncQueueMeta(QueueEntry *q, int n) {          // เรียง Queue_pos
     q[i].position = i + 1;
   }
   if (n != queueCount) setQueueCount(n);
+}
+
+// เวลาเอาผ้าออกหลังซักเสร็จ เช่น "5 นาที" / "30 วินาที"
+String graceText() {
+  unsigned long s = CLOTHES_WAIT_TIMEOUT_MS / 1000;
+  if (s % 60 == 0) return String(s / 60) + " นาที";
+  return String(s) + " วินาที";
 }
 
 // ข้อความเวลาเข้าใช้งาน เช่น "10 นาที" / "1 นาที" / "45 วินาที"
@@ -836,13 +849,30 @@ void activateTurn(QueueEntry &e) {                  // waiting → active + เ�
   Serial.println("⏱️ Queue turn: " + e.userId);
 
   String body = washerName + " ว่างแล้ว กรุณาเริ่มซักภายใน " + turnText() + " มิฉะนั้นคิวจะถูกยกเลิก";
-  if (clothesStable) body += " (ยังมีผ้าของผู้ใช้ก่อนหน้าอยู่ในเครื่อง แต่คุณเริ่มซักได้ตามปกติ)";
-  notifyUser(e.userId, "ถึงคิวของคุณแล้ว!", body, "queue");
+  if (clothesStable) body += e.userId == previousUserId
+      ? " (ผ้าของคุณจากรอบก่อนยังอยู่ในเครื่อง)"
+      : " (ยังมีผ้าของผู้ใช้ก่อนหน้าอยู่ในเครื่อง แต่คุณเริ่มซักได้ตามปกติ)";
+  notifyUser(e.userId, "ถึงคิวของคุณแล้ว! " + washerName, body, "queue");
 }
 
 void expireTurn(QueueEntry *q, int &n) {            // หมดเวลา → ลบคิว → คิวถัดไปขึ้นแทน
   QueueEntry e = q[0];
-  if (!Firebase.Firestore.deleteDocument(&fbdo, FIREBASE_PROJECT_ID, "", (QUEUE_PATH + "/" + e.id).c_str())) {
+  // อ่านซ้ำก่อนลบ (L5): ผู้ใช้อาจเพิ่งกดเริ่มซัก (แอปลบคิวเองแล้ว) หรือจองใหม่ (เอกสารใหม่ id เดิม)
+  String qPath = QUEUE_PATH + "/" + e.id;
+  if (!Firebase.Firestore.getDocument(&fbdo, FIREBASE_PROJECT_ID, "", qPath.c_str(), "Queue_status,Queue_expires_at")) {
+    Serial.println("ℹ️ Queue " + e.userId + " already gone → skip expire");
+    return;
+  }
+  {
+    FirebaseJson cur; cur.setJsonData(fbdo.payload());
+    time_t exp = parseIso(jsonString(cur, "fields/Queue_expires_at/timestampValue"));
+    if (jsonNumber(cur, "fields/Queue_status", -1) != QUEUE_ACTIVE || exp <= 0 || time(nullptr) <= exp) {
+      Serial.println("ℹ️ Queue " + e.userId + " changed → skip expire");
+      return;
+    }
+  }
+  if (machineBusy) return;                          // เครื่องเพิ่งเริ่มซัก → ไม่ลบ
+  if (!Firebase.Firestore.deleteDocument(&fbdo, FIREBASE_PROJECT_ID, "", qPath.c_str())) {
     Serial.println("❌ delete queue: " + fbdo.errorReason());
     return;
   }
@@ -872,8 +902,70 @@ String hhmm(time_t t) {                  // เวลาไทย HH:MM
   return String(buf);
 }
 
+// ข้อความเวลาแบบสั้น เช่น "8 นาที" / "ไม่ถึง 1 นาที"
+String minutesText(long secs) {
+  if (secs < 60) return "ไม่ถึง 1 นาที";
+  return String((secs + 59) / 60) + " นาที";
+}
+
+// ประมาณเวลาเริ่มซักของคิวที่ 1..count (รวมช่วงพัก) — สูตรเดียวกับแอป UsageLimit.project
+void projectStarts(int count, time_t *out) {
+  time_t now = time(nullptr);
+  time_t lastEnd = lastCycleEndAt;
+  if (machineBusy && washerFinishAt > now && (lastEnd <= 0 || washerFinishAt > lastEnd)) lastEnd = washerFinishAt;
+  time_t t = now;
+  if (lastEnd > t) t = lastEnd;                         // รอรอบปัจจุบันซักเสร็จ
+  if (postWash && !machineBusy) {                       // กำลังรอเอาผ้าออก → นับเวลาที่เหลือด้วย
+    unsigned long used = millis() - postWashStartedMs;
+    if (used < CLOTHES_WAIT_TIMEOUT_MS) t = max(t, now + (time_t)((CLOTHES_WAIT_TIMEOUT_MS - used) / 1000));
+  }
+  long streak = (lastEnd > 0 && t < lastEnd + REST_SECONDS) ? runStreakSeconds : 0;
+  for (int i = 0; i < count; i++) {
+    if (streak > 0 && streak + washDurationSec > MAX_CONTINUOUS_SECONDS) {   // ต้องพักก่อนคิวนี้
+      time_t restEnd = (lastEnd > 0 ? lastEnd : t) + REST_SECONDS;
+      if (restEnd > t) t = restEnd;
+      streak = 0;
+    }
+    out[i] = t;
+    t += washDurationSec;
+    lastEnd = t;
+    streak += washDurationSec;
+  }
+}
+
+// "อีกประมาณ 10 นาทีจะถึงคิว" → ทุกคิวที่รออยู่และ ETA ≤ NOTIFY_AHEAD_SECONDS (ครั้งเดียวต่อคิว: Queue_notified_ahead)
+void notifyAheadTick(QueueEntry *q, int n) {
+  time_t starts[MAX_QUEUE + 3];
+  projectStarts(n, starts);
+  time_t now = time(nullptr);
+  bool idle = !machineBusy && !postWash && restingUntil() == 0;
+  for (int i = 0; i < n; i++) {
+    if (q[i].status != QUEUE_WAITING || q[i].notifiedAhead) continue;
+    if (i == 0 && idle) continue;                       // จะถึงคิวทันที → ใช้แจ้งเตือน "ถึงคิว" แทน
+    long left = (long)(starts[i] - now);
+    if (left > NOTIFY_AHEAD_SECONDS) continue;
+    FirebaseJson d;
+    d.set("fields/Queue_notified_ahead/booleanValue", true);
+    if (!patchDoc(QUEUE_PATH + "/" + q[i].id, d, "Queue_notified_ahead")) continue;
+    q[i].notifiedAhead = true;
+    Serial.printf("🔔 Ahead: #%d %s in %lds\n", i + 1, q[i].userId.c_str(), left);
+    notifyUser(q[i].userId, "อีกประมาณ " + minutesText(max(0L, left)) + " จะถึงคิวของคุณ",
+               washerName + " · คิวที่ " + String(i + 1) + " ซักได้ประมาณ " + hhmm(starts[i]) +
+               " น. เตรียมตัวมาที่เครื่องได้เลย", "queue_soon");
+  }
+}
+
+// "อีกประมาณ 10 นาทีจะซักเสร็จ" → คนที่กำลังซัก (ครั้งเดียวต่อรอบ)
+void finishSoonTick() {
+  if (!machineBusy || finishSoonNotified || !finishSoonEligible || washerFinishAt <= 0) return;
+  long left = (long)(washerFinishAt - time(nullptr));
+  if (left > NOTIFY_AHEAD_SECONDS || left <= 0) return;
+  finishSoonNotified = true;
+  notifyUser(cycleUserId, "อีกประมาณ " + minutesText(left) + " จะซักเสร็จ",
+             washerName + " จะซักเสร็จประมาณ " + hhmm(washerFinishAt) + " น. เตรียมมารับผ้าได้เลย", "wash_soon");
+}
+
 void queueTick() {
-  if (machineBusy || postWash) return;
   bool due = queueCount > 0 ? (millis() - lastQueueTickMs >= QUEUE_TICK_MS)
                             : (millis() - lastQueueResyncMs >= QUEUE_RESYNC_MS);
   if (!due) return;
@@ -884,6 +976,8 @@ void queueTick() {
   if (n < 0) return;
   syncQueueMeta(q, n);
   if (n == 0) return;
+  notifyAheadTick(q, n);               // ทำทุกสถานะ (รวมตอนกำลังซัก)
+  if (machineBusy || postWash) return; // เปิด/หมดเวลาคิว เฉพาะตอนเครื่องว่าง
 
   if (q[0].status == QUEUE_ACTIVE) {
     if (q[0].expiresAt > 0 && time(nullptr) > q[0].expiresAt) expireTurn(q, n);
@@ -961,21 +1055,21 @@ void finishCycleOnFirestore() {       // แอปไม่ได้ปิดร
   if (patchDoc(WASHER_PATH, d, "Washer_status,Washer_command,Washer_finish_time,Current_User_ID,Current_Usage_ID")) {
     Serial.println("✅ Finish time reached → ready");
     notifyUser(cycleUserId, "การซักผ้าเสร็จสิ้น",
-               washerName + " ทำงานเสร็จสิ้นแล้ว กรุณารับผ้าของท่านที่เครื่อง", "wash");
+               washerName + " ทำงานเสร็จสิ้นแล้ว กรุณานำผ้าออกภายใน " + graceText(), "wash");
   }
 }
 
 void notifyClothesLeft() {
   String w = weightText(weightKg);
   notifyUser(previousUserId, "กรุณานำผ้าออกจากเครื่อง",
-             washerName + " ซักเสร็จแล้ว แต่ยังมีผ้าค้างอยู่ประมาณ " + w +
+             washerName + " ซักเสร็จเกิน " + graceText() + " แล้ว แต่ยังมีผ้าค้างอยู่ประมาณ " + w +
              " กรุณานำผ้าออกเพื่อให้ผู้ใช้คิวถัดไปใช้งาน", "clothes_left");
   notifyOwners("มีผ้าค้างในเครื่องซักผ้า",
                washerName + " ซักเสร็จแล้วแต่ผู้ใช้ยังไม่นำผ้าออก (ประมาณ " + w + ")", "clothes_left");
 
   QueueEntry q[MAX_QUEUE + 3];
   int n = listQueue(q, MAX_QUEUE + 3);
-  if (n > 0) {
+  if (n > 0 && q[0].userId != previousUserId) {   // คิวแรกเป็นเจ้าของผ้าเอง → ได้แจ้งเตือนด้านบนแล้ว
     notifyUser(q[0].userId, "ผ้าของผู้ใช้ก่อนหน้ายังอยู่ในเครื่อง",
                washerName + " ซักเสร็จแล้วแต่ยังมีผ้าของผู้ใช้ก่อนหน้า ระบบแจ้งเจ้าของผ้าแล้ว "
                "คุณยังสามารถเริ่มซักตามคิวได้ตามปกติ", "clothes_left");
@@ -993,12 +1087,13 @@ void postWashTick() {
   }
   if (hasClothes) {
     if (!clothesDetectedRemote) setClothesDetected(true);   // แอปแสดง "มีผ้าอยู่ในเครื่อง" ทันทีที่ซักเสร็จ
-    if (!clothesNotified) {
-      notifyClothesLeft();
-      clothesNotified = true;
-    }
-    if (CLOTHES_WAIT_TIMEOUT_MS > 0 && millis() - postWashStartedMs > CLOTHES_WAIT_TIMEOUT_MS) {
-      Serial.println("⚠️ Clothes still inside after timeout → queue continues");
+    // ให้เวลาเอาผ้าออก (5 นาที / สาธิต 30 วิ) — ครบแล้วผ้ายังอยู่ → แจ้งเจ้าของผ้า + เจ้าของหอ + คิวถัดไป แล้วเดินคิวต่อ
+    if (millis() - postWashStartedMs > CLOTHES_WAIT_TIMEOUT_MS) {
+      if (!clothesNotified) {
+        notifyClothesLeft();
+        clothesNotified = true;
+      }
+      Serial.println("⚠️ Clothes still inside after grace → queue continues (machine not locked)");
       postWash = false;
     }
   } else {
@@ -1069,7 +1164,12 @@ void pollWasher() {
       postWash = true; clothesNotified = true; postWashStartedMs = millis();
     }
   }
-  if (busy && !machineBusy) onCycleStarted(currentUser, usageId);
+  if (busy && !machineBusy) {
+    onCycleStarted(currentUser, usageId);
+    finishSoonNotified = false;
+    finishSoonEligible = finishAt > 0 && (long)(finishAt - time(nullptr)) > NOTIFY_AHEAD_SECONDS;
+  }
+  washerFinishAt = busy ? finishAt : 0;
   if (busy) {
     if (currentUser.length()) cycleUserId = currentUser;
     if (usageId.length()) cycleUsageId = usageId;
@@ -1234,6 +1334,7 @@ void loop() {
   }
   heartbeat();
   postWashTick();
+  finishSoonTick();
   queueTick();
   historyTick();
 }

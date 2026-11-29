@@ -3,6 +3,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'wash_screen.dart';
+import 'washer_access.dart';
 import 'manual_entry_screen.dart';
 import 'constants.dart';
 import 'app_provider.dart';
@@ -43,6 +44,11 @@ class _ScanScreenState extends State<ScanScreen> {
             return;
           }
         }
+
+        // 👥 มีคิวอยู่และไม่ใช่คิวของเรา → แจ้ง แล้วกลับหน้าหลัก
+        if (!mounted) return;
+        final allowed = await checkQueueAccess(context, doc.id, data['Washer_name'] ?? 'เครื่องซักผ้า', appProvider);
+        if (!allowed) return;
 
         if (mounted) {
           Navigator.pushReplacement(

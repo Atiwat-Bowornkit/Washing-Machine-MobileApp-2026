@@ -1,0 +1,121 @@
+rules_version = '2';
+// ============================================================
+// ร่าง Security Rules (Phase 4) — ⚠️ ยังไม่ได้ใช้งานจริง
+//   ไฟล์ที่ deploy คือ firestore.rules (ตอนนี้ยังเปิดทุกอย่าง)
+//   เปิดใช้: ทดสอบระบบผ่านแล้ว + ทีม WebApp ยืนยันข้อ (ก) → คัดลอกทับ firestore.rules
+//            → firebase deploy --only firestore:rules   (ห้าม deploy database)
+//
+// ข้อสมมติ
+//   (ก) WebApp: เอกสาร ADMIN/{uid} และ OWNER/{uid} ใช้ Auth UID เป็น document ID (รอทีม WebApp ยืนยัน)
+//   (ข) ESP32 และสคริปต์ใน tools/ ใช้ service account → ข้าม rules ทั้งหมด (ไม่ต้องเขียนกฎให้)
+//
+// ข้อจำกัดที่ rules แก้ไม่ได้ (ต้องมี backend / Cloud Functions = Blaze plan)
+//   - ยอดเงิน: แอปหัก/เติมเงินเองฝั่งเครื่อง → rules จำกัดได้แค่ "เติมครั้งละไม่เกิน 1,000 บาท" และ "หักไม่ติดลบ"
+//   - การชำระเงินจริง (QR/Stripe) ยืนยันฝั่งเครื่อง
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/ADMIN/$(uid())); }
+    function isOwner() { return signedIn() && exists(/databases/$(database)/documents/OWNER/$(uid())); }
+    function isStaff() { return isAdmin() || isOwner(); }
+    // แก้เฉพาะฟิลด์ที่กำหนด
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // ---------- ข้อมูลอ้างอิง (อ่านได้ทุกคนที่ login · แก้ได้เฉพาะ WebApp) ----------
+    match /DORMITORY/{id}    { allow read: if signedIn(); allow write: if isStaff(); }
+    match /WASHER_TYPE/{id}  { allow read: if signedIn(); allow write: if isStaff(); }
+    match /WASHER_BRAND/{id} { allow read: if signedIn(); allow write: if isStaff(); }
+    match /OWNER_SHIP/{id}   { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    match /ADMIN/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /OWNER/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin() || (isOwner() && id == uid());
+      match /NOTIFICATION/{n} {
+        allow read, update, delete: if isAdmin() || (signedIn() && id == uid());
+        allow create: if isStaff();
+      }
+    }
+
+    // ---------- ผู้ใช้ ----------
+    match /USER/{userId} {
+      allow read: if (signedIn() && userId == uid()) || isStaff();
+      // สมัครใหม่: ยอดเงินเริ่ม 0
+      allow create: if signedIn() && userId == uid()
+                    && request.resource.data.get('User_balance', 0) == 0;
+      // แก้ของตัวเอง: ยอดเงินห้ามติดลบ และเพิ่มได้ครั้งละไม่เกิน 1,000 (เติมเงิน)
+      allow update: if signedIn() && userId == uid()
+                    && request.resource.data.get('User_balance', 0) >= 0
+                    && request.resource.data.get('User_balance', 0) - resource.data.get('User_balance', 0) <= 1000
+                    && request.resource.data.get('User_ID', userId) == userId;
+      allow update, delete: if isAdmin();
+
+      match /NOTIFICATION/{n} {
+        allow read, update, delete: if signedIn() && userId == uid();
+        // แอปส่งแจ้งเตือนให้คนอื่นได้ (เช่น "ซักเสร็จ" ตอนปิดรอบแทนเจ้าของ) — จำกัดฟิลด์
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(
+          ['title', 'subtitle', 'type', 'is_unread', 'created_at', 'updated_at', 'Washer_ID', 'Dormitory_ID', 'Notification_ID']);
+      }
+    }
+
+    // ---------- เครื่องซักผ้า ----------
+    match /WASHER/{washerId} {
+      allow read: if signedIn();
+      allow create, delete: if isStaff();
+      // WebApp: แก้ได้ทุกฟิลด์ (⚠️ WebApp ต้องกันเปลี่ยนสถานะตอน Washer_status = 1 เอง)
+      allow update: if isStaff();
+      // แอป: เริ่มซัก / ปิดรอบ / จำนวนคิว / ตัวนับใช้งานต่อเนื่อง เท่านั้น
+      allow update: if signedIn()
+        && onlyChanges(['Washer_status', 'Washer_command', 'Washer_finish_time', 'Current_User_ID',
+                        'Current_Usage_ID', 'Queue_count', 'Run_streak_seconds', 'Last_cycle_end_at'])
+        && (!('Current_User_ID' in request.resource.data)
+            || request.resource.data.Current_User_ID == resource.data.get('Current_User_ID', '')
+            || request.resource.data.Current_User_ID == uid())
+        && request.resource.data.get('Queue_count', 0) >= 0
+        && request.resource.data.get('Queue_count', 0) <= 5;
+
+      // คิว: document ID = User ID
+      match /QUEUE/{queueUid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && queueUid == uid()
+                      && request.resource.data.Queue_User_ID == uid()
+                      && request.resource.data.Queue_status in [0, 1];
+        allow delete: if (signedIn() && queueUid == uid()) || isStaff();
+        // เรียงลำดับใหม่ (QueueService.renumber) — แก้ได้แค่ Queue_position
+        allow update: if signedIn() && onlyChanges(['Queue_position']);
+        allow update: if isStaff();
+      }
+
+      // ESP32 เขียน (service account) · Dashboard อ่าน
+      match /SENSOR_HISTORY/{h} { allow read: if isStaff(); }
+    }
+
+    // ---------- ประวัติ ----------
+    match /USAGE_HISTORY/{id} {
+      allow read: if (signedIn() && resource.data.User_ID == uid()) || isStaff();
+      allow create: if signedIn() && request.resource.data.User_ID == uid();
+      allow update, delete: if isAdmin();          // ESP32 เขียนสรุปเซนเซอร์ผ่าน service account
+    }
+    match /TOPUP_HISTORY/{id} {
+      allow read: if (signedIn() && resource.data.User_ID == uid()) || isStaff();
+      allow create: if signedIn() && request.resource.data.User_ID == uid()
+                    && request.resource.data.Topup_status == 'pending';
+      allow update: if signedIn() && resource.data.User_ID == uid()
+                    && onlyChanges(['Topup_status', 'updated_at'])
+                    && resource.data.Topup_status == 'pending';
+      allow update, delete: if isAdmin();
+    }
+    match /REPORT/{id} {
+      allow read: if (signedIn() && resource.data.User_ID == uid()) || isStaff();
+      allow create: if signedIn() && request.resource.data.User_ID == uid();
+      allow update, delete: if isStaff();
+    }
+  }
+}
