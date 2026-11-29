@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz; 
@@ -49,7 +50,7 @@ class NotificationService {
       scheduledDate = now.add(const Duration(seconds: 5)); 
     }
 
-    print("ตั้งเวลาแจ้งเตือนที่: ${scheduledDate.toString()} (เวลาปัจจุบัน: ${now.toString()})");
+    debugPrint("ตั้งเวลาแจ้งเตือนที่: ${scheduledDate.toString()} (เวลาปัจจุบัน: ${now.toString()})");
 
     await _notifications.zonedSchedule(
       id,
@@ -87,7 +88,7 @@ class NotificationService {
   // ฟังก์ชันล้างแจ้งเตือนทั้งหมด (ใช้ตอน Logout)
   Future<void> cancelAllNotifications() async {
     await _notifications.cancelAll();
-    print("🧹 All local notifications cleared.");
+    debugPrint("🧹 All local notifications cleared.");
   }
 
   // ฟังก์ชันทดสอบ

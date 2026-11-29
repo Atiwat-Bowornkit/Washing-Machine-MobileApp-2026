@@ -45,10 +45,12 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   Future<void> _start() async {
     await Future.wait([
       AppInitializer.ensureInitialized(onStatus: (th, en) {
-        if (mounted) setState(() {
-          _statusTh = th;
-          _statusEn = en;
-        });
+        if (mounted) {
+          setState(() {
+            _statusTh = th;
+            _statusEn = en;
+          });
+        }
       }),
       Future.delayed(_minDisplay),
     ]);
@@ -58,8 +60,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 600),
-        pageBuilder: (_, __, ___) => const AuthGate(),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+        pageBuilder: (_, _, _) => const AuthGate(),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
           opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
           child: child,
         ),
@@ -100,8 +102,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      AppConstants.accentColor.withOpacity(isDark ? 0.10 : 0.18),
-                      AppConstants.accentColor.withOpacity(0),
+                      AppConstants.accentColor.withValues(alpha: isDark ? 0.10 : 0.18),
+                      AppConstants.accentColor.withValues(alpha: 0),
                     ],
                   ),
                 ),
@@ -120,7 +122,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       children: [
                         AnimatedBuilder(
                           animation: _ripple,
-                          builder: (_, __) => CustomPaint(
+                          builder: (_, _) => CustomPaint(
                             size: const Size(260, 260),
                             painter: _RipplePainter(_ripple.value, AppConstants.primaryColor, isDark),
                           ),
@@ -132,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: AppConstants.primaryColor.withOpacity(isDark ? 0.35 : 0.22),
+                                color: AppConstants.primaryColor.withValues(alpha: isDark ? 0.35 : 0.22),
                                 blurRadius: 32,
                                 offset: const Offset(0, 12),
                               ),
@@ -205,7 +207,7 @@ class _RipplePainter extends CustomPainter {
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2 + 4 * (1 - p)
-        ..color = color.withOpacity(math.max(0.0, opacity));
+        ..color = color.withValues(alpha: math.max(0.0, opacity));
       canvas.drawCircle(center, r, paint);
     }
   }

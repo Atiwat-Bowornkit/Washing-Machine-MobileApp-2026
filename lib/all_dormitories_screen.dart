@@ -177,7 +177,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
                           child: AspectRatio(
                             aspectRatio: 2.2,
                             child: Container(
-                              color: Theme.of(context).dividerColor.withOpacity(0.4),
+                              color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
                               child: imageUrl.isNotEmpty
                                   ? CachedNetworkImage(
                                       imageUrl: imageUrl,
@@ -213,7 +213,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
                                   ],
                                 ),
                               ),
-                              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withOpacity(0.6)),
+                              Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor.withValues(alpha: 0.6)),
                             ],
                           ),
                         ),

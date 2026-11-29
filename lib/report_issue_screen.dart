@@ -226,7 +226,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: selected ? AppConstants.primaryColor.withOpacity(0.08) : Theme.of(context).cardColor,
+                color: selected ? AppConstants.primaryColor.withValues(alpha: 0.08) : Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: selected ? AppConstants.primaryColor : AppConstants.borderOf(context),
@@ -263,7 +263,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: AppConstants.primaryColor.withOpacity(0.1),
+                color: AppConstants.primaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.local_laundry_service_outlined, color: AppConstants.primaryColor, size: 22),
@@ -314,7 +314,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
             var washers = snapshot.data?.docs ?? [];
 
             return DropdownButtonFormField<String>(
-              value: _selectedWasherId == 'DORMITORY' ? null : _selectedWasherId,
+              initialValue: _selectedWasherId == 'DORMITORY' ? null : _selectedWasherId,
               hint: Text(appProvider.translate('เลือกเครื่องซักผ้า', 'Select a machine')),
               isExpanded: true,
               icon: Icon(Icons.keyboard_arrow_down_rounded, color: Theme.of(context).hintColor),
@@ -371,7 +371,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: Theme.of(context).hintColor.withOpacity(0.7), fontSize: 14.5),
+        hintStyle: TextStyle(color: Theme.of(context).hintColor.withValues(alpha: 0.7), fontSize: 14.5),
         counterStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: Theme.of(context).hintColor, fontSize: 12),
       ),
     );

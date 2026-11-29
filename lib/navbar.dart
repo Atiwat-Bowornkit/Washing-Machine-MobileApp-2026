@@ -74,7 +74,7 @@ class CustomNavbar extends StatelessWidget {
               curve: Curves.easeOutCubic,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? activeColor.withOpacity(0.12) : Colors.transparent,
+                color: isSelected ? activeColor.withValues(alpha: 0.12) : Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(

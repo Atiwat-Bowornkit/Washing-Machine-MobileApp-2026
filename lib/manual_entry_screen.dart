@@ -140,7 +140,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppConstants.primaryColor.withOpacity(0.1),
+                    color: AppConstants.primaryColor.withValues(alpha: 0.1),
                     blurRadius: 30,
                     spreadRadius: 10,
                   )

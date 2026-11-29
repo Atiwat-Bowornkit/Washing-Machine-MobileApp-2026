@@ -45,7 +45,7 @@ class LaundrySensorScreen extends StatelessWidget {
           icon: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               shape: BoxShape.circle,
             ),
             child: Icon(Icons.arrow_back_ios_new_rounded,
@@ -151,7 +151,7 @@ class LaundrySensorScreen extends StatelessWidget {
           decoration: BoxDecoration(
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
+            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.06)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,14 +259,14 @@ class LaundrySensorScreen extends StatelessWidget {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [color, color.withOpacity(0.75)],
+          colors: [color, color.withValues(alpha: 0.75)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.35),
+            color: color.withValues(alpha: 0.35),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -283,7 +283,7 @@ class LaundrySensorScreen extends StatelessWidget {
                     Text(
                       washerName,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.9),
+                        color: Colors.white.withValues(alpha: 0.9),
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
@@ -302,7 +302,7 @@ class LaundrySensorScreen extends StatelessWidget {
                     Text(
                       subtitle,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.88),
+                        color: Colors.white.withValues(alpha: 0.88),
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -342,10 +342,10 @@ class LaundrySensorScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Theme.of(context).dividerColor.withOpacity(0.06)),
+        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.06)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),
@@ -359,7 +359,7 @@ class LaundrySensorScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppConstants.primaryColor.withOpacity(0.1),
+                  color: AppConstants.primaryColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.monitor_weight_outlined,
@@ -402,7 +402,7 @@ class LaundrySensorScreen extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 10,
-              backgroundColor: Colors.black.withOpacity(0.05),
+              backgroundColor: Colors.black.withValues(alpha: 0.05),
               valueColor: AlwaysStoppedAnimation<Color>(
                 kg != null && kg * 1000 >= threshold
                     ? AppConstants.warningColor
@@ -457,7 +457,7 @@ class LaundrySensorScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF1F5F9),
+        color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
@@ -474,7 +474,7 @@ class LaundrySensorScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: cycleColor.withOpacity(0.12),
+              color: cycleColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
@@ -491,9 +491,9 @@ class LaundrySensorScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppConstants.warningColor.withOpacity(0.12),
+        color: AppConstants.warningColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppConstants.warningColor.withOpacity(0.35)),
+        border: Border.all(color: AppConstants.warningColor.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -553,7 +553,7 @@ class LaundrySensorScreen extends StatelessWidget {
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.06),
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.06),
         ),
       ),
       child: Column(
@@ -620,9 +620,9 @@ class _DrumVisual extends StatelessWidget {
       width: 88,
       height: 88,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.18),
+        color: Colors.white.withValues(alpha: 0.18),
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white.withOpacity(0.45), width: 3),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 3),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -633,7 +633,7 @@ class _DrumVisual extends StatelessWidget {
               child: FractionallySizedBox(
                 heightFactor: fill.clamp(0.0, 1.0),
                 widthFactor: 1,
-                child: Container(color: Colors.white.withOpacity(0.35)),
+                child: Container(color: Colors.white.withValues(alpha: 0.35)),
               ),
             ),
           ),
