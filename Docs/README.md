@@ -6,6 +6,7 @@
 | Queue | [`Queue/Queue_Function.md`](Queue/Queue_Function.md) | ระบบคิวเครื่องซักผ้า + แผนงานแต่ละ Phase |
 | Queue | [`Queue/Queue_Concurrency_Plan.md`](Queue/Queue_Concurrency_Plan.md) | แผนกันการจองคิวพร้อมกัน (L1–L5, M1) + รายการทดสอบ |
 | ทั่วไป | [`CHANGELOG.md`](CHANGELOG.md) | บันทึกการเปลี่ยนแปลง (ใหม่อยู่บนสุด) |
+| Testing | [`Testing/TEST_PLAN.md`](Testing/TEST_PLAN.md) | ⭐ แผนทดสอบที่เหลือ (Phase 2, ESP32 จริง, Security Rules, ก่อนใช้จริง) |
 
 เอกสารที่อยู่ที่อื่น (ไม่ได้ย้าย เพราะมีโค้ด/สคริปต์อ้างถึงตำแหน่งเดิม)
 

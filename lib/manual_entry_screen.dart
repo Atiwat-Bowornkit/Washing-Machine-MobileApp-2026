@@ -4,6 +4,7 @@ import 'constants.dart';
 import 'app_provider.dart';
 import 'package:provider/provider.dart';
 import 'wash_screen.dart';
+import 'washer_access.dart';
 
 class ManualEntryScreen extends StatefulWidget {
   const ManualEntryScreen({super.key});
@@ -64,6 +65,11 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
             return;
           }
         }
+
+        // 👥 มีคิวอยู่และไม่ใช่คิวของเรา → แจ้ง แล้วกลับหน้าหลัก
+        if (!mounted) return;
+        final allowed = await checkQueueAccess(context, doc.id, data['Washer_name'] ?? 'เครื่องซักผ้า', appProvider);
+        if (!allowed) return;
 
         if (mounted) {
           Navigator.pushReplacement(

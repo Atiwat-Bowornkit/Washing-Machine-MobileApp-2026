@@ -337,8 +337,8 @@ class _WashScreenState extends State<WashScreen> {
           888, 
           appProvider.translate('การซักผ้าเสร็จสิ้น', 'Wash Complete'),
           appProvider.translate(
-            'เครื่องซักผ้า ${widget.washerName} ทำงานเสร็จสิ้นแล้ว กรุณารับผ้าของท่านที่เครื่อง',
-            'Washing machine ${widget.washerName} has finished. Please collect your laundry.'
+            'เครื่องซักผ้า ${widget.washerName} ทำงานเสร็จสิ้นแล้ว กรุณานำผ้าออกภายใน ${AppConstants.durationLabel(AppConstants.clothesRemoveGrace)}',
+            'Washing machine ${widget.washerName} has finished. Please remove your laundry within ${AppConstants.durationLabel(AppConstants.clothesRemoveGrace, thai: false)}.'
           ), 
           finishTime,               
         );

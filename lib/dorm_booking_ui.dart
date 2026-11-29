@@ -12,6 +12,7 @@ import 'app_provider.dart';
 import 'constants.dart';
 import 'dorm_booking_service.dart';
 import 'queue_screen.dart';
+import 'queue_service.dart';
 import 'usage_limit.dart';
 
 // ============================================================
@@ -545,6 +546,48 @@ class _MyQueuesSectionState extends State<MyQueuesSection> {
   final Map<String, Map<String, dynamic>?> _washer = {};
   final Map<String, DocumentSnapshot<Map<String, dynamic>>?> _queue = {};
   Timer? _tick; // อัปเดตเวลา "อีก x นาที" ทุก 30 วิ
+  bool _leavingAll = false;
+
+  /// ยกเลิกทุกคิวที่ถืออยู่ (ทุกเครื่อง) — QueueService.leaveAll
+  Future<void> _confirmLeaveAll(AppProvider t, int count) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t.translate('ยกเลิกทั้งหมด $count คิว?', 'Cancel all $count spots?')),
+        content: Text(t.translate('คิวทุกเครื่องจะถูกยกเลิก และส่งต่อให้คนถัดไป', 'All your spots will be released to the next people')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.translate('ไม่ยกเลิก', 'Keep'))),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppConstants.errorColor),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(t.translate('ยกเลิกทั้งหมด', 'Cancel all')),
+          ),
+        ],
+      ),
+    );
+    final uid = _uid;
+    if (ok != true || uid == null || !mounted) return;
+    setState(() => _leavingAll = true);
+    try {
+      final n = await QueueService.leaveAll(uid);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t.translate('ยกเลิกแล้ว $n คิว', 'Cancelled $n spots')),
+          backgroundColor: AppConstants.offlineColor,
+        ));
+      }
+    } catch (e) {
+      debugPrint('leaveAll error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(t.translate('ยกเลิกไม่สำเร็จ กรุณาลองใหม่', 'Could not cancel. Please try again')),
+          backgroundColor: AppConstants.errorColor,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _leavingAll = false);
+    }
+  }
 
   @override
   void initState() {
@@ -630,10 +673,26 @@ class _MyQueuesSectionState extends State<MyQueuesSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 28, 12, 12),
-          child: Text(t.translate('คิวของฉัน', 'My queue'),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.2)),
+          padding: const EdgeInsets.fromLTRB(20, 20, 12, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(t.translate('คิวของฉัน', 'My queue'),
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.2)),
+              ),
+              if (items.length > 1)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: AppConstants.errorColor),
+                  onPressed: _leavingAll ? null : () => _confirmLeaveAll(t, items.length),
+                  icon: _leavingAll
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.clear_all_rounded, size: 18),
+                  label: Text(t.translate('ยกเลิกทั้งหมด', 'Cancel all')),
+                ),
+            ],
+          ),
         ),
+        const SizedBox(height: 8),
         for (final it in items)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
