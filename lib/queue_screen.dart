@@ -12,10 +12,10 @@ import 'dorm_booking_service.dart';
 import 'dorm_booking_ui.dart';
 import 'laundry_sensor_screen.dart';
 import 'queue_service.dart';
+import 'queue_view_state.dart';
 import 'sensor_service.dart';
 import 'ui_kit.dart';
 import 'ui_tokens.dart';
-import 'usage_limit.dart';
 import 'wash_screen.dart';
 
 /// คิวของเครื่องซักผ้า 1 เครื่อง (ดีไซน์ Clean & Soft)
@@ -47,21 +47,6 @@ class QueueScreen extends StatefulWidget {
 
   @override
   State<QueueScreen> createState() => _QueueScreenState();
-}
-
-/// สถานะของผู้ใช้เทียบกับเครื่องนี้ (ใช้เลือกข้อความ / ปุ่ม)
-
-/// สถานะของผู้ใช้เทียบกับเครื่องนี้ (ใช้เลือกข้อความ / ปุ่ม)
-enum _Mode {
-  unavailable, // ปิดปรับปรุง / ออฟไลน์
-  free, // เครื่องว่าง ไม่มีคิว
-  canJoin, // จองคิวได้
-  full, // คิวเต็ม
-  waiting, // อยู่ในคิว ยังไม่ใช่คิวแรก
-  next, // คิวแรก แต่เครื่องยังซักอยู่
-  myTurn, // ถึงคิว (ยังไม่เริ่มนับเวลา)
-  myTurnTimed, // ถึงคิว + กำลังนับเวลาเข้าใช้งาน
-  resting, // ☕ เครื่องพัก (ใช้ต่อเนื่องครบกำหนด) — คิวแรกยังเริ่มไม่ได้
 }
 
 class _QueueScreenState extends State<QueueScreen> {
@@ -194,16 +179,6 @@ class _QueueScreenState extends State<QueueScreen> {
           stream: _washerStream,
           builder: (context, washerSnap) {
             final w = washerSnap.data?.data() ?? {};
-            final status = AppConstants.washerStatusOf(w['Washer_status']);
-            final finishTime = (w['Washer_finish_time'] as Timestamp?)?.toDate();
-            final now = DateTime.now();
-            // เลยเวลาซักเสร็จแล้วแต่สถานะยังค้าง (รอ ESP32/แอปปิดรอบ) → ถือว่าว่าง
-            final isBusy = status == AppConstants.washerBusy && (finishTime == null || finishTime.isAfter(now));
-            final isMaintenance = status == AppConstants.washerMaintenance;
-            final clothesDetected = w['Clothes_detected'] == true;
-            final lastSeen = w['Washer_last_seen'] as Timestamp?;
-            final isOffline = status == AppConstants.washerOffline ||
-                (lastSeen != null && now.difference(lastSeen.toDate()).inMinutes >= AppConstants.offlineThresholdMinutes);
 
             return Column(
               children: [
@@ -226,45 +201,17 @@ class _QueueScreenState extends State<QueueScreen> {
                       }
                       if (!queueSnap.hasData || !washerSnap.hasData) return const AppLoadingView();
 
-                      final docs = queueSnap.data!;
-                      final myIndex = docs.indexWhere((d) => d.data()['Queue_User_ID'] == uid);
-                      final myEntry = myIndex >= 0 ? docs[myIndex] : null;
-                      final myPosition = myIndex + 1;
-                      final myData = myEntry?.data();
-                      final myCreated = (myData?['Queue_created_at'] as Timestamp?)?.toDate();
-                      final myTurnStarted = (myData?['Queue_turn_started_at'] as Timestamp?)?.toDate();
-                      final myExpiresAt = (myData?['Queue_expires_at'] as Timestamp?)?.toDate();
-                      final myActive =
-                          AppConstants.queueStatusOf(myData?['Queue_status']) == AppConstants.queueActive && myExpiresAt != null;
-                      final isFull = docs.length >= AppConstants.maxQueuePerWasher;
-
-                      // ☕ พักเครื่อง + เวลาที่แต่ละคิวจะได้ซัก (รวมช่วงพักแล้ว) — lib/usage_limit.dart
-                      final restUntil = (!isBusy && !isMaintenance && !isOffline) ? UsageLimit.restingUntil(w, now) : null;
-                      final slots = UsageLimit.project(w, docs.length + 1, now);
-                      final myIdx = myEntry != null ? myIndex : docs.length;
-                      final mySlot = slots[myIdx];
-                      final restAhead = restUntil != null || slots.take(myIdx + 1).any((x) => x.restBefore);
-
-                      final _Mode mode;
-                      if (isMaintenance || isOffline) {
-                        mode = _Mode.unavailable;
-                      } else if (restUntil != null && (myEntry == null ? docs.isEmpty : (myPosition == 1 && !myActive))) {
-                        mode = _Mode.resting;
-                      } else if (myEntry != null) {
-                        if (myPosition == 1 && !isBusy) {
-                          mode = myActive ? _Mode.myTurnTimed : _Mode.myTurn;
-                        } else {
-                          mode = myPosition == 1 ? _Mode.next : _Mode.waiting;
-                        }
-                      } else if (docs.isEmpty && !isBusy) {
-                        mode = _Mode.free;
-                      } else {
-                        mode = isFull ? _Mode.full : _Mode.canJoin;
-                      }
-
-                      final booked = myEntry != null;
-                      final turn = mode == _Mode.myTurn || mode == _Mode.myTurnTimed;
-                      final step = turn ? 3 : (booked ? 2 : 1);
+                      // ตัดสินสถานะ — lib/queue_view_state.dart (มี test ใน test/queue_view_state_test.dart)
+                      final v = QueueViewState.compute(
+                        washer: w,
+                        queue: [for (final d in queueSnap.data!) QueueEntry(d.id, d.data())],
+                        uid: uid,
+                        now: DateTime.now(),
+                      );
+                      final mode = v.mode;
+                      final step = v.step;
+                      final booked = v.booked;
+                      final turn = v.isTurn;
 
                       return Column(
                         children: [
@@ -278,21 +225,21 @@ class _QueueScreenState extends State<QueueScreen> {
                                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: UiTokens.mutedOf(context)),
                                 ),
                                 const SizedBox(height: 10),
-                                if (booked) _DoneStep(label: t.translate('จองคิวแล้ว', 'Booked'), time: myCreated),
-                                if (turn) _DoneStep(label: t.translate('รอคิวเสร็จ', 'Wait complete'), time: myTurnStarted ?? myCreated),
+                                if (booked) _DoneStep(label: t.translate('จองคิวแล้ว', 'Booked'), time: v.myCreated),
+                                if (turn) _DoneStep(label: t.translate('รอคิวเสร็จ', 'Wait complete'), time: v.myTurnStarted ?? v.myCreated),
                                 _buildStageCard(
                                   t,
                                   mode,
-                                  position: myPosition,
-                                  queueLength: docs.length,
-                                  isBusy: isBusy,
-                                  isMaintenance: isMaintenance,
-                                  finishTime: isBusy ? finishTime : null,
-                                  created: myCreated,
-                                  expiresAt: myExpiresAt,
-                                  etaAt: mySlot.start,
-                                  restAhead: restAhead,
-                                  restUntil: restUntil,
+                                  position: v.position,
+                                  queueLength: v.queueLength,
+                                  isBusy: v.isBusy,
+                                  isMaintenance: v.isMaintenance,
+                                  finishTime: v.finishTime,
+                                  created: v.myCreated,
+                                  expiresAt: v.myExpiresAt,
+                                  etaAt: v.etaAt,
+                                  restAhead: v.restAhead,
+                                  restUntil: v.restUntil,
                                   hasEntry: booked,
                                 ),
                                 const SizedBox(height: 10),
@@ -306,15 +253,15 @@ class _QueueScreenState extends State<QueueScreen> {
                                 _ClothesCard(
                                   stream: _sensorStream,
                                   capacity: _capacity,
-                                  isBusy: isBusy,
-                                  clothesDetected: clothesDetected,
+                                  isBusy: v.isBusy,
+                                  clothesDetected: v.clothesDetected,
                                   t: t,
                                   onTap: _openSensorScreen,
                                 ),
                               ],
                             ),
                           ),
-                          _buildBottomBar(t, mode, myEntry: myEntry, myPosition: myPosition, restUntil: restUntil, expiresAt: myExpiresAt),
+                          _buildBottomBar(t, mode, myDocId: v.myDocId, myPosition: v.position, restUntil: v.restUntil, expiresAt: v.myExpiresAt),
                         ],
                       );
                     },
@@ -328,11 +275,11 @@ class _QueueScreenState extends State<QueueScreen> {
     );
   }
 
-  String _nextHint(AppProvider t, _Mode mode, int step) {
+  String _nextHint(AppProvider t, QueueMode mode, int step) {
     switch (mode) {
-      case _Mode.free:
+      case QueueMode.free:
         return t.translate('เริ่มซักได้ทันที หรือจองไว้ก่อน', 'Start now or reserve it');
-      case _Mode.unavailable:
+      case QueueMode.unavailable:
         return t.translate('ลองเครื่องอื่นในหอนี้', 'Try another machine in this dorm');
       default:
         if (step == 1) return t.translate('ถัดไป: รอคิว → ถึงคิว → ซัก', 'Next: wait → your turn → wash');
@@ -346,7 +293,7 @@ class _QueueScreenState extends State<QueueScreen> {
   // ------------------------------------------------------------
   Widget _buildStageCard(
     AppProvider t,
-    _Mode mode, {
+    QueueMode mode, {
     required int position,
     required int queueLength,
     required bool isBusy,
@@ -496,8 +443,8 @@ class _QueueScreenState extends State<QueueScreen> {
     var bigTitle = false; // หัวข้อตัวใหญ่ (ถึงคิว)
 
     switch (mode) {
-      case _Mode.waiting:
-      case _Mode.next:
+      case QueueMode.waiting:
+      case QueueMode.next:
         header = t.translate('รอคิว', 'In queue');
         chip = machineChip();
         children.addAll([
@@ -518,8 +465,8 @@ class _QueueScreenState extends State<QueueScreen> {
         ]);
         break;
 
-      case _Mode.myTurnTimed:
-      case _Mode.myTurn:
+      case QueueMode.myTurnTimed:
+      case QueueMode.myTurn:
         header = t.translate('ถึงคิวของคุณแล้ว!', "It's your turn!");
         bigTitle = true;
         highlight = true;
@@ -529,7 +476,7 @@ class _QueueScreenState extends State<QueueScreen> {
           background: UiTokens.turnChipBg,
           foreground: UiTokens.turnChipText,
         );
-        if (mode == _Mode.myTurnTimed && expiresAt != null) {
+        if (mode == QueueMode.myTurnTimed && expiresAt != null) {
           final total = AppConstants.queueTurn.inSeconds;
           children.addAll([
             bigCountdown(t.translate('เหลือเวลาเริ่มซัก', 'Time left to start'), expiresAt),
@@ -552,7 +499,7 @@ class _QueueScreenState extends State<QueueScreen> {
         }
         break;
 
-      case _Mode.resting:
+      case QueueMode.resting:
         final ru = restUntil ?? DateTime.now();
         header = t.translate('เครื่องกำลังพัก', 'Machine resting');
         chip = machineChip();
@@ -576,7 +523,7 @@ class _QueueScreenState extends State<QueueScreen> {
         ]);
         break;
 
-      case _Mode.free:
+      case QueueMode.free:
         header = t.translate('เครื่องว่าง', 'Free to use');
         chip = machineChip();
         children.addAll([
@@ -591,7 +538,7 @@ class _QueueScreenState extends State<QueueScreen> {
         ]);
         break;
 
-      case _Mode.canJoin:
+      case QueueMode.canJoin:
         header = t.translate('ยังไม่ได้จองคิว', 'Not in queue');
         chip = machineChip();
         children.addAll([
@@ -607,7 +554,7 @@ class _QueueScreenState extends State<QueueScreen> {
         ]);
         break;
 
-      case _Mode.full:
+      case QueueMode.full:
         header = t.translate('คิวเต็มแล้ว', 'Queue full');
         chip = StatusChip(
           label: '$queueLength/${AppConstants.maxQueuePerWasher}',
@@ -622,7 +569,7 @@ class _QueueScreenState extends State<QueueScreen> {
         ]);
         break;
 
-      case _Mode.unavailable:
+      case QueueMode.unavailable:
         header = isMaintenance ? t.translate('ปิดปรับปรุง', 'Maintenance') : t.translate('ขาดการเชื่อมต่อ', 'Offline');
         chip = StatusChip(
           label: isMaintenance ? t.translate('ปิดปรับปรุง', 'Maintenance') : t.translate('ออฟไลน์', 'Offline'),
@@ -695,8 +642,8 @@ class _QueueScreenState extends State<QueueScreen> {
   // ------------------------------------------------------------
   Widget _buildBottomBar(
     AppProvider t,
-    _Mode mode, {
-    required QueryDocumentSnapshot<Map<String, dynamic>>? myEntry,
+    QueueMode mode, {
+    required String? myDocId,
     required int myPosition,
     DateTime? restUntil,
     DateTime? expiresAt,
@@ -732,7 +679,7 @@ class _QueueScreenState extends State<QueueScreen> {
           onPressed: onPressed,
           child: Text(label),
         );
-    VoidCallback? leave() => _isLeaving || myEntry == null ? null : () => _confirmLeave(t, myEntry.id, myPosition);
+    VoidCallback? leave() => _isLeaving || myDocId == null ? null : () => _confirmLeave(t, myDocId, myPosition);
     Widget leaveOutlined() => OutlinedButton(
           style: OutlinedButton.styleFrom(
             backgroundColor: dark ? Colors.transparent : UiTokens.dangerBg,
@@ -746,9 +693,9 @@ class _QueueScreenState extends State<QueueScreen> {
         );
 
     switch (mode) {
-      case _Mode.myTurnTimed:
-      case _Mode.myTurn:
-        final until = mode == _Mode.myTurnTimed ? expiresAt : null;
+      case QueueMode.myTurnTimed:
+      case QueueMode.myTurn:
+        final until = mode == QueueMode.myTurnTimed ? expiresAt : null;
         primary = until == null
             ? navy(label: t.translate('เริ่มซักผ้า', 'Start washing'), icon: Icons.play_arrow_rounded, onPressed: _openWashScreen)
             : Ticker(
@@ -768,12 +715,12 @@ class _QueueScreenState extends State<QueueScreen> {
         );
         secondaryHeight = 40;
         break;
-      case _Mode.waiting:
-      case _Mode.next:
+      case QueueMode.waiting:
+      case QueueMode.next:
         primary = leaveOutlined();
         break;
-      case _Mode.resting:
-        if (myEntry != null) {
+      case QueueMode.resting:
+        if (myDocId != null) {
           primary = leaveOutlined();
         } else {
           final at = restUntil != null ? _hm.format(restUntil) : '';
@@ -785,17 +732,17 @@ class _QueueScreenState extends State<QueueScreen> {
           );
         }
         break;
-      case _Mode.free:
+      case QueueMode.free:
         primary = navy(label: t.translate('เริ่มซักผ้าเลย', 'Start washing'), icon: Icons.play_arrow_rounded, onPressed: _openWashScreen);
         secondary = soft(t.translate('จองไว้ก่อน (มาภายใน $_turnTh)', 'Reserve ($_turnEn)'), _isJoining ? null : _openBooking);
         break;
-      case _Mode.canJoin:
+      case QueueMode.canJoin:
         primary = navy(label: t.translate('จองคิวซักผ้า', 'Book a washer'), icon: Icons.group_add_rounded, onPressed: _openBooking, busy: _isJoining);
         break;
-      case _Mode.full:
+      case QueueMode.full:
         primary = navy(label: t.translate('หาเครื่องอื่นในหอ', 'Find another machine'), icon: Icons.search_rounded, onPressed: _openBooking, busy: _isJoining);
         break;
-      case _Mode.unavailable:
+      case QueueMode.unavailable:
         primary = soft(t.translate('กลับ', 'Back'), () => Navigator.maybePop(context));
         break;
     }

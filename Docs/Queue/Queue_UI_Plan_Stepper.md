@@ -315,23 +315,23 @@
 ### เฟส 0 — ตั้งฐาน
 - [ ] รัน `flutter analyze` กับงานที่ยังไม่ commit (queue_screen, wash_screen, ui_tokens) แก้จนผ่าน
 - [ ] เปิดหน้าคิว + หน้าซักบนมือถือ ไล่สถานะ 1, 2, 5, 7 ตามสูตรด้านบน
-- [ ] commit เป็น baseline
+- [x] commit เป็น baseline
 - ทดสอบ: analyze ผ่าน · ไม่มี error สีแดงตอนเปิด 2 หน้า
 
 ### เฟส 1 — Token กลาง + เปลี่ยนเป็น navy ทั้งแอป (D2)
-- [ ] สร้าง `lib/app_tokens.dart` + `SakTokens` (ข้อ 5)
-- [ ] `_buildTheme`: `colorScheme.primary` light **#101725** / dark **#9DB7E0** (onPrimary dark = #101725), `secondary` #204A87, พื้นหลัง #F5F7FA, ปุ่ม radius 14 · การ์ด radius 20 แต่ **คงเส้นขอบไว้** ก่อน (การ์ดขาวบนพื้น #F5F7FA ไม่มีขอบจะแบนเกินไป ปรับรายหน้าภายหลัง) + `extensions:`
-- [ ] `AppConstants`: เพิ่ม `primaryOf(context)` / `accentOf(context)` (light/dark) · เปลี่ยนค่า `primaryColor` เป็น #101725 และ `accentColor` เป็น #204A87
-- [ ] แทนที่ `AppConstants.primaryColor` ที่ใช้ตรง ๆ **97 จุดใน 21 ไฟล์** ด้วย `primaryOf(context)` (กันสี navy หายในโหมดมืด) — งานกลไก เปลี่ยนเฉพาะสี ต้องเอา `const` ออกบางจุด
-- [ ] Splash: `splashLight` #EEF8FB → #F5F7FA + `android/app/src/main/res/values/colors.xml` ให้ตรงกัน (ยกเว้นไอคอนแอป)
-- [ ] `UiTokens` อ่านค่าจาก token ใหม่ + แก้สีที่ไม่ผ่าน AA (ภาคผนวก A)
+- [x] สร้าง `lib/app_tokens.dart` + `SakTokens` (ข้อ 5)
+- [x] `_buildTheme`: `colorScheme.primary` light **#101725** / dark **#9DB7E0** (onPrimary dark = #101725), `secondary` #204A87, พื้นหลัง #F5F7FA, ปุ่ม radius 14 · การ์ด radius 20 แต่ **คงเส้นขอบไว้** ก่อน (การ์ดขาวบนพื้น #F5F7FA ไม่มีขอบจะแบนเกินไป ปรับรายหน้าภายหลัง) + `extensions:`
+- [x] `AppConstants`: เพิ่ม `primaryOf(context)` / `accentOf(context)` (light/dark) · เปลี่ยนค่า `primaryColor` เป็น #101725 และ `accentColor` เป็น #204A87
+- [x] แทนที่ `AppConstants.primaryColor` ที่ใช้ตรง ๆ **97 จุดใน 21 ไฟล์** ด้วย `primaryOf(context)` (กันสี navy หายในโหมดมืด) — งานกลไก เปลี่ยนเฉพาะสี ต้องเอา `const` ออกบางจุด
+- [x] Splash: `splashLight` #EEF8FB → #F5F7FA + `android/app/src/main/res/values/colors.xml` ให้ตรงกัน (ยกเว้นไอคอนแอป)
+- [x] `UiTokens` อ่านค่าจาก token ใหม่ + แก้สีที่ไม่ผ่าน AA (ภาคผนวก A)
 - ไม่แตะ: `successColor`, `warningColor`, `errorColor`, `offlineColor`, สีสถานะเครื่องใน `machine_status_card.dart`
 - ทดสอบ: เปิดทุกหน้าทั้ง light และ dark — ล็อกอิน/สมัคร, splash, หน้าแรก + คิวของฉัน, รายชื่อหอ, แผนที่, หน้าหอ, sheet จองคิว, หน้าคิว, หน้าซัก + sheet จ่ายเงิน, เซนเซอร์ผ้า, แจ้งเตือน, ประวัติ, เติมเงิน, โปรไฟล์, แก้โปรไฟล์, ตั้งค่า, ช่วยเหลือ, drawer, navbar → ต้องไม่มีข้อความ/ไอคอนที่มองไม่เห็น ปุ่มกดได้ครบ · ตรวจ dark mode ว่าไม่มี navy บนพื้นมืด
 
 ### เฟส 2 — แยกสถานะ + gallery (ไม่มีการเปลี่ยนหน้าตา)
-- [ ] ย้ายโค้ดตัดสินสถานะไป `lib/queue_view_state.dart` แบบคัดลอกเงื่อนไขตรงตัว (input: WASHER map, รายการคิว, uid, now → output: mode, step, position, eta, restUntil, restAhead, expiresAt, …)
-- [ ] `test/queue_view_state_test.dart` ครบ 9 สถานะ + เคสลำดับ (เช่น maintenance ชนะ resting, offline จาก `Washer_last_seen`)
-- [ ] `lib/dev/queue_gallery_main.dart` (`flutter run -t lib/dev/queue_gallery_main.dart`) แสดงทุกสถานะด้วยข้อมูลปลอม
+- [x] ย้ายโค้ดตัดสินสถานะไป `lib/queue_view_state.dart` แบบคัดลอกเงื่อนไขตรงตัว (input: WASHER map, รายการคิว, uid, now → output: mode, step, position, eta, restUntil, restAhead, expiresAt, …)
+- [x] `test/queue_view_state_test.dart` ครบ 9 สถานะ + เคสลำดับ (เช่น maintenance ชนะ resting, offline จาก `Washer_last_seen`)
+- [ ] `lib/dev/queue_gallery_main.dart` → ย้ายไปเฟส 3–5 (ต้องแยกส่วนแสดงผลหน้าคิวออกจาก stream ก่อน)
 - ทดสอบ: `flutter test` ผ่าน · เปิดหน้าคิวจริงแล้วผลเหมือนก่อนแยก (สถานะ 1, 2, 5, 7)
 
 ### เฟส 3 — Component ใหม่ (ยังไม่ใช้ในหน้าจริง)

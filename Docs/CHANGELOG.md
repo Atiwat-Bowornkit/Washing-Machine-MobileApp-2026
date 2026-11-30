@@ -16,6 +16,11 @@
 - Splash Android `splash_background` #EEF8FB → #F5F7FA
 - `ui_tokens.dart` อ่านค่าจาก token กลาง + แก้สีที่ไม่ผ่าน AA (ชิปพักเครื่อง 3.7:1, ตัวอักษรรองบนพื้นเทา 4.4:1)
 
+### เฟส 2 — แยกการตัดสินสถานะหน้าคิว
+- ใหม่ `lib/queue_view_state.dart`: `QueueMode` (9 สถานะ) + `QueueViewState.compute()` ฟังก์ชันบริสุทธิ์ คัดลอกเงื่อนไขจาก `queue_screen.dart` ตรงตัว (ไม่เปลี่ยนกติกาคิว)
+- ใหม่ `test/queue_view_state_test.dart` (15 เคส: ครบ 9 สถานะ + ลำดับความสำคัญ + ค่าเก่าแบบ string) · รัน `flutter test test/queue_view_state_test.dart`
+- `queue_screen.dart` ใช้ `QueueViewState` แทนโค้ดเดิม (หน้าตาเหมือนเดิม)
+
 ---
 
 ## 2026-11-30 — ดีไซน์ใหม่หน้าคิว + หน้าซักผ้า (Clean & Soft)
