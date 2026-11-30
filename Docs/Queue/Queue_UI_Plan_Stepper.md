@@ -335,9 +335,9 @@
 - ทดสอบ: `flutter test` ผ่าน · เปิดหน้าคิวจริงแล้วผลเหมือนก่อนแยก (สถานะ 1, 2, 5, 7)
 
 ### เฟส 3 — Component ใหม่ (ยังไม่ใช้ในหน้าจริง)
-- [ ] `lib/step_stack.dart`, `lib/app_buttons.dart` (ข้อ 4)
-- [ ] `test/step_stack_test.dart`: 360×640 และ 390×844, textScale 1.0 / 1.3, light/dark → ไม่มี overflow, ปุ่มสูง ≥ 44, Semantics ของ `StatSplit` ถูกต้อง
-- [ ] gallery แสดง component ทุกแบบ
+- [x] `lib/step_stack.dart`, `lib/app_buttons.dart` (ข้อ 4)
+- [x] `test/step_stack_test.dart`: 360×640 และ 390×844, textScale 1.0 / 1.3, light/dark → ไม่มี overflow, ปุ่มสูง ≥ 44, Semantics ของ `StatSplit` ถูกต้อง
+- [x] gallery แสดง component ทุกแบบ
 - ทดสอบ: `flutter test` · ดู gallery บนมือถือจริง
 
 ### เฟส 4 — หน้าคิว: เส้นทางหลัก (2, 4, 7)

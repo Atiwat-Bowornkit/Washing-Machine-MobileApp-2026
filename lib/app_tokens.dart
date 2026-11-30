@@ -106,7 +106,7 @@ class AppMotion {
   Duration get pulse => const Duration(milliseconds: 1600);
 }
 
-/// ค่าที่ต่างกันระหว่าง light/dark — ลงทะเบียนใน `_buildTheme` (main.dart)
+/// ค่าที่ต่างกันระหว่าง light/dark — ลงทะเบียนใน `buildAppTheme` (app_theme.dart)
 @immutable
 class SakTokens extends ThemeExtension<SakTokens> {
   final Color primaryFill; // พื้นปุ่มหลัก/การ์ดเด่นที่มีตัวอักษรขาว

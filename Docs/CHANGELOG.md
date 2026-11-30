@@ -21,6 +21,13 @@
 - ใหม่ `test/queue_view_state_test.dart` (15 เคส: ครบ 9 สถานะ + ลำดับความสำคัญ + ค่าเก่าแบบ string) · รัน `flutter test test/queue_view_state_test.dart`
 - `queue_screen.dart` ใช้ `QueueViewState` แทนโค้ดเดิม (หน้าตาเหมือนเดิม)
 
+### เฟส 3 — component ใหม่ (ยังไม่ได้ใช้ในหน้าจริง)
+- ใหม่ `lib/step_stack.dart`: `StepStack`, `DoneStepTab`, `StepCard` (preview / committed / action / paused), `StepCardTitle`, `PeekLayers`, `StatSplit`, `CountdownText`, `StepProgressBar`, `NoteRow`, `StepChip`, `StackSkeleton`, `SecondTicker`, `formatMmss`
+- ใหม่ `lib/app_buttons.dart`: `PrimaryButton`, `SoftButton`, `DangerButton`, `UrgentButton` (วงกระพริบ · นิ่งเมื่อลดการเคลื่อนไหว), `InlineLinkButton`, `BottomActionBar` — ทุกปุ่มสูง ≥ 44
+- ย้าย `_buildTheme` จาก `main.dart` → `lib/app_theme.dart` (`buildAppTheme`) เพื่อใช้ร่วมกับ gallery
+- ใหม่ `lib/dev/queue_gallery_main.dart` → `flutter run -t lib/dev/queue_gallery_main.dart`
+- ใหม่ `test/step_stack_test.dart`: 360×640 · light/dark · 4 บทบาท · ตัวอักษร 100%/130% ต้องไม่ล้น + ปุ่มสูง ≥ 44
+
 ---
 
 ## 2026-11-30 — ดีไซน์ใหม่หน้าคิว + หน้าซักผ้า (Clean & Soft)
