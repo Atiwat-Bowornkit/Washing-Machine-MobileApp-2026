@@ -664,17 +664,20 @@ class StackSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          SkeletonBox(width: 110, height: 14),
-          SizedBox(height: AppSpace.md),
-          SkeletonBox(height: 220, radius: AppRadius.card),
-          SizedBox(height: AppSpace.xl),
-          SkeletonBox(height: 72, radius: AppRadius.card),
-        ],
-      ),
+    const content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SkeletonBox(width: 110, height: 14),
+        SizedBox(height: AppSpace.md),
+        SkeletonBox(height: 220, radius: AppRadius.card),
+        SizedBox(height: AppSpace.xl),
+        SkeletonBox(height: 72, radius: AppRadius.card),
+      ],
+    );
+    // แสงวิ่ง (shimmer) ปิดเมื่อเปิด "ลดการเคลื่อนไหว"
+    return Semantics(
+      label: 'กำลังโหลด',
+      child: AppMotion.of(context).reduce ? content : const Shimmer(child: content),
     );
   }
 }

@@ -383,3 +383,13 @@
 2. ทดสอบตาม checklist ของ Phase นั้น
 3. อัปเดตสถานะในเอกสารนี้ (⬜ → ✅) และ `Firebase_Structure` ถ้ามีฟิลด์ใหม่
 4. commit แยกตาม Phase แล้ว push ขึ้น `main`
+
+## 12. หน้าจอคิว (UI แบบ 4 · การ์ดซ้อนตามขั้นตอน — 2026-11-30)
+
+แผนและรายละเอียด: `Docs/Queue/Queue_UI_Plan_Stepper.md`
+
+- สำรับ 4 ขั้น: จองคิว → รอคิว → ถึงคิว (`lib/queue_screen.dart`) → ซัก (`lib/wash_screen.dart`)
+- การตัดสินสถานะทั้ง 9 แบบอยู่ที่ `lib/queue_view_state.dart` (`QueueViewState.compute`) มี test ใน `test/queue_view_state_test.dart` — แก้กติกาคิวต้องแก้ที่นี่ + ESP32 ให้ตรงกัน
+- "ถ้าจองตอนนี้ ได้คิวที่ N / ซักได้กี่โมง" ใช้ `DormBookingService.preview()` (ตัวเลือกเครื่องเดียวกับตอนจองจริง)
+- ดูทุกสถานะโดยไม่ต้องต่อ Firebase: `flutter run -t lib/dev/queue_gallery_main.dart`
+- token สี/ตัวอักษร/ระยะห่าง: `lib/app_tokens.dart` · ธีม: `lib/app_theme.dart` · ชิ้นส่วน: `lib/step_stack.dart`, `lib/app_buttons.dart`

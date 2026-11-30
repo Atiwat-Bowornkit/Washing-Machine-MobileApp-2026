@@ -18,7 +18,6 @@ import 'queue_service.dart';
 import 'queue_screen.dart';
 import 'washer_service.dart';
 import 'usage_limit.dart';
-import 'ui_tokens.dart';
 import 'app_buttons.dart';
 import 'app_tokens.dart';
 import 'step_stack.dart';
@@ -577,7 +576,7 @@ class _WashScreenState extends State<WashScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (dormName.isNotEmpty)
-                  Text(dormName, style: TextStyle(fontSize: 12.5, color: UiTokens.mutedOf(context)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(dormName, style: TextStyle(fontSize: 12.5, color: context.sak.text2), maxLines: 1, overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -778,9 +777,9 @@ class _WashScreenState extends State<WashScreen> {
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: UiTokens.surfaceOf(context),
+          color: context.sak.surface,
           borderRadius: BorderRadius.circular(24),
-          boxShadow: UiTokens.shadow,
+          boxShadow: AppShadow.cardOf(context),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -797,7 +796,7 @@ class _WashScreenState extends State<WashScreen> {
     }
 
     // ซักอยู่: อัปเดตเมื่อถึงเวลาแจ้งเตือน · ยังไม่ซัก: เวลาเลื่อนตามนาฬิกา
-    return Ticker(builder: (_, now) => card(now));
+    return SecondTicker(builder: (_, now) => card(now));
   }
 
   // ---------- ข้อมูลเครื่อง (ก่อนเริ่มซัก) ----------
@@ -807,9 +806,9 @@ class _WashScreenState extends State<WashScreen> {
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: UiTokens.mutedOf(context)),
+            Icon(icon, size: 18, color: context.sak.text2),
             const SizedBox(width: 10),
-            Text(label, style: TextStyle(fontSize: 14, color: UiTokens.mutedOf(context))),
+            Text(label, style: TextStyle(fontSize: 14, color: context.sak.text2)),
             const SizedBox(width: 12),
             Expanded(
               child: Text(value,
@@ -826,9 +825,9 @@ class _WashScreenState extends State<WashScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       decoration: BoxDecoration(
-        color: UiTokens.surfaceOf(context),
+        color: context.sak.surface,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: UiTokens.shadow,
+        boxShadow: AppShadow.cardOf(context),
       ),
       child: Column(
         children: [
@@ -1045,23 +1044,23 @@ class _TimelineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = UiTokens.isDark(context);
-    final muted = UiTokens.mutedOf(context);
-    final accent = dark ? const Color(0xFF9DB7E0) : UiTokens.accent;
-    final lineColor = state == _StepState.done ? accent : (dark ? Colors.white12 : UiTokens.divider);
+    final dark = context.sak.isDark;
+    final muted = context.sak.text2;
+    final accent = dark ? const Color(0xFF9DB7E0) : context.sak.primaryText;
+    final lineColor = state == _StepState.done ? accent : (dark ? Colors.white12 : context.sak.divider);
 
     final Widget marker = switch (state) {
       _StepState.done => Container(
           width: 24,
           height: 24,
           decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-          child: Icon(Icons.check_rounded, size: 15, color: dark ? UiTokens.navy : Colors.white),
+          child: Icon(Icons.check_rounded, size: 15, color: dark ? AppColors.primary : Colors.white),
         ),
       _StepState.current => Container(
           width: 24,
           height: 24,
           decoration: BoxDecoration(
-            color: dark ? Colors.white10 : UiTokens.soft,
+            color: dark ? Colors.white10 : context.sak.soft,
             shape: BoxShape.circle,
             border: Border.all(color: accent, width: 2),
           ),
@@ -1072,16 +1071,16 @@ class _TimelineRow extends StatelessWidget {
           width: 24,
           height: 24,
           decoration: BoxDecoration(
-            color: UiTokens.surfaceOf(context),
+            color: context.sak.surface,
             shape: BoxShape.circle,
-            border: Border.all(color: dark ? Colors.white24 : UiTokens.ring, width: 2),
+            border: Border.all(color: dark ? Colors.white24 : context.sak.ring, width: 2),
           ),
           child: icon != null ? Icon(icon, size: 13, color: muted) : null,
         ),
     };
 
     final labelStyle = switch (state) {
-      _StepState.done => TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dark ? const Color(0xFFCBD5E1) : UiTokens.text2),
+      _StepState.done => TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dark ? const Color(0xFFCBD5E1) : context.sak.text2),
       _StepState.current => TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: accent),
       _StepState.pending => const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     };

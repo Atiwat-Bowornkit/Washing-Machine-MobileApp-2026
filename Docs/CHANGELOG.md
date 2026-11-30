@@ -38,6 +38,15 @@
 - gallery: `flutter run -t lib/dev/queue_gallery_main.dart` → เลือกดูได้ทุกสถานะ
 - `WashScreen` รับ `bookedAt` / `turnAt` (ส่งจากหน้าคิว)
 
+### เฟส 6 — หน้าซักเป็นขั้นที่ 4
+- `wash_screen.dart`: `StepStack` (เปิดจากหน้าคิวเห็นแถบ ✓ จองคิวแล้ว / รอคิวเสร็จ · สแกน QR ตรงไม่แสดงขั้น) · การ์ดหน้า `StepCard` (กำลังซัก = กรมท่า, ก่อนเริ่ม = ขาว) · `StepChip` · ปุ่มล่าง `BottomActionBar` · ลิงก์แจ้งปัญหาสูง 44 (เดิม 36)
+
+### เฟส 7 — เก็บงาน
+- ลบ `lib/ui_tokens.dart` (ย้าย `RoundIconButton` ไป `app_buttons.dart`, ที่เหลือใช้ `context.sak` / `AppColors`)
+- skeleton ไม่วิ่งแสงเมื่อเปิด "ลดการเคลื่อนไหว"
+- `Queue_Function.md` ข้อ 12 (โครงหน้าจอ + gallery)
+- ⚠️ ยังไม่ได้รัน `flutter analyze` / `flutter test` / ทดสอบบนมือถือ — ดูเช็กลิสต์ในแผน
+
 ---
 
 ## 2026-11-30 — ดีไซน์ใหม่หน้าคิว + หน้าซักผ้า (Clean & Soft)

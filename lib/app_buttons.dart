@@ -223,3 +223,33 @@ class BottomActionBar extends StatelessWidget {
     );
   }
 }
+
+/// ปุ่มไอคอนกลม 44×44 (แถบบน: ย้อนกลับ / ช่วยเหลือ / แจ้งปัญหา)
+class RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+  const RoundIconButton({super.key, required this.icon, this.onPressed, this.tooltip});
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.sak;
+    final button = Material(
+      color: tk.surface,
+      shape: CircleBorder(side: tk.isDark ? BorderSide(color: tk.divider) : BorderSide.none),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 22, color: tk.ink)),
+      ),
+    );
+    return Container(
+      decoration: BoxDecoration(shape: BoxShape.circle, boxShadow: AppShadow.cardOf(context)),
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: tooltip != null ? Tooltip(message: tooltip!, child: button) : button,
+      ),
+    );
+  }
+}

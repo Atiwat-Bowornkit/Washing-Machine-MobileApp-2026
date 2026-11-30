@@ -20,7 +20,6 @@ import 'queue_service.dart';
 import 'queue_view_state.dart';
 import 'sensor_service.dart';
 import 'step_stack.dart';
-import 'ui_tokens.dart';
 import 'wash_screen.dart';
 
 /// คิวของเครื่องซักผ้า 1 เครื่อง — ดีไซน์แบบ 4 "การ์ดซ้อนตามขั้นตอน"
@@ -920,10 +919,10 @@ class _TopBar extends StatelessWidget {
             for (var i = 0; i < refs.length; i++)
               ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                leading: const Icon(Icons.local_laundry_service_rounded, color: UiTokens.accent),
+                leading: Icon(Icons.local_laundry_service_rounded, color: context.sak.primaryText),
                 title: Text((docs[i].data()?['Washer_name'] as String?) ?? 'เครื่องซักผ้า'),
                 subtitle: Text((docs[i].data()?['Washer_location'] as String?) ?? ''),
-                trailing: refs[i].washerId == washerId ? const Icon(Icons.check_rounded, color: UiTokens.accent) : null,
+                trailing: refs[i].washerId == washerId ? Icon(Icons.check_rounded, color: context.sak.primaryText) : null,
                 onTap: () => Navigator.pop(ctx, i),
               ),
           ],
@@ -983,7 +982,7 @@ class _TopBar extends StatelessWidget {
                               children: [
                                 Flexible(child: title),
                                 const SizedBox(width: 4),
-                                const Icon(Icons.keyboard_arrow_down_rounded, color: UiTokens.accent),
+                                Icon(Icons.keyboard_arrow_down_rounded, color: context.sak.primaryText),
                               ],
                             ),
                           ),
@@ -1049,18 +1048,14 @@ class _ClothesCard extends StatelessWidget {
                         TextSpan(text: kg.toStringAsFixed(1), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                         TextSpan(
                           text: cap != null ? ' / ${cap.toStringAsFixed(0)} กก.' : ' กก.',
-                          style: TextStyle(fontSize: 14, color: UiTokens.mutedOf(context)),
+                          style: TextStyle(fontSize: 14, color: context.sak.text2),
                         ),
                       ])),
                     ],
                   ),
                   if (cap != null && cap > 0) ...[
                     const SizedBox(height: 14),
-                    SoftProgressBar(
-                      value: kg / cap,
-                      track: UiTokens.isDark(context) ? Colors.white12 : UiTokens.divider,
-                      fill: UiTokens.accent,
-                    ),
+                    StepProgressBar(value: kg / cap),
                   ],
                 ],
               );
@@ -1088,15 +1083,15 @@ class _ClothesCard extends StatelessWidget {
             children: [
               Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
-              Text(sub, style: TextStyle(fontSize: 13, color: UiTokens.mutedOf(context))),
+              Text(sub, style: TextStyle(fontSize: 13, color: context.sak.text2)),
             ],
           );
         }
 
         return Container(
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: UiTokens.shadow),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppShadow.cardOf(context)),
           child: Material(
-            color: UiTokens.surfaceOf(context),
+            color: context.sak.surface,
             borderRadius: BorderRadius.circular(20),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -1110,10 +1105,10 @@ class _ClothesCard extends StatelessWidget {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: warn ? UiTokens.turnChipBg : (UiTokens.isDark(context) ? Colors.white10 : UiTokens.soft),
+                        color: warn ? context.sak.tone(StatusTone.warn).background : (context.sak.isDark ? Colors.white10 : context.sak.soft),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(Icons.checkroom_rounded, color: warn ? UiTokens.turnChipText : UiTokens.accent),
+                      child: Icon(Icons.checkroom_rounded, color: warn ? context.sak.tone(StatusTone.warn).foreground : context.sak.primaryText),
                     ),
                     const SizedBox(width: 14),
                     Expanded(child: content),
