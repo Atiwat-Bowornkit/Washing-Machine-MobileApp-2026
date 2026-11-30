@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakphajao · หน้าคิว 5 แนวคิดใหม่</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --p:#101725; --a:#204A87; --soft:#E9EEF6; --ink:#0F172A; --t2:#475569; --t3:#64748B;
+  --bg:#F5F7FA; --sf:#FFFFFF; --div:#E8EDF3; --onp:#C9D5E8;
+  --sh:0 1px 2px rgba(15,23,42,.04),0 8px 24px rgba(15,23,42,.06);
+  --f:'IBM Plex Sans Thai',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#E2E7EF;font-family:var(--f);color:var(--ink)}
+button{font-family:var(--f)}
+
+/* ---------- page / canvas ---------- */
+.page{padding:64px;display:flex;flex-direction:column;gap:112px;min-width:1440px}
+.intro{display:flex;flex-direction:column;gap:16px;max-width:1000px}
+.intro h1{margin:0;font-size:40px;font-weight:700;line-height:1.2}
+.intro p{margin:0;font-size:17px;line-height:1.7;color:#334155}
+.legend{display:flex;flex-wrap:wrap;gap:8px}
+.legend span{background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;color:#334155}
+.concept{display:flex;flex-direction:column;gap:32px}
+.chead{display:flex;align-items:center;gap:16px}
+.chead .num{width:52px;height:52px;border-radius:14px;background:var(--p);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;flex:none}
+.chead h2{margin:0;font-size:28px;font-weight:700}
+.chead p{margin:2px 0 0;font-size:15px;color:#334155}
+.frames{display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start}
+.fr{margin:0;display:flex;flex-direction:column;gap:16px}
+.fr figcaption{font-size:15px;font-weight:600;color:#334155;padding-left:10px}
+.ph-wrap{padding:10px}
+.mini .ph-wrap{width:254px;height:526px}
+.mini .phone{transform:scale(.6);transform-origin:top left}
+.notes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:1346px}
+.nc{background:#fff;border-radius:20px;padding:20px;box-shadow:var(--sh)}
+.nc h4{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--a)}
+.nc p{margin:0;font-size:15px;line-height:1.65;color:#334155}
+.dots{font-size:17px;letter-spacing:3px;color:var(--a)}
+.reco{background:var(--p);color:#fff;border-radius:28px;padding:40px;max-width:1346px;display:flex;flex-direction:column;gap:20px}
+.reco h2{margin:0;font-size:28px}
+.reco p,.reco li{font-size:17px;line-height:1.7;color:#E2E8F0}
+.reco ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.reco b{color:#fff}
+.minis{display:flex;flex-wrap:wrap;gap:24px 32px}
+
+/* ---------- phone ---------- */
+.phone{width:390px;height:844px;border-radius:44px;background:var(--bg);position:relative;overflow:hidden;
+  box-shadow:0 0 0 10px #0F172A,0 30px 60px rgba(15,23,42,.25);color:var(--ink);font-family:var(--f)}
+.scr{position:relative;padding:16px 20px 0;display:flex;flex-direction:column;gap:16px}
+.hdr{display:flex;align-items:center;justify-content:space-between}
+.ib{width:44px;height:44px;border:none;border-radius:999px;background:var(--sf);box-shadow:var(--sh);display:grid;place-items:center;color:var(--ink);cursor:pointer;flex:none}
+.ib svg{width:22px;height:22px}
+.ht{border:none;background:none;font-size:17px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 10px;border-radius:14px;cursor:pointer}
+.ht svg{width:18px;height:18px;color:var(--a)}
+.card{background:var(--sf);border-radius:20px;box-shadow:var(--sh);padding:20px}
+.p16{padding:16px}
+.t28{font-size:28px;font-weight:700;line-height:1.2}
+.t22{font-size:22px;font-weight:700;line-height:1.3}
+.t17{font-size:17px;font-weight:600;line-height:1.4}
+.t15{font-size:15px;font-weight:400;line-height:1.5}
+.t13{font-size:13px;font-weight:500;line-height:1.5}
+.t12{font-size:12px;font-weight:500;line-height:1.4}
+.disp{font-size:64px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.tn{font-variant-numeric:tabular-nums}
+.c2{color:var(--t2)} .c3{color:var(--t3)} .acc{color:var(--a)} .onp{color:var(--onp)} .wh{color:#fff}
+.row{display:flex;align-items:center;gap:8px}
+.sb{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.col{display:flex;flex-direction:column}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;line-height:1.2}
+.chip svg{width:16px;height:16px}
+.c-free{background:#DCFCE7;color:#166534}.c-wash{background:#DBEAFE;color:#1D4ED8}.c-rest{background:#FEF3C7;color:#92400E}
+.c-maint{background:#F1F5F9;color:#475569}.c-off{background:#FEE2E2;color:#B91C1C}.c-turn{background:#FEF3C7;color:#92400E}
+.c-step{background:var(--soft);color:var(--a)}
+.bottom{position:absolute;left:0;right:0;bottom:0;padding:24px 20px 28px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(to top,var(--bg) 78%,rgba(245,247,250,0))}
+.btn{min-height:52px;border:none;border-radius:14px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;cursor:pointer;padding:0 16px}
+.btn svg{width:20px;height:20px;flex:none}
+.bp{background:var(--p);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 20px rgba(16,23,37,.18)}
+.bs{background:var(--soft);color:var(--p)}
+.bd{background:var(--sf);color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
+.burg{min-height:60px;font-size:17px;background:var(--p);color:#fff;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 4px rgba(32,74,135,.30),0 12px 28px rgba(16,23,37,.35)}50%{box-shadow:0 0 0 10px rgba(32,74,135,.10),0 12px 28px rgba(16,23,37,.35)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.note{display:flex;gap:10px;align-items:center;background:var(--soft);color:var(--a);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:500;line-height:1.5}
+.note svg{width:20px;height:20px;flex:none}
+.bar{height:10px;border-radius:999px;background:var(--div);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:999px;background:var(--a)}
+.bar.dk{background:rgba(255,255,255,.14)} .bar.dk>i{background:#9DB7E0}
+.vdiv{width:1px;align-self:stretch;background:var(--div)}
+
+/* steps */
+.steps{list-style:none;margin:0;padding:0;display:flex}
+.steps li{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--t2)}
+.steps li+li::before{content:"";position:absolute;top:11px;right:50%;width:100%;height:2px;background:#CBD5E1}
+.steps li.done+li::before{background:var(--a)}
+.sd{position:relative;z-index:1;width:24px;height:24px;border-radius:999px;background:var(--sf);box-shadow:inset 0 0 0 2px #CBD5E1;display:grid;place-items:center}
+.sd svg{width:14px;height:14px;stroke-width:3}
+.steps .done .sd{background:var(--a);box-shadow:none;color:#fff}
+.steps .cur .sd{box-shadow:inset 0 0 0 2px var(--a);background:var(--soft)}
+.steps .cur .sd::after{content:"";width:10px;height:10px;border-radius:999px;background:var(--a)}
+.steps li.cur{color:var(--a);font-weight:700}
+
+/* clothes */
+.cl{display:flex;align-items:center;gap:12px}
+.ico{width:40px;height:40px;border-radius:12px;background:var(--soft);color:var(--a);display:grid;place-items:center;flex:none}
+.ico svg{width:20px;height:20px}
+
+/* concept 1 – call board */
+.board{background-color:var(--p);background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.3px);background-size:8px 8px;border-radius:20px;padding:20px;color:#fff;display:flex;flex-direction:column;gap:12px;box-shadow:var(--sh)}
+.board.turn{box-shadow:0 0 0 4px #FCD34D,0 16px 32px rgba(16,23,37,.25)}
+.bcenter{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;text-align:center}
+.bfoot{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed rgba(201,213,232,.35);padding-top:14px}
+.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px}
+.slot{height:64px;border-radius:14px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.slot b{font-size:17px;font-weight:600} .slot span{font-size:12px;font-weight:500;color:var(--t2)}
+.slot.me{background:var(--p);color:#fff} .slot.me span{color:var(--onp)}
+.slot.wash{background:#DBEAFE;color:#1D4ED8} .slot.wash span{color:#1D4ED8}
+.slot.ghost{background:var(--soft);outline:2px dashed var(--a);outline-offset:-2px;color:var(--a)} .slot.ghost span{color:var(--a)}
+.slot.empty{background:transparent;outline:2px dashed #CBD5E1;outline-offset:-2px} .slot.empty span{color:var(--t3)}
+
+/* concept 2 – machine lane */
+.lane{position:relative;height:208px;display:flex;align-items:flex-end;justify-content:flex-end;gap:12px;padding:0 4px 16px}
+.lane::after{content:"";position:absolute;left:0;right:0;bottom:12px;border-top:2px dashed #CBD5E1}
+.tok{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px;width:56px;margin-bottom:4px}
+.tok .av{width:48px;height:48px;border-radius:999px;background:var(--div);color:var(--t2);display:grid;place-items:center;font-size:15px;font-weight:700}
+.tok .av svg{width:22px;height:22px}
+.tok span{font-size:12px;font-weight:500;color:var(--t2);white-space:nowrap}
+.tok.me .av{background:var(--p);color:#fff;box-shadow:0 0 0 4px rgba(32,74,135,.2)}
+.tok.me span{color:var(--p);font-weight:700}
+.tok.ghost .av{background:var(--soft);color:var(--a);outline:2px dashed var(--a);outline-offset:-2px}
+.tok.ghost span{color:var(--a)}
+.tok.go .av{animation:pulse 1.6s infinite}
+.mach{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px}
+.lane .arrow{position:relative;z-index:1;color:#94A3B8;margin-bottom:30px}
+.lane .arrow svg{width:18px;height:18px}
+
+/* concept 3 – sheet */
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mt{background:var(--sf);border-radius:20px;box-shadow:var(--sh);padding:12px;display:flex;flex-direction:column;gap:6px;border:none;text-align:left;cursor:pointer;min-height:104px}
+.mt .ws{color:var(--a)} .mt .ws svg{width:26px;height:26px}
+.mt.sel{box-shadow:0 0 0 2px var(--p),var(--sh)}
+.mt .chip{padding:4px 8px 4px 6px;font-size:12px}
+.mt .chip svg{width:14px;height:14px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sf);border-radius:28px 28px 0 0;box-shadow:0 -12px 36px rgba(15,23,42,.14);padding:10px 20px 28px;display:flex;flex-direction:column;gap:16px}
+.grab{width:40px;height:5px;border-radius:999px;background:#CBD5E1;align-self:center;margin-bottom:2px}
+.dim{position:absolute;inset:0;background:rgba(16,23,37,.38)}
+.qmini{display:flex;gap:8px;flex-wrap:wrap}
+.qmini span{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;background:var(--bg);color:var(--t2)}
+.qmini span.me{background:var(--p);color:#fff}
+
+/* concept 4 – stack */
+.tabdone{background:var(--sf);border-radius:16px;box-shadow:var(--sh);min-height:52px;padding:0 16px;display:flex;align-items:center;gap:10px}
+.tabdone .ck{width:24px;height:24px;border-radius:999px;background:var(--a);color:#fff;display:grid;place-items:center;flex:none}
+.tabdone .ck svg{width:14px;height:14px;stroke-width:3}
+.stack{position:relative}
+.stack .front{position:relative;z-index:3}
+.peek{height:14px;border-radius:0 0 20px 20px;background:#fff;margin:0 14px;box-shadow:var(--sh);position:relative;z-index:2}
+.peek.p2{margin:0 28px;height:12px;opacity:.7;z-index:1}
+.navy{background:var(--p);color:#fff;border-radius:20px;padding:20px;box-shadow:0 16px 32px rgba(16,23,37,.22)}
+.navy.turn{box-shadow:0 0 0 4px #FCD34D,0 16px 32px rgba(16,23,37,.25)}
+
+/* concept 5 – journey */
+.jbar{display:flex;align-items:center;gap:8px}
+.jtrack{flex:1;display:flex;gap:3px;height:40px}
+.seg{border-radius:10px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px;font-weight:600;overflow:hidden;white-space:nowrap;min-width:14px}
+.seg svg{width:14px;height:14px;flex:none}
+.s-wash{background:#DBEAFE;color:#1D4ED8}
+.s-grace{background:repeating-linear-gradient(135deg,#E8EDF3 0 4px,#F8FAFC 4px 8px);color:var(--t2)}
+.s-queue{background:#E2E8F0;color:#334155}
+.s-rest{background:repeating-linear-gradient(135deg,#FEF3C7 0 5px,#FDE68A 5px 10px);color:#92400E}
+.s-free{background:#DCFCE7;color:#166534}
+.jme{width:44px;height:44px;border-radius:999px;background:var(--p);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}
+.jme.ghost{background:var(--soft);color:var(--a);outline:2px dashed var(--a);outline-offset:-2px}
+.ticks{position:relative;height:18px;margin-right:52px}
+.ticks span{position:absolute;top:0;font-size:12px;font-weight:500;color:var(--t3);transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none} .ticks span.end{transform:translateX(-100%)}
+.lgd{display:flex;flex-wrap:wrap;gap:6px 12px}
+.lgd span{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--t3)}
+.lgd i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.stat2{display:flex;align-items:stretch;gap:14px}
+.stat2 .t13{white-space:nowrap}
+.stat2 .col{gap:6px}
+.alt{display:flex;flex-direction:column}
+.alt button{display:flex;align-items:center;gap:12px;border:none;background:none;padding:12px 0;min-height:56px;border-top:1px solid var(--div);cursor:pointer;text-align:left}
+.alt button:first-child{border-top:none}
+.dialog{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%);background:#fff;border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(15,23,42,.3)}
+.estate{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding-top:120px}
+.estate .big{width:88px;height:88px;border-radius:999px;background:var(--soft);color:var(--a);display:grid;place-items:center}
+.estate .big svg{width:40px;height:40px}
+</style>
+</head>
+<body>
+<main class="page" id="app"></main>
+
+<script>
+/* ===== icons (stroke, 24px) ===== */
+const sv=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={
+ back:sv('<path d="m15 18-6-6 6-6"/>'),
+ chev:sv('<path d="m6 9 6 6 6-6"/>'),
+ right:sv('<path d="m9 18 6-6-6-6"/>'),
+ help:sv('<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>'),
+ bell:sv('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>'),
+ check:sv('<path d="M20 6 9 17l-5-5"/>'),
+ checkC:sv('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+ loader:sv('<path d="M21 12a9 9 0 1 1-6.22-8.56"/>'),
+ coffee:sv('<path d="M10 2v2M14 2v2M6 2v2M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/>'),
+ wrench:sv('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>'),
+ wifiOff:sv('<path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2.01-1.53M2 8.82a15 15 0 0 1 4.18-2.65M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/>'),
+ refresh:sv('<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>'),
+ washer:sv('<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M8 6h.01M11 6h.01"/>'),
+ shirt:sv('<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>'),
+ user:sv('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+ users:sv('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>'),
+ play:sv('<path d="m7 4 13 8-13 8z"/>'),
+ plus:sv('<path d="M12 5v14M5 12h14"/>'),
+ info:sv('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>'),
+ timer:sv('<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>'),
+ x:sv('<path d="M18 6 6 18M6 6l12 12"/>'),
+};
+let uid=0;
+
+/* ===== shared pieces ===== */
+const CH={free:['c-free',I.checkC,'ว่าง'],wash:['c-wash',I.loader,'กำลังซัก'],rest:['c-rest',I.coffee,'พักเครื่อง'],
+ maint:['c-maint',I.wrench,'ปิดปรับปรุง'],off:['c-off',I.wifiOff,'ขาดการเชื่อมต่อ'],turn:['c-turn',I.bell,'ถึงคิวคุณ']};
+const chip=(k,txt)=>`<span class="chip ${CH[k][0]}">${CH[k][1]}${txt||CH[k][2]}</span>`;
+const hdr=(t='คิว · เครื่อง 01')=>`<div class="hdr"><button class="ib" aria-label="ย้อนกลับ">${I.back}</button><button class="ht" aria-label="สลับเครื่อง ตอนนี้ดู ${t}">${t}${I.chev}</button><button class="ib" aria-label="คิวทำงานยังไง">${I.help}</button></div>`;
+const steps=cur=>`<ol class="steps" aria-label="ขั้นตอน">${['จองคิว','รอคิว','ถึงคิว','ซัก'].map((l,i)=>`<li class="${i<cur?'done':i===cur?'cur':''}"${i===cur?' aria-current="step"':''}><span class="sd">${i<cur?I.check:''}</span><span>${l}</span></li>`).join('')}</ol>`;
+const clothes=(mode='normal')=>mode==='left'
+ ?`<div class="card p16 cl"><span class="ico">${I.shirt}</span><div class="col" style="flex:1"><span class="t15" style="font-weight:600">ตอนนี้มีผ้าอยู่ในเครื่อง · 0.4 กก.</span><span class="t13 c3">ไม่ล็อกเครื่อง เริ่มซักได้ตามปกติ</span></div></div>`
+ :`<div class="card p16 col" style="gap:10px"><div class="sb"><span class="row t15" style="font-weight:600"><span class="ico" style="width:32px;height:32px">${I.shirt}</span>ผ้าในเครื่อง</span><span class="t17 tn">6.5 <span class="t13 c3">/ 10 กก.</span></span></div><div class="bar"><i style="width:65%"></i></div></div>`;
+const CD='<span data-cd="462">07:42</span>';
+const bp=(t,ic=I.plus)=>`<button class="btn bp">${ic}${t}</button>`;
+const bs=t=>`<button class="btn bs">${t}</button>`;
+const bd=()=>`<button class="btn bd">ยกเลิกคิว</button>`;
+const burg=()=>`<button class="btn burg">${I.play}เริ่มซักผ้า · เหลือ ${CD}</button>`;
+const bellNote='<div class="note">'+I.bell+'ไม่ต้องรอหน้าเครื่อง เราจะแจ้งเตือนเมื่อถึงคิว</div>';
+const bottom=h=>`<div class="bottom">${h}</div>`;
+const phone=h=>`<div class="phone">${h}</div>`;
+const frame=(cap,h,mini)=>`<figure class="fr${mini?' mini':''}"><figcaption>${cap}</figcaption><div class="ph-wrap">${phone(h)}</div></figure>`;
+
+/* ===== 1 · จอเรียกคิว ===== */
+function c1(st){
+ const turn=st==='turn', booked=st!=='washing';
+ const board=turn?`
+ <div class="board turn" role="status">
+  <div class="sb"><span class="t17 wh">ถึงคิวของคุณแล้ว!</span>${chip('turn')}</div>
+  <div class="bcenter"><span class="t13 onp">เหลือเวลาเริ่มซัก</span><span class="disp wh">${CD}</span><span class="t13 onp">ไปที่เครื่อง 01 แล้วกด "เริ่มซักผ้า" ได้เลย</span></div>
+  <div class="bfoot"><span class="t13 onp">ไม่เริ่มภายใน 15:30 น. คิวจะส่งต่อให้คนถัดไป</span></div>
+ </div>`:`
+ <div class="board">
+  <div class="sb"><span class="t13 onp">ตอนนี้ · รอบนี้เสร็จ 14:25 น.</span>${chip('wash')}</div>
+  <div class="bcenter"><span class="t13 onp">${booked?'คิวของคุณ':'ถ้าจองตอนนี้ คุณได้คิวที่'}</span><span class="disp wh">2</span><span class="t13 onp">${booked?'อีก 1 คิวก่อนถึงคุณ':'มี 1 คิวรออยู่'}</span></div>
+  <div class="bfoot"><span class="t13 onp">ซักได้ประมาณ</span><span class="t28 wh tn">15:20 น.</span></div>
+ </div>`;
+ const S={washing:[['wash','1','รอ'],['ghost','2','คุณ?'],['empty','3','ว่าง'],['empty','4','ว่าง'],['empty','5','ว่าง']],
+  inqueue:[['wash','1','รอ'],['me','2','คุณ'],['empty','3','ว่าง'],['empty','4','ว่าง'],['empty','5','ว่าง']],
+  turn:[['me','1','คุณ'],['','2','รอ'],['empty','3','ว่าง'],['empty','4','ว่าง'],['empty','5','ว่าง']]}[st];
+ const slots=`<div class="card p16"><div class="sb"><span class="t17">ลำดับคิว</span><span class="t13 c3">${st==='washing'?'1':'2'} / 5 คิว</span></div>
+  <div class="slots">${S.map(s=>`<div class="slot ${s[0]}"><b>${s[1]}</b><span>${s[2]}</span></div>`).join('')}</div>
+  <div style="margin-top:16px">${steps(turn?2:booked?1:0)}</div></div>`;
+ const cta=turn?burg():booked?bellNote+bd():bp('จองคิว (ซักได้ 15:20 น.)');
+ return `<div class="scr">${hdr()}${board}${slots}${turn?clothes('left'):''}</div>${bottom(cta)}`;
+}
+
+/* ===== 2 · แถวหน้าเครื่อง ===== */
+function machineSVG(mode){
+ const id='cp'+(uid++);
+ const inner=mode==='wash'
+  ?`<clipPath id="${id}"><circle cx="60" cy="90" r="34"/></clipPath><g clip-path="url(#${id})"><rect x="20" y="50" width="80" height="80" fill="#E9EEF6"/><path d="M20 92q10-8 20 0t20 0 20 0 20 0V130H20z" fill="#9DB7E0"/><path d="M20 98q10 8 20 0t20 0 20 0 20 0V130H20z" fill="#204A87"/><rect x="40" y="106" width="26" height="12" rx="6" fill="rgba(255,255,255,.35)" transform="rotate(-15 53 112)"/></g>`
+  :`<circle cx="60" cy="90" r="34" fill="#F0FDF4"/><path d="m46 90 9 9 18-20" fill="none" stroke="#166534" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="60" cy="90" r="50" fill="none" stroke="#204A87" stroke-width="3" stroke-dasharray="4 7"/>`;
+ return `<svg viewBox="0 0 120 150" width="112" height="140" role="img" aria-label="${mode==='wash'?'เครื่องกำลังซัก':'เครื่องว่าง'}"><rect x="6" y="6" width="108" height="138" rx="18" fill="#fff" stroke="#CBD5E1" stroke-width="2"/><path d="M6 24a18 18 0 0 1 18-18h72a18 18 0 0 1 18 18v10H6z" fill="#E8EDF3"/><circle cx="22" cy="20" r="5" fill="#CBD5E1"/><rect x="68" y="14" width="34" height="12" rx="4" fill="#101725"/><circle cx="60" cy="90" r="40" fill="#fff" stroke="#CBD5E1" stroke-width="6"/>${inner}</svg>`;
+}
+const tok=(k,av,lbl)=>`<div class="tok ${k}"><span class="av">${av}</span><span>${lbl}</span></div>`;
+function c2(st){
+ const turn=st==='turn', booked=st!=='washing', arr=`<span class="arrow">${I.right}</span>`;
+ const toks={washing:tok('ghost','คุณ?','ถ้าจอง')+arr+tok('',I.user,'คิว 1')+arr,
+  inqueue:tok('me','คุณ','คิว 2')+arr+tok('',I.user,'คิว 1')+arr,
+  turn:tok('',I.user,'คิว 2')+arr+tok('me go','คุณ','ถึงคิวแล้ว')}[st];
+ const lane=`<div class="card" style="padding:16px 16px 4px"><div class="sb"><span class="t13 c3">หน้าเครื่อง 01</span>${turn?chip('free','ว่างแล้ว'):chip('wash','กำลังซัก · เสร็จ 14:25 น.')}</div>
+  <div class="lane">${toks}<div class="mach">${machineSVG(turn?'free':'wash')}</div></div></div>`;
+ const sum=turn?`<div class="card col" style="gap:12px" role="status"><span class="t22">ถึงคิวของคุณแล้ว!</span>
+   <div class="sb"><span class="t13 c3">เหลือเวลาเริ่มซัก</span><span class="t28 tn">${CD}</span></div>
+   <div class="bar"><i data-cdbar="462" style="width:77%"></i></div><span class="t13 c3">ไม่เริ่มภายใน 15:30 น. คิวจะส่งต่อให้คนถัดไป</span></div>`
+  :`<div class="card stat2"><div class="col" style="flex:1"><span class="t13 c3">${booked?'คิวของคุณ':'ถ้าจอง ได้คิวที่'}</span><span class="disp">2</span></div><span class="vdiv"></span>
+   <div class="col" style="flex:1.4;justify-content:space-between"><span class="t13 c3">ซักได้ประมาณ</span><span class="t28 tn">15:20 น.</span><span class="t13 c3">${booked?'อีก 1 คิวก่อนถึงคุณ':'มี 1 คิวรออยู่'}</span></div></div>`;
+ const cta=turn?burg():booked?bellNote+bd():bp('จองคิว (ซักได้ 15:20 น.)');
+ return `<div class="scr">${hdr()}${lane}${sum}${steps(turn?2:booked?1:0)}</div>${bottom(cta)}`;
+}
+
+/* ===== 3 · ห้องซัก + bottom sheet ===== */
+function c3(st){
+ const turn=st==='turn', booked=st!=='washing';
+ const tiles=[['01','wash','กำลังซัก',1],['02','free','ว่าง'],['03','wash','คิว 2'],['04','rest','พัก'],['05','maint','ปิด'],['06','free','ว่าง']]
+  .map(t=>`<button class="mt${t[3]?' sel':''}"${t[3]?' aria-current="true"':''}><span class="ws">${I.washer}</span><span class="t13" style="font-weight:600">เครื่อง ${t[0]}</span>${chip(t[1],t[2])}</button>`).join('');
+ const map=`<div class="scr">${hdr()}<div class="sb"><span class="t13 c2">ห้องซักผ้า · หอพัก A</span><span class="t12 c2">แตะเพื่อสลับเครื่อง</span></div><div class="mgrid">${tiles}</div></div>`;
+ let sheet;
+ if(turn){
+  const C=2*Math.PI*112;
+  sheet=`<div class="dim"></div><div class="sheet" style="top:150px" role="dialog" aria-label="ถึงคิวของคุณแล้ว"><span class="grab"></span>
+   <div class="sb"><span class="t22">ถึงคิวของคุณแล้ว!</span>${chip('turn')}</div>
+   <span class="t15 c2" style="margin-top:-8px">ไปที่เครื่อง 01 แล้วกด "เริ่มซักผ้า" ได้เลย</span>
+   <div style="position:relative;width:252px;height:252px;align-self:center">
+    <svg width="252" height="252" viewBox="0 0 252 252" role="img" aria-label="นับถอยหลังเวลาเริ่มซัก"><circle cx="126" cy="126" r="112" fill="none" stroke="#E8EDF3" stroke-width="14"/><circle data-cdring="462" data-c="${C}" cx="126" cy="126" r="112" fill="none" stroke="#204A87" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-462/600)}" transform="rotate(-90 126 126)"/></svg>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><span class="t13 c3">เหลือเวลา</span><span class="disp">${CD}</span><span class="t13 c3">ถึง 15:30 น.</span></div>
+   </div>
+   ${steps(2)}
+   <div class="note">${I.shirt}มีผ้าค้างในเครื่อง · ไม่ล็อกเครื่อง เริ่มซักได้ตามปกติ</div>
+   <div style="margin-top:auto">${burg()}</div></div>`;
+ }else if(booked){
+  sheet=`<div class="sheet"><span class="grab"></span>
+   <div class="sb"><span class="t17">เครื่อง 01</span>${chip('wash')}</div>
+   <div class="stat2"><div class="col"><span class="t13 c3">คิวของคุณ</span><span class="disp">2</span></div><span class="vdiv"></span>
+    <div class="col" style="flex:1;justify-content:center;gap:2px"><span class="t13 c3">ซักได้ประมาณ</span><span class="t28 tn">15:20 น.</span><span class="t13 c3">อีก 1 คิว · รอบนี้เสร็จ 14:25 น.</span></div></div>
+   <div class="qmini"><span>${I.loader.replace('<svg','<svg width="14" height="14"')}คิว 1 · รอ</span><span class="me">คิว 2 · คุณ</span></div>
+   ${steps(1)}${bellNote}${bd()}</div>`;
+ }else{
+  sheet=`<div class="sheet"><span class="grab"></span>
+   <div class="sb"><span class="t17">เครื่อง 01</span>${chip('wash')}</div>
+   <div class="stat2"><div class="col"><span class="t13 c3">ถ้าจอง ได้คิวที่</span><span class="disp">2</span></div><span class="vdiv"></span>
+    <div class="col" style="flex:1;justify-content:center;gap:2px"><span class="t13 c3">ซักได้ประมาณ</span><span class="t28 tn">15:20 น.</span><span class="t13 c3">มี 1 คิวรออยู่ · รอบนี้เสร็จ 14:25 น.</span></div></div>
+   ${steps(0)}${bp('จองคิว (ซักได้ 15:20 น.)')}<button class="btn bs">${I.washer}เครื่อง 02 ว่างอยู่ · ไปที่เครื่อง 02</button></div>`;
+ }
+ return map+sheet;
+}
+
+/* ===== 4 · การ์ดซ้อนตามขั้นตอน ===== */
+const done=(t,s)=>`<div class="tabdone"><span class="ck">${I.check}</span><span class="t15" style="font-weight:600;flex:1">${t}</span><span class="t13 c3">${s}</span></div>`;
+function c4(st){
+ let tabs='',front,peeks,next,lbl;
+ if(st==='washing'){
+  lbl='ขั้นที่ 1 จาก 4';next='ถัดไป: รอคิว → ถึงคิว → ซัก';peeks='<div class="peek"></div><div class="peek p2"></div>';
+  front=`<div class="card front col" style="gap:14px"><div class="sb"><span class="chip c-step">${I.plus}จองคิว</span>${chip('wash')}</div>
+   <div class="stat2"><div class="col"><span class="t13 c3">ถ้าจอง ได้คิวที่</span><span class="disp">2</span></div><span class="vdiv"></span>
+   <div class="col" style="flex:1;justify-content:center;gap:2px"><span class="t13 c3">ซักได้ประมาณ</span><span class="t28 tn">15:20 น.</span><span class="t13 c3">มี 1 คิวรออยู่</span></div></div>
+   <div class="bar"><i style="width:20%"></i></div><span class="t13 c3" style="margin-top:-6px">คิวเครื่องนี้ 1 / 5 · รอบนี้เสร็จ 14:25 น.</span></div>`;
+ }else if(st==='inqueue'){
+  lbl='ขั้นที่ 2 จาก 4';next='ถัดไป: ถึงคิว → ซัก';peeks='<div class="peek"></div><div class="peek p2"></div>';
+  tabs=done('จองคิวแล้ว','14:02 น.');
+  front=`<div class="navy front col" style="gap:14px"><div class="sb"><span class="t13 onp">รอคิว</span>${chip('wash','เครื่องกำลังซัก')}</div>
+   <div class="stat2"><div class="col"><span class="t13 onp">คิวของคุณ</span><span class="disp wh">2</span></div><span class="vdiv" style="background:rgba(255,255,255,.14)"></span>
+   <div class="col" style="flex:1;justify-content:center;gap:2px"><span class="t13 onp">ซักได้ประมาณ</span><span class="t28 wh tn">15:20 น.</span><span class="t13 onp">อีก 1 คิวก่อนถึงคุณ</span></div></div>
+   <div class="bar dk"><i style="width:30%"></i></div>
+   <span class="row t13 onp">${I.bell.replace('<svg','<svg width="16" height="16"')}ไม่ต้องรอหน้าเครื่อง เราจะแจ้งเตือนเมื่อถึงคิว</span></div>`;
+ }else{
+  lbl='ขั้นที่ 3 จาก 4';next='ถัดไป: ซัก';peeks='<div class="peek"></div>';
+  tabs=done('จองคิวแล้ว','14:02 น.')+done('รอคิวเสร็จ','15:20 น.');
+  front=`<div class="navy turn front col" style="gap:12px" role="status"><div class="sb"><span class="t22 wh">ถึงคิวของคุณแล้ว!</span>${chip('turn')}</div>
+   <div class="col" style="align-items:center;gap:4px;padding:4px 0"><span class="t13 onp">เหลือเวลาเริ่มซัก</span><span class="disp wh">${CD}</span></div>
+   <div class="bar dk"><i data-cdbar="462" style="width:77%"></i></div>
+   <span class="t13 onp">ไปที่เครื่อง 01 แล้วกด "เริ่มซักผ้า" · ไม่เริ่มภายใน 15:30 น. คิวจะส่งต่อ</span></div>`;
+ }
+ const cta=st==='turn'?burg():st==='inqueue'?bd():bp('จองคิว (ซักได้ 15:20 น.)');
+ return `<div class="scr">${hdr()}<span class="t13 c2" style="margin:-4px 0 -8px">${lbl}</span>${tabs?`<div class="col" style="gap:8px">${tabs}</div>`:''}
+  <div class="stack">${front}${peeks}</div><span class="t13 c2" style="margin-top:-8px;text-align:center">${next}</span>${st!=='washing'?clothes(st==='turn'?'left':'normal'):''}</div>${bottom(cta)}`;
+}
+
+/* ===== 5 · แถบเส้นทางรอ (Journey bar) ===== */
+const seg=(k,f,lbl,ic)=>`<span class="seg s-${k}" style="flex:${f}">${ic||''}${lbl||''}</span>`;
+const STD=seg('wash',23,'รอบนี้',I.loader)+seg('grace',5,'')+seg('queue',45,'คิว 1 ซัก')+seg('grace',5,'');
+const legendStd=`<div class="lgd"><span><i style="background:#DBEAFE"></i>กำลังซัก</span><span><i class="s-grace"></i>เอาผ้าออก 5 นาที</span><span><i style="background:#E2E8F0"></i>คิวก่อนหน้า 45 นาที</span></div>`;
+const journey=(title,right,segs,me,ticks,legend,foot)=>`<div class="card col" style="gap:12px">
+ <div class="sb"><span class="t17">${title}</span><span class="t13 c3">${right}</span></div>
+ <div class="jbar"><div class="jtrack" role="img" aria-label="${title}">${segs}</div>${me?`<span class="jme${me==='ghost'?' ghost':''}">คุณ</span>`:''}</div>
+ ${ticks?`<div class="ticks">${ticks.map((t,i)=>`<span class="${i===ticks.length-1?'end':''}" style="left:${t[0]}%">${t[1]}</span>`).join('')}</div>`:''}
+ ${legend||''}${foot?`<span class="row t12 c3">${I.info.replace('<svg','<svg width="14" height="14"')}${foot}</span>`:''}</div>`;
+const stats=(l1,v1,l2,v2,sub)=>`<div class="card col" style="gap:8px;padding:18px"><div class="stat2"><div class="col"><span class="t13 c3">${l1}</span><span class="disp">${v1}</span></div><span class="vdiv"></span>
+ <div class="col" style="flex:1"><span class="t13 c3">${l2}</span><span class="row" style="align-items:baseline;gap:6px"><span class="disp">${v2}</span><span class="t17">น.</span></span></div></div>${sub?`<span class="t13 c3">${sub}</span>`:''}</div>`;
+const msg=(ic,tone,title,body)=>`<div class="card cl" style="align-items:flex-start"><span class="ico" style="${tone}">${ic}</span><div class="col" style="gap:2px;flex:1"><span class="t17">${title}</span><span class="t15 c2">${body}</span></div></div>`;
+const TK=[[0,'ตอนนี้'],[29.5,'14:25'],[100,'15:20']];
+const FOOT='เวลาประมาณ รวมเวลาเอาผ้าออกและพักเครื่องแล้ว';
+function c5(st){
+ const H=hdr();
+ switch(st){
+ case 'washing': return `<div class="scr">${H}${steps(0)}<div class="row" style="justify-content:space-between">${chip('wash')}<span class="t13 c2">มี 1 คิวรออยู่</span></div>
+   ${stats('ถ้าจองได้คิว','2','ซักได้ประมาณ','15:20','อีกราว 1 ชม. 18 นาที · รอบนี้เสร็จ 14:25 น.')}
+   ${journey('ถ้าจองตอนนี้','4 ช่วงก่อนถึงคุณ',STD,'ghost',TK,legendStd,FOOT)}</div>${bottom(bp('จองคิว (ซักได้ 15:20 น.)'))}`;
+ case 'inqueue': return `<div class="scr">${H}${steps(1)}
+   ${stats('คิวของคุณ','2','ซักได้ประมาณ','15:20','อีก 1 คิวก่อนถึงคุณ · อีกราว 1 ชม. 18 นาที')}
+   ${journey('เส้นทางถึงคิวคุณ','รอบนี้เสร็จ 14:25 น.',STD,'me',TK,legendStd,FOOT)}${clothes()}</div>${bottom(bd())}`;
+ case 'turn': return `<div class="scr">${H}${steps(2)}
+   <div class="navy turn col" style="gap:12px" role="status"><div class="sb"><span class="t22 wh">ถึงคิวของคุณแล้ว!</span>${chip('turn')}</div>
+    <div class="sb" style="align-items:flex-end"><div class="col"><span class="t13 onp">เหลือเวลาเริ่มซัก</span><span class="disp wh">${CD}</span></div><span class="t13 onp" style="text-align:right">เริ่มก่อน<br><span class="t17 wh">15:30 น.</span></span></div>
+    <div class="bar dk"><i data-cdbar="462" style="width:77%"></i></div>
+    <span class="t13 onp">ไปที่เครื่อง 01 แล้วกด "เริ่มซักผ้า" · ถ้าไม่เริ่ม คิวจะส่งต่อให้คนถัดไป</span></div>
+   ${journey('เครื่อง 01 ว่างแล้ว','ไปได้เลย',seg('free',1,'ว่าง รอคุณอยู่',I.checkC),'me')}
+   ${clothes('left')}</div>${bottom(burg())}`;
+ case 'free': return `<div class="scr">${H}${steps(0)}
+   ${msg(I.checkC,'background:#DCFCE7;color:#166534','เครื่องว่าง พร้อมใช้งาน','เริ่มซักได้ทันที หรือจองไว้ก่อนแล้วมาภายใน 10 นาที')}
+   ${journey('ตอนนี้','ไม่มีคิว',seg('free',1,'ว่างตอนนี้',I.checkC),'ghost')}${clothes('left')}</div>
+   ${bottom(`<button class="btn bp">${I.play}เริ่มซักผ้าเลย</button>${bs('จองไว้ก่อน (มาภายใน 10 นาที)')}`)}`;
+ case 'full': return `<div class="scr">${H}${steps(0)}
+   ${msg(I.users,'','คิวเต็มแล้ว (5 / 5)','เครื่องนี้รับได้สูงสุด 5 คิว กดจอง แล้วระบบจะหาเครื่องอื่นในหอที่ได้ซักเร็วที่สุดให้')}
+   ${journey('คิวเครื่อง 01','เต็ม',seg('wash',23,'',I.loader)+[1,2,3,4,5].map(n=>seg('queue',30,'คิว '+n)).join(''),'',[[0,'ตอนนี้'],[100,'~18:40']],'',FOOT)}</div>
+   ${bottom(bp('จองคิว · ให้ระบบหาเครื่องให้',I.users))}`;
+ case 'next': return `<div class="scr">${H}${steps(1)}
+   <div class="row" style="justify-content:space-between"><span class="t22">คุณเป็นคิวถัดไป!</span>${chip('wash')}</div>
+   ${stats('คิวของคุณ','1','ซักได้ประมาณ','14:30','เครื่องจะว่างประมาณ 14:25 น. แล้วคุณมีเวลา 10 นาทีเริ่มซัก')}
+   ${journey('เส้นทางถึงคิวคุณ','อีกราว 28 นาที',seg('wash',23,'รอบนี้',I.loader)+seg('grace',5,''),'me',[[0,'ตอนนี้'],[100,'14:30']])}</div>
+   ${bottom(bellNote+bd())}`;
+ case 'rest': return `<div class="scr">${H}${steps(0)}<div class="row" style="justify-content:space-between">${chip('rest')}<span class="t13 c2">ใช้ต่อเนื่องครบ 5 ชม. แล้ว</span></div>
+   ${stats('พักอีก','18','ใช้ได้อีกครั้ง','14:20','นาที · คุณจองไว้ก่อนได้ พักเสร็จระบบจะเรียกคิวแรก')}
+   ${journey('ถ้าจองตอนนี้','คุณเป็นคิวแรก',seg('rest',1,'พักเครื่อง 18 นาที',I.coffee),'ghost',[[0,'ตอนนี้'],[100,'14:20']])}</div>
+   ${bottom(bp('จองไว้ก่อน (ซักได้ 14:20 น.)'))}`;
+ case 'maint': case 'off': {
+   const m=st==='maint';
+   return `<div class="scr">${H}
+   ${msg(m?I.wrench:I.wifiOff,m?'background:#F1F5F9;color:#475569':'background:#FEE2E2;color:#B91C1C',m?'เครื่องปิดปรับปรุง':'เครื่องขาดการเชื่อมต่อ','ตอนนี้ยังจองคิวเครื่องนี้ไม่ได้ ลองเครื่องอื่นในหอนี้')}
+   <div class="card" style="padding:4px 16px"><div class="alt">
+    <button><span class="ico">${I.washer}</span><span class="col" style="flex:1"><span class="t15" style="font-weight:600">เครื่อง 02</span><span class="t13 c3">เริ่มซักได้ทันที</span></span>${chip('free')}</button>
+    <button><span class="ico">${I.washer}</span><span class="col" style="flex:1"><span class="t15" style="font-weight:600">เครื่อง 03</span><span class="t13 c3">มี 1 คิว · ซักได้ ~15:20 น.</span></span>${chip('wash')}</button>
+   </div></div></div>${bottom(bp('ไปที่เครื่อง 02 (ว่าง)',I.right))}`; }
+ case 'error': return `<div class="scr">${H}<div class="estate"><span class="big">${I.wifiOff}</span><span class="t17">โหลดคิวไม่สำเร็จ</span><span class="t15 c2">ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง</span></div></div>${bottom(bp('ลองใหม่',I.refresh))}`;
+ case 'cancel': return c5('inqueue')+`<div class="dim"></div><div class="dialog" role="alertdialog" aria-label="ยกเลิกคิว?"><span class="t22">ยกเลิกคิว?</span><span class="t15 c2">คุณจะเสียคิวที่ 2 และต้องจองใหม่ถ้าต้องการใช้เครื่องนี้</span><div class="col" style="gap:8px;margin-top:8px"><button class="btn bp">อยู่ในคิวต่อ</button><button class="btn bd">ยกเลิกคิว</button></div></div>`;
+ }
+}
+
+/* ===== page content ===== */
+const CAP=['(2) กำลังซัก · ยังไม่จอง','(4) อยู่ในคิว','(7) ถึงคิวแล้ว'];
+const ST=['washing','inqueue','turn'];
+const NOTE=(a,b,c,d,dots)=>`<div class="notes"><div class="nc"><h4>แนวคิด</h4><p>${a}</p></div><div class="nc"><h4>เหมาะกับ</h4><p>${b}</p></div><div class="nc"><h4>ข้อเสีย</h4><p>${c}</p></div><div class="nc"><h4>ทำใน Flutter · <span class="dots">${dots}</span></h4><p>${d}</p></div></div>`;
+const concepts=[
+ {n:1,f:c1,t:'จอเรียกคิว',s:'ตัวเลขใหญ่กลางจอ แบบจอเรียกคิวธนาคาร',
+  note:NOTE('การ์ดกลางจอทำหน้าที่เหมือนจอ LED เรียกคิว เลขคิวตัวใหญ่ที่สุดบนหน้า ใต้เลขคือเวลาที่ได้ซัก ด้านล่างเป็นช่องคิว 5 ช่องแบบเคาน์เตอร์ เห็นทันทีว่ายังว่างกี่ช่อง พอถึงคิว เลขบนจอจะกลายเป็นเวลานับถอยหลัง',
+   'ผู้ใช้ที่เปิดดูแวบเดียวแล้วปิด ตอบคำถาม "คิวที่เท่าไหร่" เร็วที่สุดในทั้ง 5 แบบ และคนไทยคุ้นกับบัตรคิวหรือจอเรียกคิวอยู่แล้ว',
+   'ไม่บอกที่มาของเวลาโดยประมาณ ถ้าต้องรอนาน ผู้ใช้จะไม่รู้ว่าเพราะอะไร และลายจุด LED อาจดูแข็งไปถ้าทั้งแอปเป็นแนวนุ่ม',
+   'ง่าย ใช้ Container + Column + GridView 5 ช่อง ตัวเลขใช้ FontFeature.tabularFigures() เพื่อไม่ให้ตัวเลขขยับตอนนับถอยหลัง','●○○○○')},
+ {n:2,f:c2,t:'แถวหน้าเครื่อง',s:'วาดเครื่องซักผ้า แล้วให้คิวยืนต่อแถว',
+  note:NOTE('ภาพเครื่องซักผ้าอยู่ขวาสุด คิวแต่ละคนเป็นวงกลมยืนต่อแถวเข้าหาเครื่อง ผู้ใช้เห็นตัวเอง ("คุณ") เลื่อนเข้าใกล้เครื่องทีละช่อง พอถึงคิว ประตูเครื่องเปลี่ยนเป็นเครื่องหมายถูก และวงกลม "คุณ" มายืนหน้าเครื่องพร้อมกระพริบ',
+   'ผู้ใช้ใหม่ที่ยังไม่เข้าใจระบบคิว ภาพอธิบายแทนข้อความได้ ดูสนุก เข้ากับกลุ่มนักศึกษา เหมาะกับการนำเสนอโครงงานด้วย',
+   'ถ้าคิวเต็ม 5 คน แถวจะแน่น ต้องย่อวงกลมหรือรวมเป็น "+3" ภาพใช้พื้นที่ราว 1/4 จอ เลยเหลือที่ให้ข้อมูลอื่นน้อยลง',
+   'ปานกลาง ภาพเครื่องต้องวาดด้วย CustomPainter หรือเพิ่ม flutter_svg (ยังไม่มีใน pubspec) ให้วงกลมเลื่อนด้วย AnimatedPositioned ส่วนคลื่นน้ำใช้ liquid_progress_bar.dart ที่มีอยู่แล้วได้','●●●○○')},
+ {n:3,f:c3,t:'ห้องซัก + Bottom sheet',s:'ผังเครื่องทั้งหอด้านบน รายละเอียดคิวอยู่ใน sheet ที่ลากขึ้นได้',
+  note:NOTE('ด้านบนเป็นผังห้องซักของหอ เห็นทุกเครื่องพร้อมสถานะ แตะเพื่อสลับเครื่องได้ทันที ข้อมูลคิวของเครื่องที่เลือกอยู่ใน bottom sheet แบบแอปแผนที่ พอถึงคิว sheet จะขยายเกือบเต็มจอ ฉากหลังมืดลง และมีวงแหวนนับถอยหลังแบบที่ใช้อยู่ตอนนี้',
+   'หอที่มีหลายเครื่อง ผู้ใช้เห็นเครื่องว่างอื่นทันที ("เครื่อง 02 ว่างอยู่") ไม่ต้องจองคิวโดยไม่จำเป็น และรองรับการสลับเครื่องได้ดีที่สุด',
+   'ต้องดึงสถานะทุกเครื่องในหอพร้อมกัน ใช้ Firestore/RTDB listener มากขึ้น ถ้าหอมีเครื่องเยอะ ผังจะล้นจอ และ sheet แบบลากได้อาจทำให้ผู้ใช้บางคนงง',
+   'ปานกลางถึงยาก ใช้ DraggableScrollableSheet + GridView ต้องจัด snap point ของ sheet ให้ต่างกันในแต่ละสถานะ และเพิ่ม stream สถานะของทุกเครื่องใน queue_service','●●●●○')},
+ {n:4,f:c4,t:'การ์ดซ้อนตามขั้นตอน',s:'ขั้นตอนเป็นสำรับการ์ด ขั้นที่ทำเสร็จพับเก็บด้านบน',
+  note:NOTE('ขั้นตอน จองคิว → รอคิว → ถึงคิว → ซัก เป็นการ์ดซ้อนกันเหมือนสำรับ ขั้นปัจจุบันเป็นการ์ดใหญ่ด้านหน้า ขั้นที่ทำแล้วพับเป็นแถบเล็ก ๆ มีเครื่องหมายถูกด้านบน ขั้นที่ยังไม่ถึงโผล่ขอบอยู่ด้านล่าง ตัวสำรับเองจึงทำหน้าที่เป็นตัวบอกขั้นตอน ไม่ต้องมีแถบขั้นตอนแยก',
+   'คนที่อยากรู้ว่า "ตอนนี้อยู่ขั้นไหน เหลืออีกกี่ขั้น" การเปลี่ยนสถานะดูเป็นการเลื่อนการ์ดไปข้างหน้า ได้ความรู้สึกว่ากำลังคืบหน้า',
+   'สถานะที่ไม่ได้อยู่ในเส้นทางหลัก เช่น ปิดปรับปรุงหรือคิวเต็ม จะใส่ในสำรับไม่ค่อยลงตัว ต้องทำหน้าแยก เมื่อมีแถบที่เสร็จแล้วหลายแถบ การ์ดหลักก็จะถูกดันลงไป',
+   'ปานกลาง ใช้ Column + AnimatedSwitcher (SlideTransition) สลับการ์ด ขอบที่โผล่ด้านล่างใช้ Container ซ้อนแบบ Stack ระวังความสูงเมื่อข้อความภาษาไทยยาว','●●●○○')},
+ {n:5,f:c5,t:'แถบเส้นทางรอ',s:'แถบแนวนอนตั้งแต่ตอนนี้จนถึงเวลาที่คุณได้ซัก',
+  note:NOTE('ด้านบนมีตัวเลขใหญ่สองตัวคู่กัน คือ "คิวที่" กับ "ซักได้กี่โมง" ใต้ลงมาเป็นแถบแนวนอนที่แบ่งเวลารอเป็นช่วง ๆ ได้แก่ รอบปัจจุบัน, เวลาเอาผ้าออก, คิวก่อนหน้า, พักเครื่อง แล้วจบที่ "คุณ" ความยาวแต่ละช่วงตามจำนวนนาทีจริง แถบเดียวกันนี้เปลี่ยนรูปตามสถานะ: ว่างเป็นสีเขียว, พักเป็นสีเหลือง, ถึงคิวกลายเป็นแถบนับถอยหลัง',
+   'ทุกคน ตอบได้ทั้ง "คิวที่เท่าไหร่" และ "กี่โมง" ในบรรทัดแรก และยังบอกว่าทำไมต้องรอ ช่วยลดความรู้สึกว่าเวลาที่ระบบบอกนั้นเดามั่ว',
+   'ถ้าคิวยาว ช่วงเล็ก ๆ อย่างเวลาเอาผ้าออก 5 นาทีจะบางมากจนใส่ป้ายไม่ได้ ต้องพึ่งคำอธิบายสี (legend) และ queue_service ต้องส่งเวลาแยกเป็นช่วง ไม่ใช่แค่ ETA รวม',
+   'ง่ายถึงปานกลาง ใช้ Row ของ Expanded(flex: นาที) + AnimatedContainer ไม่ต้องวาดภาพ สิ่งที่ต้องเพิ่มคือเมธอดใน queue_service ที่คืนรายการช่วงเวลา (ประเภท, นาที)','●●○○○')},
+];
+let html=`<header class="intro"><h1>Sakphajao · หน้าคิว 5 แนวคิดใหม่</h1>
+ <p>ทุกแบบใช้ design tokens เดิม (Primary #101725 · Accent #204A87 · IBM Plex Sans Thai) แต่ละแบบแสดง 3 สถานะหลักในกรอบ 390×844 ส่วนสถานะที่เหลืออยู่ท้ายหน้า เป็นกรอบเล็กของแบบที่แนะนำ ข้อมูลในภาพเป็นตัวอย่าง: ตอนนี้ 14:02 น. รอบปัจจุบันเสร็จ 14:25 น. แต่ละรอบซัก 45 นาที เวลาเอาผ้าออก 5 นาที เวลามาเริ่มซักเมื่อถึงคิว 10 นาที และรับได้สูงสุด 5 คิวต่อเครื่อง</p>
+ <p><b>ขอเพิ่ม token 1 ตัว:</b> ขนาด Display 64/700 แบบตัวเลขกว้างเท่ากัน (tabular) ใช้เฉพาะเลขคิวและเวลานับถอยหลัง เพราะขนาด 28 ใหญ่ไม่พอที่จะให้ผู้ใช้อ่านออกภายใน 2 วินาที</p>
+ <div class="legend"><span>(2) กำลังซัก · ยังไม่จอง</span><span>(4) อยู่ในคิว</span><span>(7) ถึงคิวแล้ว · ปุ่มเด่นที่สุด กระพริบ และนับถอยหลังจริง</span></div></header>`;
+for(const c of concepts){
+ html+=`<section class="concept"><div class="chead"><span class="num">${c.n}</span><div><h2>${c.t}</h2><p>${c.s}</p></div></div>
+ <div class="frames">${ST.map((s,i)=>frame(CAP[i],c.f(s))).join('')}</div>${c.note}</section>`;
+}
+html+=`<section class="concept"><div class="chead"><span class="num">★</span><div><h2>คำแนะนำ: เลือกแบบ 5 · แถบเส้นทางรอ</h2><p>สถานะที่เหลือทั้งหมดของแบบ 5 (กรอบย่อ 60%)</p></div></div>
+ <div class="minis">${[['(1) เครื่องว่าง · ยังไม่จอง','free'],['(3) คิวเต็ม','full'],['(4) ยืนยันยกเลิกคิว','cancel'],['(5) คุณเป็นคิวถัดไป','next'],['(6) เครื่องกำลังพัก','rest'],['(8) ปิดปรับปรุง','maint'],['(8) ขาดการเชื่อมต่อ','off'],['(9) โหลดคิวไม่สำเร็จ','error']].map(m=>frame(m[0],c5(m[1]),true)).join('')}</div>
+ <div class="reco"><h2>ทำไมแนะนำแบบ 5</h2><ol>
+  <li><b>ตอบสองคำถามได้ในบรรทัดแรก</b> เลขคิวกับเวลาที่ได้ซักเป็นตัวเลขใหญ่คู่กันด้านบน ผ่านข้อกำหนด 2 วินาทีในทุกสถานะ</li>
+  <li><b>บอกที่มาของเวลา</b> แถบแบ่งเป็นช่วง รอบปัจจุบัน + เอาผ้าออก + คิวก่อนหน้า + พักเครื่อง ผู้ใช้เห็นว่าทำไมได้ 15:20 น. ระบบดูน่าเชื่อถือขึ้น และน่าจะลดคำถามว่า "ทำไมนานจัง" ได้</li>
+  <li><b>ใช้ component เดียวได้ทุกสถานะ</b> แถบเดียวเปลี่ยนเป็นสีเขียว (ว่าง) สีเหลือง (พัก) หรือแถบนับถอยหลัง (ถึงคิว) โค้ดน้อยลงและทดสอบง่าย</li>
+  <li><b>ทำใน Flutter ง่ายที่สุดรองจากแบบ 1</b> ใช้แค่ Row + Expanded ไม่ต้องวาดภาพหรือเพิ่มแพ็กเกจ</li>
+ </ol><p>ถ้าอยากให้หน้าตาเด่นขึ้น อาจยืมการ์ดเลขคิวสไตล์จอเรียกคิวจากแบบ 1 มาใช้แทนการ์ดตัวเลขด้านบนของแบบ 5 ส่วนแบบ 3 เป็นตัวเลือกสำรองที่ดี ถ้าหอมีหลายเครื่องและอยากให้สลับเครื่องง่ายที่สุด</p></div></section>`;
+document.getElementById('app').innerHTML=html;
+
+/* live countdown (7) */
+setInterval(()=>{
+ const tick=el=>{let s=+el.dataset.v;s=s<=0?462:s-1;el.dataset.v=s;return s;};
+ document.querySelectorAll('[data-cd]').forEach(el=>{if(el.dataset.v===undefined)el.dataset.v=el.dataset.cd;const s=tick(el);el.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');});
+ document.querySelectorAll('[data-cdbar]').forEach(el=>{if(el.dataset.v===undefined)el.dataset.v=el.dataset.cdbar;const s=tick(el);el.style.width=(s/600*100)+'%';});
+ document.querySelectorAll('[data-cdring]').forEach(el=>{if(el.dataset.v===undefined)el.dataset.v=el.dataset.cdring;const s=tick(el);el.setAttribute('stroke-dashoffset',(+el.dataset.c)*(1-s/600));});
+},1000);
+</script>
+</body>
+</html>
