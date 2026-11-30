@@ -148,7 +148,7 @@ class _QueueScreenState extends State<QueueScreen> {
     } catch (_) {}
     if (mounted) setState(() => _isJoining = false);
     if (!mounted) return;
-    await showDormBookingSheet(context, dormId: widget.dormitoryId, dormName: dormName);
+    await openDormBooking(context, dormId: widget.dormitoryId, dormName: dormName);
   }
 
   Future<void> _confirmLeave(AppProvider t, String docId, int position) async {
