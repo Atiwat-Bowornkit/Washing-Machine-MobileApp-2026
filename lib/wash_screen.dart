@@ -665,6 +665,19 @@ class _WashScreenState extends State<WashScreen> {
     );
   }
 
+  void _openReport() {
+    Navigator.push(
+      context,
+      smoothRoute(
+        ReportIssueScreen(
+          washerId: widget.washerId,
+          washerName: widget.washerName,
+          dormitoryId: widget.dormitoryId,
+        ),
+      ),
+    );
+  }
+
   Widget _buildStartingOverlay(AppProvider appProvider) {
     return Padding(
       key: const ValueKey('starting'),

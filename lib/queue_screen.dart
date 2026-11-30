@@ -1030,7 +1030,7 @@ class _ClothesCard extends StatelessWidget {
         final warn = !isBusy && hasClothes;
 
         Widget content;
-        if (showWeight && kg != null) {
+        if (showWeight) {
           // กำลังซัก: น้ำหนักผ้าเทียบความจุเครื่อง
           content = FutureBuilder<double?>(
             future: capacity,
