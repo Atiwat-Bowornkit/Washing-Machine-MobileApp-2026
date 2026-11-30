@@ -27,7 +27,10 @@ class WashScreen extends StatefulWidget {
   final String location;
   final int price;
   final int initialStatus; // AppConstants.washerReady / washerBusy ...
-  final Timestamp? initialFinishTime; 
+  final Timestamp? initialFinishTime;
+  // มาจากหน้าคิว → แสดงขั้นที่ผ่านแล้ว (จองคิว / รอคิว) ในสำรับขั้นที่ 4 · null = เปิดจาก QR/รหัสเครื่อง
+  final DateTime? bookedAt;
+  final DateTime? turnAt;
 
   const WashScreen({
     super.key, 
@@ -38,6 +41,8 @@ class WashScreen extends StatefulWidget {
     required this.price,
     required this.initialStatus,
     this.initialFinishTime,
+    this.bookedAt,
+    this.turnAt,
   });
 
   @override

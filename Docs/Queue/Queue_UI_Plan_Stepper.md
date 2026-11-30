@@ -331,7 +331,7 @@
 ### เฟส 2 — แยกสถานะ + gallery (ไม่มีการเปลี่ยนหน้าตา)
 - [x] ย้ายโค้ดตัดสินสถานะไป `lib/queue_view_state.dart` แบบคัดลอกเงื่อนไขตรงตัว (input: WASHER map, รายการคิว, uid, now → output: mode, step, position, eta, restUntil, restAhead, expiresAt, …)
 - [x] `test/queue_view_state_test.dart` ครบ 9 สถานะ + เคสลำดับ (เช่น maintenance ชนะ resting, offline จาก `Washer_last_seen`)
-- [ ] `lib/dev/queue_gallery_main.dart` → ย้ายไปเฟส 3–5 (ต้องแยกส่วนแสดงผลหน้าคิวออกจาก stream ก่อน)
+- [x] `lib/dev/queue_gallery_main.dart` (ทำในเฟส 3–5: หน้า components + ทุกสถานะของหน้าคิวผ่าน `QueueView`)
 - ทดสอบ: `flutter test` ผ่าน · เปิดหน้าคิวจริงแล้วผลเหมือนก่อนแยก (สถานะ 1, 2, 5, 7)
 
 ### เฟส 3 — Component ใหม่ (ยังไม่ใช้ในหน้าจริง)
@@ -341,17 +341,17 @@
 - ทดสอบ: `flutter test` · ดู gallery บนมือถือจริง
 
 ### เฟส 4 — หน้าคิว: เส้นทางหลัก (2, 4, 7)
-- [ ] `queue_screen.dart` ใช้ `QueueViewState` + `StepStack` สำหรับ `canJoin`, `waiting`, `myTurn`, `myTurnTimed` (สถานะอื่นยังใช้การ์ดเดิมชั่วคราว)
-- [ ] การ์ด (2) เป็นแบบ preview สีขาวตาม HTML · (7) วงเหลือง + `CountdownText` + `UrgentButton`
-- [ ] แอนิเมชันเลื่อนขั้นไปหน้า/ถอยหลัง
-- [ ] ปุ่ม "ยกเลิกคิว" ในขั้น 3 สูง ≥ 44 (ตอนนี้ 40)
+- [x] `queue_screen.dart` ใช้ `QueueViewState` + `StepStack` สำหรับ `canJoin`, `waiting`, `myTurn`, `myTurnTimed` (สถานะอื่นยังใช้การ์ดเดิมชั่วคราว)
+- [x] การ์ด (2) เป็นแบบ preview สีขาวตาม HTML · (7) วงเหลือง + `CountdownText` + `UrgentButton`
+- [x] แอนิเมชันเลื่อนขั้นไปหน้า/ถอยหลัง
+- [x] ปุ่ม "ยกเลิกคิว" ในขั้น 3 สูง ≥ 44 (ตอนนี้ 40)
 - ทดสอบ: สูตร 2 → 5 → 7 → หมดเวลา → ขั้น 1 · ทดสอบ 2 วินาที (ข้อ 8.5)
 
 ### เฟส 5 — หน้าคิว: สถานะนอกเส้นทาง (1, 3, 5, 6, 8, 9) + dialog
-- [ ] การ์ด 4 บทบาทครบ (ข้อ 3) + แถบ ✓ ในสถานะหยุดชั่วคราว
-- [ ] dialog ยกเลิกคิวแบบใหม่ + แอนิเมชันถอยขั้น
-- [ ] `StackSkeleton` ตอนโหลด · ปุ่ม "ลองใหม่" สร้าง stream ใหม่ · จัดการ error ของ WASHER stream
-- [ ] ลบ helper เดิมที่ไม่ใช้แล้ว (`split`, `bigCountdown`, `peek` ใน `_buildStageCard`)
+- [x] การ์ด 4 บทบาทครบ (ข้อ 3) + แถบ ✓ ในสถานะหยุดชั่วคราว
+- [x] dialog ยกเลิกคิวแบบใหม่ + แอนิเมชันถอยขั้น
+- [x] `StackSkeleton` ตอนโหลด · ปุ่ม "ลองใหม่" สร้าง stream ใหม่ · จัดการ error ของ WASHER stream
+- [x] ลบ helper เดิมที่ไม่ใช้แล้ว (`split`, `bigCountdown`, `peek` ใน `_buildStageCard`)
 - ทดสอบ: สูตร 1, 5, 6, 8 (ทั้ง 2 แบบ) บนมือถือจริง · 3, 4, 9 ใน gallery · dialog: กด "อยู่ในคิวต่อ" ต้องไม่เกิดอะไร
 
 ### เฟส 6 — หน้าซักเป็นขั้นที่ 4

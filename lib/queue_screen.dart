@@ -1,32 +1,36 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'animations.dart';
+import 'app_buttons.dart';
 import 'app_provider.dart';
+import 'app_tokens.dart';
 import 'constants.dart';
 import 'dorm_booking_service.dart';
 import 'dorm_booking_ui.dart';
+import 'dorm_location.dart';
+import 'dormitory_detail_screen.dart';
 import 'laundry_sensor_screen.dart';
 import 'queue_service.dart';
 import 'queue_view_state.dart';
 import 'sensor_service.dart';
-import 'ui_kit.dart';
+import 'step_stack.dart';
 import 'ui_tokens.dart';
 import 'wash_screen.dart';
 
-/// คิวของเครื่องซักผ้า 1 เครื่อง (ดีไซน์ Clean & Soft)
-/// Firestore: WASHER/{id}/QUEUE/{uid}  (ดูกติกาใน Firebase_Structure)
+/// คิวของเครื่องซักผ้า 1 เครื่อง — ดีไซน์แบบ 4 "การ์ดซ้อนตามขั้นตอน"
+/// แผน: Docs/Queue/Queue_UI_Plan_Stepper.md · Firestore: WASHER/{id}/QUEUE/{uid}
 ///
-/// โครงหน้าจอ (บนลงล่าง)
-///   1. แถบบน — ย้อนกลับ · "คิว · ชื่อเครื่อง ▾" (สลับเครื่องเมื่อมีหลายคิว) · ช่วยเหลือ
-///   2. "ขั้นที่ N จาก 4" + ขั้นที่ผ่านแล้ว (จองคิวแล้ว / รอคิวเสร็จ พร้อมเวลา)
-///   3. การ์ดขั้นปัจจุบัน (กรมท่า) — รอคิว / ถึงคิว (ขอบเหลือง + นับถอยหลัง) / พักเครื่อง / ว่าง
-///   4. ผ้าในเครื่อง (load cell)
-///   5. ปุ่มด้านล่าง — มีเฉพาะปุ่มที่ทำได้ในสถานะนั้น
+/// QueueScreen  = ต่อ Firebase (stream เครื่อง/คิว/เซนเซอร์, ตัวอย่างการจอง, การกดปุ่ม)
+/// QueueView    = แสดงผลอย่างเดียวจาก QueueViewState (ใช้ซ้ำในหน้า gallery: lib/dev/queue_gallery_main.dart)
+///
+/// สำรับ: ขั้นที่ 1 จองคิว → 2 รอคิว → 3 ถึงคิว → 4 ซัก (WashScreen)
+/// การ์ดหน้า 4 บทบาท: preview (ขาว) · committed (กรมท่า) · action (กรมท่า + วงเหลือง) · paused (ขอบประ)
 class QueueScreen extends StatefulWidget {
   final String washerId;
   final String washerName;
@@ -53,17 +57,41 @@ class _QueueScreenState extends State<QueueScreen> {
   bool _isJoining = false;
   bool _isLeaving = false;
 
-  // สร้าง stream ครั้งเดียว ไม่ให้ subscribe ใหม่ทุกครั้งที่ rebuild
-  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _washerStream =
-      QueueService.washerRef(widget.washerId).snapshots();
-  late final Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _queueStream =
-      QueueService.watchQueue(widget.washerId).asBroadcastStream();
+  // stream สร้างใหม่ได้เมื่อกด "ลองใหม่"
+  late Stream<DocumentSnapshot<Map<String, dynamic>>> _washerStream;
+  late Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _queueStream;
   late final Stream<LiveSensorData> _sensorStream = SensorService.watch(widget.washerId).asBroadcastStream();
   late final Future<double?> _capacity = _loadCapacity();
 
+  // ตัวอย่างการจองจริง (D3) — DormBookingService.preview() ใช้ตัวเลือกเครื่องเดียวกับตอนจอง
+  BookingPlan? _plan;
+  String? _planSig;
+  Timer? _planDebounce;
+  Timer? _planTimer;
+
   String get _turnTh => AppConstants.durationLabel(AppConstants.queueTurn);
   String get _turnEn => AppConstants.durationLabel(AppConstants.queueTurn, thai: false);
-  static final _hm = DateFormat('HH:mm');
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribe();
+    _planTimer = Timer.periodic(const Duration(minutes: 1), (_) => _loadPlan());
+  }
+
+  @override
+  void dispose() {
+    _planDebounce?.cancel();
+    _planTimer?.cancel();
+    super.dispose();
+  }
+
+  void _subscribe() {
+    _washerStream = QueueService.washerRef(widget.washerId).snapshots();
+    _queueStream = QueueService.watchQueue(widget.washerId).asBroadcastStream();
+  }
+
+  void _retry() => setState(_subscribe);
 
   /// ความจุเครื่อง (kg) จาก WASHER_TYPE — ใช้กับแถบน้ำหนักผ้า
   Future<double?> _loadCapacity() async {
@@ -75,6 +103,30 @@ class _QueueScreenState extends State<QueueScreen> {
       return (t.data()?['Capacity_kg'] as num?)?.toDouble();
     } catch (_) {
       return null;
+    }
+  }
+
+  /// เรียก preview ใหม่เมื่อข้อมูลเครื่อง/คิวเปลี่ยน (หน่วง 0.8 วิ กันยิงถี่) — เฉพาะตอนยังไม่ได้จอง
+  void _watchPlan(QueueViewState v) {
+    if (v.booked) {
+      _planSig = null;
+      return;
+    }
+    final sig = '${v.mode}|${v.queueLength}|${v.isBusy}|${v.finishTime}|${v.restUntil}';
+    if (sig == _planSig) return;
+    _planSig = sig;
+    _planDebounce?.cancel();
+    _planDebounce = Timer(const Duration(milliseconds: 800), _loadPlan);
+  }
+
+  Future<void> _loadPlan() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || _planSig == null) return;
+    try {
+      final plan = await DormBookingService.preview(widget.dormitoryId, uid, 1);
+      if (mounted) setState(() => _plan = plan);
+    } catch (e) {
+      debugPrint('Booking preview error: $e');
     }
   }
 
@@ -101,24 +153,7 @@ class _QueueScreenState extends State<QueueScreen> {
   }
 
   Future<void> _confirmLeave(AppProvider t, String docId, int position) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(t.translate('ยกเลิกคิว?', 'Leave the queue?')),
-        content: Text(t.translate(
-          'คุณจะเสียคิวที่ $position และต้องจองใหม่ถ้าต้องการใช้เครื่องนี้',
-          "You'll lose spot #$position and need to join again to use this machine.",
-        )),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.translate('อยู่ในคิวต่อ', 'Stay'))),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: AppConstants.errorColor),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(t.translate('ยกเลิกคิว', 'Leave')),
-          ),
-        ],
-      ),
-    );
+    final ok = await showLeaveQueueDialog(context, t, position);
     if (ok != true || _isLeaving) return;
     setState(() => _isLeaving = true);
     try {
@@ -132,7 +167,7 @@ class _QueueScreenState extends State<QueueScreen> {
     }
   }
 
-  void _openWashScreen() {
+  void _openWashScreen([QueueViewState? v]) {
     Navigator.push(
       context,
       smoothRoute(WashScreen(
@@ -143,6 +178,8 @@ class _QueueScreenState extends State<QueueScreen> {
         price: widget.price,
         initialStatus: AppConstants.washerReady,
         initialFinishTime: null,
+        bookedAt: v?.myCreated,
+        turnAt: v?.isTurn == true ? (v?.myTurnStarted ?? DateTime.now()) : null,
       )),
     );
   }
@@ -152,6 +189,28 @@ class _QueueScreenState extends State<QueueScreen> {
       context,
       smoothRoute(LaundrySensorScreen(washerId: widget.washerId, washerName: widget.washerName, location: widget.location)),
     );
+  }
+
+  /// เครื่องนี้ใช้ไม่ได้ → ไปหน้าหอ (เลือกเครื่องอื่น)
+  Future<void> _openOtherMachines() async {
+    try {
+      final d = await FirebaseFirestore.instance.collection(AppConstants.colDormitory).doc(widget.dormitoryId).get();
+      final data = d.data() ?? const <String, dynamic>{};
+      final loc = DormLocation.fromDoc(data);
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        smoothRoute(DormitoryDetailScreen(
+          dormName: (data['Dormitory_name'] as String?) ?? '',
+          dormId: widget.dormitoryId,
+          lat: loc.lat,
+          lng: loc.lng,
+          imageUrl: (data['Dormitory_image_url'] as String?) ?? '',
+        )),
+      );
+    } catch (e) {
+      debugPrint('Open dorm error: $e');
+    }
   }
 
   void _showHowItWorks(AppProvider t) {
@@ -171,595 +230,658 @@ class _QueueScreenState extends State<QueueScreen> {
     final t = Provider.of<AppProvider>(context);
     final uid = FirebaseAuth.instance.currentUser?.uid;
 
+    Widget view(QueueViewState? v, {bool error = false}) => QueueView(
+          t: t,
+          state: v,
+          error: error,
+          washerId: widget.washerId,
+          washerName: widget.washerName,
+          price: widget.price,
+          durationMinutes: widget.durationMinutes,
+          plan: v != null && !v.booked ? _plan : null,
+          sensor: _sensorStream,
+          capacity: _capacity,
+          joining: _isJoining,
+          leaving: _isLeaving,
+          onBook: _openBooking,
+          onStartWash: () => _openWashScreen(v),
+          onLeave: (v != null && v.myDocId != null) ? () => _confirmLeave(t, v.myDocId!, v.position) : null,
+          onRetry: _retry,
+          onOtherMachines: _openOtherMachines,
+          onSensor: _openSensorScreen,
+          onTimePassed: () {
+            if (mounted) setState(() {});
+          },
+        );
+
     return Scaffold(
-      backgroundColor: UiTokens.backgroundOf(context),
+      backgroundColor: context.sak.background,
       body: SafeArea(
         bottom: false,
-        child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: _washerStream,
-          builder: (context, washerSnap) {
-            final w = washerSnap.data?.data() ?? {};
-
-            return Column(
-              children: [
-                _TopBar(
-                  washerId: widget.washerId,
-                  washerName: widget.washerName,
-                  uid: uid,
-                  t: t,
-                  onHelp: () => _showHowItWorks(t),
+        child: Column(
+          children: [
+            _TopBar(
+              washerId: widget.washerId,
+              washerName: widget.washerName,
+              uid: uid,
+              t: t,
+              onHelp: () => _showHowItWorks(t),
+            ),
+            Expanded(
+              child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _washerStream,
+                builder: (context, washerSnap) => StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+                  stream: _queueStream,
+                  builder: (context, queueSnap) {
+                    if (queueSnap.hasError || washerSnap.hasError) return view(null, error: true);
+                    if (!queueSnap.hasData || !washerSnap.hasData) return view(null);
+                    final v = QueueViewState.compute(
+                      washer: washerSnap.data!.data() ?? const {},
+                      queue: [for (final d in queueSnap.data!) QueueEntry(d.id, d.data())],
+                      uid: uid,
+                      now: DateTime.now(),
+                    );
+                    _watchPlan(v);
+                    return view(v);
+                  },
                 ),
-                Expanded(
-                  child: StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
-                    stream: _queueStream,
-                    builder: (context, queueSnap) {
-                      if (queueSnap.hasError) {
-                        return StateView.error(
-                          title: t.translate('โหลดคิวไม่สำเร็จ', 'Failed to load queue'),
-                          message: t.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
-                        );
-                      }
-                      if (!queueSnap.hasData || !washerSnap.hasData) return const AppLoadingView();
-
-                      // ตัดสินสถานะ — lib/queue_view_state.dart (มี test ใน test/queue_view_state_test.dart)
-                      final v = QueueViewState.compute(
-                        washer: w,
-                        queue: [for (final d in queueSnap.data!) QueueEntry(d.id, d.data())],
-                        uid: uid,
-                        now: DateTime.now(),
-                      );
-                      final mode = v.mode;
-                      final step = v.step;
-                      final booked = v.booked;
-                      final turn = v.isTurn;
-
-                      return Column(
-                        children: [
-                          Expanded(
-                            child: ListView(
-                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                              physics: const BouncingScrollPhysics(),
-                              children: [
-                                Text(
-                                  t.translate('ขั้นที่ $step จาก 4', 'Step $step of 4'),
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: UiTokens.mutedOf(context)),
-                                ),
-                                const SizedBox(height: 10),
-                                if (booked) _DoneStep(label: t.translate('จองคิวแล้ว', 'Booked'), time: v.myCreated),
-                                if (turn) _DoneStep(label: t.translate('รอคิวเสร็จ', 'Wait complete'), time: v.myTurnStarted ?? v.myCreated),
-                                _buildStageCard(
-                                  t,
-                                  mode,
-                                  position: v.position,
-                                  queueLength: v.queueLength,
-                                  isBusy: v.isBusy,
-                                  isMaintenance: v.isMaintenance,
-                                  finishTime: v.finishTime,
-                                  created: v.myCreated,
-                                  expiresAt: v.myExpiresAt,
-                                  etaAt: v.etaAt,
-                                  restAhead: v.restAhead,
-                                  restUntil: v.restUntil,
-                                  hasEntry: booked,
-                                ),
-                                const SizedBox(height: 10),
-                                Center(
-                                  child: Text(
-                                    _nextHint(t, mode, step),
-                                    style: TextStyle(fontSize: 13, color: UiTokens.mutedOf(context)),
-                                  ),
-                                ),
-                                const SizedBox(height: 20),
-                                _ClothesCard(
-                                  stream: _sensorStream,
-                                  capacity: _capacity,
-                                  isBusy: v.isBusy,
-                                  clothesDetected: v.clothesDetected,
-                                  t: t,
-                                  onTap: _openSensorScreen,
-                                ),
-                              ],
-                            ),
-                          ),
-                          _buildBottomBar(t, mode, myDocId: v.myDocId, myPosition: v.position, restUntil: v.restUntil, expiresAt: v.myExpiresAt),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  String _nextHint(AppProvider t, QueueMode mode, int step) {
-    switch (mode) {
-      case QueueMode.free:
-        return t.translate('เริ่มซักได้ทันที หรือจองไว้ก่อน', 'Start now or reserve it');
-      case QueueMode.unavailable:
-        return t.translate('ลองเครื่องอื่นในหอนี้', 'Try another machine in this dorm');
-      default:
-        if (step == 1) return t.translate('ถัดไป: รอคิว → ถึงคิว → ซัก', 'Next: wait → your turn → wash');
-        if (step == 2) return t.translate('ถัดไป: ถึงคิว → ซัก', 'Next: your turn → wash');
-        return t.translate('ถัดไป: ซัก', 'Next: wash');
-    }
+/// dialog ยืนยันยกเลิกคิว — ปุ่มปลอดภัย ("อยู่ในคิวต่อ") เป็นปุ่มเด่น
+Future<bool?> showLeaveQueueDialog(BuildContext context, AppProvider t, int position) {
+  return showDialog<bool>(
+    context: context,
+    barrierColor: Colors.black54,
+    builder: (ctx) {
+      final tk = ctx.sak;
+      return Dialog(
+        backgroundColor: tk.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.xxl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(t.translate('ยกเลิกคิว?', 'Leave the queue?'), style: AppText.h2.copyWith(color: tk.ink)),
+                ),
+                const SizedBox(height: AppSpace.sm),
+                Text(
+                  t.translate(
+                    'คุณจะเสียคิวที่ $position และต้องจองใหม่ถ้าต้องการใช้เครื่องนี้',
+                    "You'll lose spot #$position and need to join again to use this machine.",
+                  ),
+                  style: AppText.body.copyWith(color: tk.text2),
+                ),
+                const SizedBox(height: AppSpace.xl),
+                PrimaryButton(label: t.translate('อยู่ในคิวต่อ', 'Stay in queue'), onPressed: () => Navigator.pop(ctx, false)),
+                const SizedBox(height: AppSpace.sm),
+                DangerButton(label: t.translate('ยกเลิกคิว', 'Leave queue'), onPressed: () => Navigator.pop(ctx, true)),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+// ============================================================
+// QueueView — แสดงผลอย่างเดียว (ไม่อ่าน Firebase)
+// ============================================================
+class QueueView extends StatelessWidget {
+  final AppProvider t;
+  final QueueViewState? state; // null = กำลังโหลด
+  final bool error;
+  final String washerId;
+  final String washerName;
+  final int price;
+  final int durationMinutes;
+  final BookingPlan? plan; // ตัวอย่างการจองจริง (เฉพาะตอนยังไม่จอง)
+  final Stream<LiveSensorData> sensor;
+  final Future<double?> capacity;
+  final bool joining;
+  final bool leaving;
+  final VoidCallback onBook;
+  final VoidCallback onStartWash;
+  final VoidCallback? onLeave;
+  final VoidCallback onRetry;
+  final VoidCallback onOtherMachines;
+  final VoidCallback onSensor;
+  final VoidCallback onTimePassed; // ถึงเวลาที่สถานะควรเปลี่ยนเอง (พักเสร็จ / หมดเวลา)
+
+  const QueueView({
+    super.key,
+    required this.t,
+    required this.state,
+    this.error = false,
+    required this.washerId,
+    required this.washerName,
+    required this.price,
+    required this.durationMinutes,
+    this.plan,
+    required this.sensor,
+    required this.capacity,
+    this.joining = false,
+    this.leaving = false,
+    required this.onBook,
+    required this.onStartWash,
+    this.onLeave,
+    required this.onRetry,
+    required this.onOtherMachines,
+    required this.onSensor,
+    required this.onTimePassed,
+  });
+
+  static final _hm = DateFormat('HH:mm');
+  String _at(DateTime d) => t.translate('${_hm.format(d)} น.', _hm.format(d));
+  String get _turnTh => AppConstants.durationLabel(AppConstants.queueTurn);
+  String get _turnEn => AppConstants.durationLabel(AppConstants.queueTurn, thai: false);
+  static int get _max => AppConstants.maxQueuePerWasher;
+
+  double _ratio(DateTime? from, DateTime to, DateTime now) {
+    if (from == null) return 0;
+    final total = to.difference(from).inSeconds;
+    if (total <= 0) return 1;
+    return now.difference(from).inSeconds / total;
   }
 
-  // ------------------------------------------------------------
-  // การ์ดขั้นปัจจุบัน (กรมท่า) + การ์ดขั้นถัดไปซ้อนด้านล่าง
-  // ------------------------------------------------------------
-  Widget _buildStageCard(
-    AppProvider t,
-    QueueMode mode, {
-    required int position,
-    required int queueLength,
-    required bool isBusy,
-    required bool isMaintenance,
-    required DateTime? finishTime,
-    required DateTime? created,
-    required DateTime? expiresAt,
-    required DateTime etaAt,
-    required bool restAhead,
-    required DateTime? restUntil,
-    required bool hasEntry,
-  }) {
-    const white = Colors.white;
-    const muted = UiTokens.onNavyMuted;
-    final etaTh = '${_hm.format(etaAt)} น.';
-    final etaEn = _hm.format(etaAt);
+  @override
+  Widget build(BuildContext context) {
+    final gutter = AppSpace.gutterOf(context);
+    final v = state;
+    Widget body;
+    List<Widget> actions;
+
+    if (error) {
+      body = StepCard(
+        tone: StepCardTone.paused,
+        children: [
+          _PausedBody(
+            icon: Icons.cloud_off_rounded,
+            tone: StatusTone.offline,
+            title: t.translate('โหลดคิวไม่สำเร็จ', 'Failed to load queue'),
+            message: t.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
+          ),
+        ],
+      );
+      actions = [PrimaryButton(label: t.translate('ลองใหม่', 'Try again'), icon: Icons.refresh_rounded, onPressed: onRetry)];
+    } else if (v == null) {
+      body = const StackSkeleton();
+      actions = const [];
+    } else {
+      final p = _parts(context, v);
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StepStack(
+            current: v.mode == QueueMode.unavailable ? 0 : v.step,
+            caption: v.mode == QueueMode.unavailable
+                ? t.translate('หยุดชั่วคราว', 'Paused')
+                : t.translate('ขั้นที่ ${v.step} จาก 4', 'Step ${v.step} of 4'),
+            done: [
+              if (v.booked) DoneStepData(t.translate('จองคิวแล้ว', 'Booked'), v.myCreated == null ? null : _at(v.myCreated!)),
+              if (v.isTurn)
+                DoneStepData(t.translate('รอคิวเสร็จ', 'Wait complete'),
+                    (v.myTurnStarted ?? v.myCreated) == null ? null : _at((v.myTurnStarted ?? v.myCreated)!)),
+            ],
+            contentKey: '${v.mode}-${v.booked}',
+            front: StepCard(tone: p.tone, title: p.title, chip: p.chip, children: p.children),
+            peeks: p.peeks,
+            hintNext: p.hintNext,
+            nextHint: p.nextHint,
+          ),
+          if (p.clothes) ...[
+            const SizedBox(height: AppSpace.xl),
+            _ClothesCard(
+              stream: sensor,
+              capacity: capacity,
+              isBusy: v.isBusy,
+              clothesDetected: v.clothesDetected,
+              t: t,
+              onTap: onSensor,
+            ),
+          ],
+        ],
+      );
+      actions = p.actions;
+    }
+
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(gutter, 4, gutter, AppSpace.xxl),
+            physics: const BouncingScrollPhysics(),
+            children: [body],
+          ),
+        ),
+        if (actions.isNotEmpty) BottomActionBar(children: actions),
+      ],
+    );
+  }
+
+  /// เนื้อหาการ์ดหน้า + ปุ่มล่าง ของแต่ละสถานะ (Docs/Queue/Queue_UI_Plan_Stepper.md ข้อ 3)
+  _Parts _parts(BuildContext context, QueueViewState v) {
+    final now = DateTime.now();
     final maxTh = AppConstants.durationLabel(AppConstants.maxContinuous);
     final maxEn = AppConstants.durationLabel(AppConstants.maxContinuous, thai: false);
     final restTh = AppConstants.durationLabel(AppConstants.rest);
     final restEn = AppConstants.durationLabel(AppConstants.rest, thai: false);
     final restNote = t.translate('รวมเวลาพักเครื่อง $restTh แล้ว (ใช้ต่อเนื่องได้ไม่เกิน $maxTh)',
         'Includes a $restEn machine rest (max $maxEn continuous use)');
+    final stepChip = Align(alignment: Alignment.centerLeft, child: StepChip(kind: StepChipKind.step, label: t.translate('จองคิว', 'Book')));
+    final step1Hint = t.translate('ถัดไป: รอคิว → ถึงคิว → ซัก', 'Next: wait → your turn → wash');
 
-    // ชิปสถานะเครื่อง
+    // ตัวอย่างการจองจริง (D3) — ยังไม่โหลด = ใช้ค่าประมาณของเครื่องนี้
+    final slot = (plan != null && plan!.slots.isNotEmpty) ? plan!.slots.first : null;
+    final previewPos = slot?.position ?? v.queueLength + 1;
+    final previewEta = slot == null ? v.etaAt : (slot.startNow ? now : slot.start);
+    final otherName = slot != null && slot.washerId != washerId ? slot.washerName : null;
+    final String? noSlot = plan != null && plan!.slots.isEmpty
+        ? (plan!.remaining == 0
+            ? t.translate('คุณจองครบทุกเครื่องในหอนี้แล้ว', 'You already booked every machine in this dorm')
+            : t.translate('ตอนนี้ทุกเครื่องในหอคิวเต็ม', 'Every machine in this dorm is full right now'))
+        : null;
+
     Widget machineChip() {
-      if (isBusy) {
-        return StatusChip(
-          label: t.translate('เครื่องกำลังซัก', 'Washing'),
-          icon: Icons.autorenew_rounded,
-          background: UiTokens.infoChipBg,
-          foreground: UiTokens.infoChipText,
-        );
-      }
-      if (restUntil != null) {
-        return StatusChip(
-          label: t.translate('เครื่องพัก', 'Resting'),
-          icon: Icons.coffee_rounded,
-          background: UiTokens.restChipBg,
-          foreground: UiTokens.rest,
-        );
-      }
-      return StatusChip(
-        label: t.translate('เครื่องว่าง', 'Free'),
-        dot: true,
-        background: UiTokens.successChipBg,
-        foreground: UiTokens.successText,
-      );
+      if (v.isBusy) return StepChip(kind: StepChipKind.washing, label: t.translate('เครื่องกำลังซัก', 'Washing'));
+      if (v.restUntil != null) return StepChip(kind: StepChipKind.rest, label: t.translate('เครื่องพัก', 'Resting'));
+      return StepChip(kind: StepChipKind.waitingHead, label: t.translate('รอคิวแรกมาเริ่ม', 'First in line starting'));
     }
 
-    Widget label(String s) => Text(s, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: muted));
-    Widget note(IconData icon, String s) => Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: muted),
-            const SizedBox(width: 8),
-            Expanded(child: Text(s, style: const TextStyle(fontSize: 13, height: 1.4, color: white))),
-          ],
-        );
+    final leave = leaving ? null : onLeave;
+    final cancel = DangerButton(label: t.translate('ยกเลิกคิว', 'Leave queue'), onPressed: leave);
+    final cancelSmall = DangerButton(label: t.translate('ยกเลิกคิว', 'Leave queue'), onPressed: leave, compact: true);
+    const white = Colors.white;
 
-    // ตัวเลขซ้าย | ข้อมูลขวา (แบบในดีไซน์ "รอคิว")
-    Widget split({
-      required String leftLabel,
-      required String leftValue,
-      String? leftUnit,
-      required String rightLabel,
-      required String rightValue,
-      String? rightSub,
-    }) {
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                label(leftLabel),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(leftValue, style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w700, height: 1.1, color: white)),
-                    if (leftUnit != null) ...[
-                      const SizedBox(width: 4),
-                      Text(leftUnit, style: const TextStyle(fontSize: 15, color: muted)),
-                    ],
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(width: 20),
-            Container(width: 1, color: UiTokens.onNavyTrack),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  label(rightLabel),
-                  const SizedBox(height: 2),
-                  Text(rightValue, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, height: 1.2, color: white)),
-                  if (rightSub != null) ...[
-                    const SizedBox(height: 4),
-                    Text(rightSub, style: const TextStyle(fontSize: 13, color: muted)),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // นับถอยหลังตัวใหญ่ตรงกลาง
-    Widget bigCountdown(String caption, DateTime until, {VoidCallback? onDone}) => Ticker(
-          until: until,
-          onDone: onDone,
-          builder: (context, now) => Center(
-            child: Column(
-              children: [
-                Text(caption, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: muted)),
-                Text(
-                  UiTokens.mmss(until.difference(now).inSeconds),
-                  style: const TextStyle(
-                    fontSize: 64,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                    color: white,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-
-    double ratio(DateTime? from, DateTime to, DateTime now) {
-      if (from == null) return 0;
-      final total = to.difference(from).inSeconds;
-      if (total <= 0) return 1;
-      return now.difference(from).inSeconds / total;
-    }
-
-    final String header;
-    final Widget chip;
-    final children = <Widget>[];
-    var highlight = false; // ขอบเหลือง "ถึงคิว"
-    var bigTitle = false; // หัวข้อตัวใหญ่ (ถึงคิว)
-
-    switch (mode) {
-      case QueueMode.waiting:
-      case QueueMode.next:
-        header = t.translate('รอคิว', 'In queue');
-        chip = machineChip();
-        children.addAll([
-          split(
-            leftLabel: t.translate('คิวของคุณ', 'Your spot'),
-            leftValue: '$position',
-            rightLabel: t.translate('ซักได้ประมาณ', 'Wash around'),
-            rightValue: t.translate(etaTh, etaEn),
-            rightSub: position > 1
-                ? t.translate('อีก ${position - 1} คิวก่อนถึงคุณ', '${position - 1} ahead of you')
-                : t.translate('คุณเป็นคิวถัดไป', "You're next"),
-          ),
-          const SizedBox(height: 18),
-          Ticker(builder: (_, now) => SoftProgressBar(value: ratio(created, etaAt, now))),
-          const SizedBox(height: 14),
-          note(Icons.notifications_none_rounded,
-              restAhead ? restNote : t.translate('ไม่ต้องรอหน้าเครื่อง เราจะแจ้งเตือนเมื่อถึงคิว', "No need to wait here. We'll notify you")),
-        ]);
-        break;
-
-      case QueueMode.myTurnTimed:
-      case QueueMode.myTurn:
-        header = t.translate('ถึงคิวของคุณแล้ว!', "It's your turn!");
-        bigTitle = true;
-        highlight = true;
-        chip = StatusChip(
-          label: t.translate('ถึงคิวคุณ', 'Your turn'),
-          icon: Icons.notifications_none_rounded,
-          background: UiTokens.turnChipBg,
-          foreground: UiTokens.turnChipText,
-        );
-        if (mode == QueueMode.myTurnTimed && expiresAt != null) {
-          final total = AppConstants.queueTurn.inSeconds;
-          children.addAll([
-            bigCountdown(t.translate('เหลือเวลาเริ่มซัก', 'Time left to start'), expiresAt),
-            const SizedBox(height: 16),
-            Ticker(builder: (_, now) => SoftProgressBar(value: expiresAt.difference(now).inSeconds / total)),
-            const SizedBox(height: 14),
-            Text(
-              t.translate(
-                'ไปที่${widget.washerName} แล้วกด "เริ่มซักผ้า" · ไม่เริ่มภายใน ${_hm.format(expiresAt)} น. คิวจะส่งต่อ',
-                'Go to ${widget.washerName} and tap "Start washing" · if not started by ${_hm.format(expiresAt)}, your spot passes on',
-              ),
-              style: const TextStyle(fontSize: 13, height: 1.4, color: white),
-            ),
-          ]);
-        } else {
-          children.add(note(
-            Icons.touch_app_outlined,
-            t.translate('ไปที่${widget.washerName} แล้วกด "เริ่มซักผ้า" ได้เลย', 'Go to ${widget.washerName} and tap "Start washing"'),
-          ));
-        }
-        break;
-
-      case QueueMode.resting:
-        final ru = restUntil ?? DateTime.now();
-        header = t.translate('เครื่องกำลังพัก', 'Machine resting');
-        chip = machineChip();
-        children.addAll([
-          bigCountdown(t.translate('ใช้ได้อีกครั้งใน', 'Available again in'), ru, onDone: () {
-            if (mounted) setState(() {});
-          }),
-          const SizedBox(height: 16),
-          Ticker(builder: (_, now) => SoftProgressBar(value: 1 - ru.difference(now).inSeconds / AppConstants.rest.inSeconds)),
-          const SizedBox(height: 14),
-          note(Icons.coffee_outlined,
-              t.translate('ใช้งานต่อเนื่องครบ $maxTh แล้ว ต้องพักถึง ${_hm.format(ru)} น.', 'Used for $maxEn straight. Resting until ${_hm.format(ru)}')),
-          const SizedBox(height: 8),
-          note(
-            Icons.notifications_none_rounded,
-            hasEntry
-                ? t.translate('คุณเป็นคิวแรก พักเสร็จเราจะแจ้งเตือน แล้วมีเวลา $_turnTh เริ่มซัก',
-                    "You're first. We'll notify you, then you have $_turnEn to start")
-                : t.translate('จองไว้ก่อนได้ พักเสร็จระบบจะเรียกคิวแรก', 'You can book now. The first in line is called after the rest'),
-          ),
-        ]);
-        break;
-
-      case QueueMode.free:
-        header = t.translate('เครื่องว่าง', 'Free to use');
-        chip = machineChip();
-        children.addAll([
-          Text(t.translate('เริ่มซักได้ทันที', 'Start washing now'),
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, height: 1.2, color: white)),
-          const SizedBox(height: 6),
-          Text('฿${widget.price} · ${t.translate('${widget.durationMinutes} นาที', '${widget.durationMinutes} min')}',
-              style: const TextStyle(fontSize: 15, color: muted)),
-          const SizedBox(height: 14),
-          note(Icons.event_available_outlined,
-              t.translate('หรือจองไว้ก่อน แล้วมาเริ่มซักภายใน $_turnTh', 'Or reserve it and start within $_turnEn')),
-        ]);
-        break;
-
-      case QueueMode.canJoin:
-        header = t.translate('ยังไม่ได้จองคิว', 'Not in queue');
-        chip = machineChip();
-        children.addAll([
-          split(
-            leftLabel: t.translate('รอคิวอยู่', 'Waiting'),
-            leftValue: '$queueLength',
-            leftUnit: t.translate('คน', 'ppl'),
-            rightLabel: t.translate('ถ้าจองตอนนี้ ซักได้ประมาณ', 'Book now, wash around'),
-            rightValue: t.translate(etaTh, etaEn),
-            rightSub: t.translate('ระบบเลือกเครื่องที่เร็วที่สุดในหอให้', 'We pick the soonest machine'),
-          ),
-          if (restAhead) ...[const SizedBox(height: 14), note(Icons.coffee_outlined, restNote)],
-        ]);
-        break;
-
-      case QueueMode.full:
-        header = t.translate('คิวเต็มแล้ว', 'Queue full');
-        chip = StatusChip(
-          label: '$queueLength/${AppConstants.maxQueuePerWasher}',
-          background: UiTokens.turnChipBg,
-          foreground: UiTokens.turnChipText,
-        );
-        children.addAll([
-          Text(t.translate('เครื่องนี้รับได้สูงสุด ${AppConstants.maxQueuePerWasher} คิว', 'Max ${AppConstants.maxQueuePerWasher} people here'),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3, color: white)),
-          const SizedBox(height: 14),
-          note(Icons.search_rounded, t.translate('กดจองเพื่อให้ระบบหาเครื่องอื่นในหอที่ยังว่าง', 'Book to get another machine in this dorm')),
-        ]);
-        break;
-
+    switch (v.mode) {
+      // (8) ปิดปรับปรุง / ขาดการเชื่อมต่อ — หยุดชั่วคราว
       case QueueMode.unavailable:
-        header = isMaintenance ? t.translate('ปิดปรับปรุง', 'Maintenance') : t.translate('ขาดการเชื่อมต่อ', 'Offline');
-        chip = StatusChip(
-          label: isMaintenance ? t.translate('ปิดปรับปรุง', 'Maintenance') : t.translate('ออฟไลน์', 'Offline'),
-          dot: true,
-          background: isMaintenance ? UiTokens.greyChipBg : const Color(0xFFFEE2E2),
-          foreground: isMaintenance ? UiTokens.text2 : const Color(0xFFB91C1C),
+        final m = v.isMaintenance;
+        return _Parts(
+          tone: StepCardTone.paused,
+          chip: m
+              ? StepChip(kind: StepChipKind.maint, label: t.translate('ปิดปรับปรุง', 'Maintenance'))
+              : StepChip(kind: StepChipKind.offline, label: t.translate('ออฟไลน์', 'Offline')),
+          children: [
+            _PausedBody(
+              icon: m ? Icons.build_outlined : Icons.wifi_off_rounded,
+              tone: m ? StatusTone.maint : StatusTone.offline,
+              title: m ? t.translate('เครื่องปิดปรับปรุง', 'Under maintenance') : t.translate('เครื่องขาดการเชื่อมต่อ', 'Machine offline'),
+              message: t.translate('ตอนนี้ยังจองคิวเครื่องนี้ไม่ได้ ลองเครื่องอื่นในหอนี้', "This machine can't be booked right now. Try another one in this dorm."),
+              extra: v.booked ? t.translate('คุณยังอยู่ในคิวที่ ${v.position} ของเครื่องนี้', "You're still #${v.position} in this machine's queue") : null,
+            ),
+          ],
+          actions: [
+            PrimaryButton(label: t.translate('ดูเครื่องอื่นในหอ', 'See other machines'), icon: Icons.local_laundry_service_outlined, onPressed: onOtherMachines),
+            if (v.booked) cancelSmall,
+          ],
+          peeks: 0,
+          clothes: false,
         );
-        children.addAll([
-          Text(t.translate('ตอนนี้ยังใช้เครื่องนี้ไม่ได้', "This machine can't be used right now"),
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3, color: white)),
-          const SizedBox(height: 14),
-          note(Icons.info_outline_rounded, t.translate('ลองเครื่องอื่นในหอนี้ หรือแจ้งเจ้าของหอ', 'Try another machine or contact the dorm owner')),
-        ]);
-        break;
-    }
 
-    final card = Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: UiTokens.navy,
-        borderRadius: BorderRadius.circular(24),
-        border: highlight ? Border.all(color: UiTokens.turnYellow, width: 3) : null,
-        boxShadow: const [BoxShadow(color: Color(0x33101725), blurRadius: 24, offset: Offset(0, 10))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  header,
-                  style: bigTitle
-                      ? const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: white)
-                      : const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: muted),
+      // (1) เครื่องว่าง · ยังไม่จอง
+      case QueueMode.free:
+        return _Parts(
+          tone: StepCardTone.preview,
+          title: stepChip,
+          chip: StepChip(kind: StepChipKind.free, label: t.translate('เครื่องว่าง', 'Free')),
+          children: [
+            StatSplit(
+              leftLabel: t.translate('รอคิวอยู่', 'Waiting'),
+              leftValue: '0',
+              leftUnit: t.translate('คน', 'ppl'),
+              rightLabel: t.translate('ซักได้', 'Wash'),
+              rightValue: t.translate('ตอนนี้', 'Now'),
+              rightSub: '฿$price · ${t.translate('$durationMinutes นาที', '$durationMinutes min')}',
+            ),
+            NoteRow(
+              icon: Icons.event_available_outlined,
+              text: t.translate('หรือจองไว้ก่อน แล้วมาเริ่มซักภายใน $_turnTh', 'Or reserve it and start within $_turnEn'),
+            ),
+          ],
+          actions: [
+            PrimaryButton(label: t.translate('เริ่มซักผ้าเลย', 'Start washing'), icon: Icons.play_arrow_rounded, onPressed: onStartWash),
+            SoftButton(label: t.translate('จองไว้ก่อน (มาภายใน $_turnTh)', 'Reserve ($_turnEn)'), onPressed: joining ? null : onBook),
+          ],
+          peeks: 1,
+          nextHint: t.translate('ถัดไป: ซัก (ไม่ต้องรอคิว)', 'Next: wash (no queue)'),
+          clothes: true,
+        );
+
+      // (2) จองคิวได้ (กำลังซัก / มีคิว 1–4)
+      case QueueMode.canJoin:
+        final finish = v.finishTime;
+        return _Parts(
+          tone: StepCardTone.preview,
+          title: stepChip,
+          chip: v.isBusy
+              ? StepChip(kind: StepChipKind.washing, label: t.translate('กำลังซัก', 'Washing'))
+              : StepChip(kind: StepChipKind.waitingHead, label: t.translate('รอคิวแรกมาเริ่ม', 'First in line starting')),
+          children: [
+            StatSplit(
+              leftLabel: t.translate('ถ้าจองตอนนี้ ได้คิวที่', 'Book now, spot'),
+              leftValue: '$previewPos',
+              rightLabel: t.translate('ซักได้ประมาณ', 'Wash around'),
+              rightValue: _at(previewEta),
+              rightSub: otherName != null
+                  ? t.translate('ที่$otherName', 'at $otherName')
+                  : (v.queueLength > 0 ? t.translate('มี ${v.queueLength} คิวรออยู่', '${v.queueLength} waiting') : null),
+            ),
+            StepProgressBar(value: v.queueLength / _max),
+            Text(
+              t.translate('คิวเครื่องนี้ ${v.queueLength} / $_max', 'This machine ${v.queueLength} / $_max') +
+                  (finish != null ? t.translate(' · รอบนี้เสร็จ ${_at(finish)}', ' · this cycle ends ${_at(finish)}') : ''),
+              style: AppText.caption.copyWith(color: context.sak.text3),
+            ),
+            if (noSlot != null)
+              NoteRow(icon: Icons.info_outline_rounded, text: noSlot)
+            else if (v.restAhead)
+              NoteRow(icon: Icons.coffee_outlined, text: restNote),
+          ],
+          actions: [
+            PrimaryButton(
+              label: t.translate('จองคิว (ซักได้ ${_at(previewEta)})', 'Book (wash ~${_at(previewEta)})'),
+              icon: Icons.add_rounded,
+              onPressed: onBook,
+              busy: joining,
+            ),
+          ],
+          peeks: 2,
+          nextHint: step1Hint,
+          clothes: false,
+        );
+
+      // (3) คิวเต็ม
+      case QueueMode.full:
+        return _Parts(
+          tone: StepCardTone.preview,
+          title: stepChip,
+          chip: StepChip(kind: StepChipKind.full, label: t.translate('เต็ม ${v.queueLength}/$_max', 'Full ${v.queueLength}/$_max')),
+          children: [
+            StatSplit(
+              leftLabel: t.translate('คิวเครื่องนี้', 'This machine'),
+              leftValue: '${v.queueLength}',
+              leftUnit: '/ $_max',
+              rightLabel: slot != null ? t.translate('จองตอนนี้ ซักได้ประมาณ', 'Book now, wash around') : t.translate('เครื่องนี้ว่างคิวประมาณ', 'This machine frees up'),
+              rightValue: _at(slot != null ? previewEta : v.etaAt),
+              rightSub: slot != null ? t.translate('ที่${slot.washerName} · คิวที่ ${slot.position}', 'at ${slot.washerName} · spot ${slot.position}') : null,
+            ),
+            NoteRow(
+              icon: Icons.groups_outlined,
+              maxLines: 3,
+              text: noSlot ??
+                  t.translate('เครื่องนี้รับได้สูงสุด $_max คิว กดจอง แล้วระบบจะหาเครื่องอื่นในหอที่ได้ซักเร็วที่สุดให้',
+                      'Max $_max per machine. Book and we pick the soonest machine in this dorm.'),
+            ),
+          ],
+          actions: [
+            PrimaryButton(label: t.translate('จองคิว · ให้ระบบหาเครื่องให้', 'Book · find me a machine'), icon: Icons.groups_outlined, onPressed: onBook, busy: joining),
+          ],
+          peeks: 2,
+          nextHint: step1Hint,
+          clothes: false,
+        );
+
+      // (4) อยู่ในคิว
+      case QueueMode.waiting:
+        return _Parts(
+          tone: StepCardTone.committed,
+          title: StepCardTitle(t.translate('รอคิว', 'In queue'), onDark: true),
+          chip: machineChip(),
+          children: [
+            StatSplit(
+              leftLabel: t.translate('คิวของคุณ', 'Your spot'),
+              leftValue: '${v.position}',
+              rightLabel: t.translate('ซักได้ประมาณ', 'Wash around'),
+              rightValue: _at(v.etaAt),
+              rightSub: t.translate('อีก ${v.position - 1} คิวก่อนถึงคุณ', '${v.position - 1} ahead of you'),
+              onDark: true,
+            ),
+            SecondTicker(builder: (_, n) => StepProgressBar(value: _ratio(v.myCreated, v.etaAt, n), onDark: true)),
+            NoteRow(
+              icon: Icons.notifications_none_rounded,
+              onDark: true,
+              maxLines: 3,
+              text: v.restAhead ? restNote : t.translate('ไม่ต้องรอหน้าเครื่อง เราจะแจ้งเตือนเมื่อถึงคิว', "No need to wait here. We'll notify you"),
+            ),
+          ],
+          actions: [cancel],
+          peeks: 2,
+          nextHint: t.translate('ถัดไป: ถึงคิว → ซัก', 'Next: your turn → wash'),
+          clothes: true,
+        );
+
+      // (5) คิวถัดไป (เครื่องยังซักอยู่)
+      case QueueMode.next:
+        final finish = v.finishTime;
+        return _Parts(
+          tone: StepCardTone.committed,
+          title: StepCardTitle(t.translate('คุณเป็นคิวถัดไป!', "You're next!"), large: true, onDark: true),
+          chip: machineChip(),
+          children: [
+            StatSplit(
+              leftLabel: t.translate('คิวของคุณ', 'Your spot'),
+              leftValue: '${v.position}',
+              rightLabel: t.translate('ซักได้ประมาณ', 'Wash around'),
+              rightValue: _at(v.etaAt),
+              rightSub: finish != null ? t.translate('เครื่องจะว่างประมาณ ${_at(finish)}', 'Machine frees ~${_at(finish)}') : null,
+              onDark: true,
+            ),
+            if (finish != null)
+              SecondTicker(
+                builder: (_, n) => StepProgressBar(
+                  value: _ratio(finish.subtract(Duration(minutes: durationMinutes)), finish, n),
+                  onDark: true,
                 ),
               ),
-              chip,
-            ],
-          ),
-          SizedBox(height: bigTitle ? 12 : 18),
-          ...children,
-        ],
-      ),
-    );
-
-    // การ์ดขั้นถัดไปซ้อนอยู่ด้านล่าง (ดูเป็นกองการ์ด)
-    Widget peek(double inset, double opacity) => Container(
-          height: 14,
-          margin: EdgeInsets.symmetric(horizontal: inset),
-          decoration: BoxDecoration(
-            color: UiTokens.surfaceOf(context).withValues(alpha: opacity),
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
-            boxShadow: UiTokens.shadow,
-          ),
+            NoteRow(
+              icon: Icons.notifications_none_rounded,
+              onDark: true,
+              maxLines: 3,
+              text: v.restAhead
+                  ? restNote
+                  : t.translate('พอเครื่องว่าง คุณมีเวลา $_turnTh เริ่มซัก · เราจะแจ้งเตือน', "When it's free you have $_turnEn to start · we'll notify you"),
+            ),
+          ],
+          actions: [cancel],
+          peeks: 2,
+          hintNext: true,
+          nextHint: t.translate('ถัดไป: ถึงคิว → ซัก', 'Next: your turn → wash'),
+          clothes: true,
         );
 
-    return Column(
-      children: [
-        card,
-        Transform.translate(offset: const Offset(0, -2), child: peek(20, 0.95)),
-        Transform.translate(offset: const Offset(0, -4), child: peek(40, 0.8)),
-      ],
-    ).animate(key: ValueKey(mode)).fadeIn(duration: 300.ms).slideY(begin: 0.03, end: 0, curve: Curves.easeOutCubic);
-  }
-
-  // ------------------------------------------------------------
-  // ปุ่มด้านล่าง: แสดงเฉพาะสิ่งที่ทำได้ในสถานะนั้น
-  // ------------------------------------------------------------
-  Widget _buildBottomBar(
-    AppProvider t,
-    QueueMode mode, {
-    required String? myDocId,
-    required int myPosition,
-    DateTime? restUntil,
-    DateTime? expiresAt,
-  }) {
-    final dark = UiTokens.isDark(context);
-    Widget? primary;
-    Widget? secondary;
-    var secondaryHeight = 50.0;
-
-    Widget navy({required String label, IconData? icon, VoidCallback? onPressed, bool busy = false}) => ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: UiTokens.navy,
-            foregroundColor: Colors.white,
-            disabledBackgroundColor: UiTokens.soft,
-            disabledForegroundColor: UiTokens.text3,
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFamily: AppConstants.fontFamily),
-          ),
-          onPressed: busy ? null : onPressed,
-          icon: busy
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
-              : Icon(icon ?? Icons.arrow_forward_rounded),
-          label: Text(label),
-        );
-    Widget soft(String label, VoidCallback? onPressed) => TextButton(
-          style: TextButton.styleFrom(
-            backgroundColor: dark ? Colors.white10 : UiTokens.soft,
-            foregroundColor: dark ? Colors.white : UiTokens.navy,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFamily: AppConstants.fontFamily),
-          ),
-          onPressed: onPressed,
-          child: Text(label),
-        );
-    VoidCallback? leave() => _isLeaving || myDocId == null ? null : () => _confirmLeave(t, myDocId, myPosition);
-    Widget leaveOutlined() => OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            backgroundColor: dark ? Colors.transparent : UiTokens.dangerBg,
-            foregroundColor: UiTokens.dangerText,
-            side: const BorderSide(color: UiTokens.dangerBorder, width: 1.5),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFamily: AppConstants.fontFamily),
-          ),
-          onPressed: leave(),
-          child: Text(t.translate('ยกเลิกคิว', 'Leave queue')),
-        );
-
-    switch (mode) {
+      // (7) ถึงคิว
       case QueueMode.myTurnTimed:
       case QueueMode.myTurn:
-        final until = mode == QueueMode.myTurnTimed ? expiresAt : null;
-        primary = until == null
-            ? navy(label: t.translate('เริ่มซักผ้า', 'Start washing'), icon: Icons.play_arrow_rounded, onPressed: _openWashScreen)
-            : Ticker(
-                builder: (_, now) {
-                  final left = UiTokens.mmss(until.difference(now).inSeconds);
-                  return navy(
-                    label: t.translate('เริ่มซักผ้า · เหลือ $left', 'Start washing · $left left'),
-                    icon: Icons.play_arrow_rounded,
-                    onPressed: _openWashScreen,
-                  );
-                },
-              );
-        secondary = TextButton(
-          style: TextButton.styleFrom(foregroundColor: UiTokens.dangerText),
-          onPressed: leave(),
-          child: Text(t.translate('ยกเลิกคิว', 'Leave queue')),
+        final exp = v.mode == QueueMode.myTurnTimed ? v.myExpiresAt : null;
+        final go = t.translate('ไปที่$washerName แล้วกด "เริ่มซักผ้า"', 'Go to $washerName and tap "Start washing"');
+        return _Parts(
+          tone: StepCardTone.action,
+          title: StepCardTitle(t.translate('ถึงคิวของคุณแล้ว!', "It's your turn!"), large: true, onDark: true),
+          chip: exp == null
+              ? StepChip(kind: StepChipKind.turn, label: t.translate('ถึงคิวคุณ', 'Your turn'))
+              : SecondTicker(
+                  builder: (_, n) => exp.difference(n).inSeconds < 60
+                      ? StepChip(kind: StepChipKind.hurry, label: t.translate('ใกล้หมดเวลา', 'Almost out of time'))
+                      : StepChip(kind: StepChipKind.turn, label: t.translate('ถึงคิวคุณ', 'Your turn')),
+                ),
+          children: exp == null
+              ? [NoteRow(icon: Icons.touch_app_outlined, onDark: true, text: t.translate('$go ได้เลย', go))]
+              : [
+                  Column(
+                    children: [
+                      Text(t.translate('เหลือเวลาเริ่มซัก', 'Time left to start'), style: AppText.caption.copyWith(color: AppColors.onPrimaryMuted)),
+                      CountdownText(
+                        until: exp,
+                        onDone: onTimePassed,
+                        style: AppText.display.copyWith(color: white),
+                        semanticsLabel: (d) => t.translate('เหลือเวลาเริ่มซักประมาณ ${d.inMinutes} นาที', 'About ${d.inMinutes} min left to start'),
+                      ),
+                    ],
+                  ),
+                  SecondTicker(
+                    builder: (_, n) => StepProgressBar(value: exp.difference(n).inSeconds / AppConstants.queueTurn.inSeconds, onDark: true),
+                  ),
+                  Text(
+                    t.translate('$go · ไม่เริ่มภายใน ${_at(exp)} คิวจะส่งต่อ', '$go · if not started by ${_at(exp)}, your spot passes on'),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(color: AppColors.onPrimaryMuted),
+                  ),
+                ],
+          actions: [
+            UrgentButton(
+              label: t.translate('เริ่มซักผ้า', 'Start washing'),
+              withTime: exp == null ? null : (s) => t.translate('เริ่มซักผ้า · เหลือ $s', 'Start washing · $s left'),
+              until: exp,
+              onPressed: onStartWash,
+            ),
+            cancelSmall,
+          ],
+          peeks: 1,
+          nextHint: t.translate('ถัดไป: ซัก', 'Next: wash'),
+          clothes: true,
         );
-        secondaryHeight = 40;
-        break;
-      case QueueMode.waiting:
-      case QueueMode.next:
-        primary = leaveOutlined();
-        break;
+
+      // (6) เครื่องพัก
       case QueueMode.resting:
-        if (myDocId != null) {
-          primary = leaveOutlined();
-        } else {
-          final at = restUntil != null ? _hm.format(restUntil) : '';
-          primary = navy(
-            label: t.translate('จองคิว (ซักได้ $at น.)', 'Book (from $at)'),
-            icon: Icons.group_add_rounded,
-            onPressed: _openBooking,
-            busy: _isJoining,
+        final ru = v.restUntil ?? now;
+        final progress = SecondTicker(
+          until: ru,
+          onDone: onTimePassed,
+          builder: (_, n) => StepProgressBar(value: 1 - ru.difference(n).inSeconds / AppConstants.rest.inSeconds, onDark: v.booked),
+        );
+        if (!v.booked) {
+          return _Parts(
+            tone: StepCardTone.preview,
+            title: stepChip,
+            chip: StepChip(kind: StepChipKind.rest, label: t.translate('พักเครื่อง', 'Resting')),
+            children: [
+              SecondTicker(
+                builder: (_, n) => StatSplit(
+                  leftLabel: t.translate('พักอีก', 'Rest left'),
+                  leftValue: formatMmss(ru.difference(n).inSeconds),
+                  rightLabel: t.translate('ใช้ได้อีกครั้ง', 'Available'),
+                  rightValue: _at(ru),
+                  rightSub: t.translate('ใช้งานต่อเนื่องครบ $maxTh แล้ว', 'Used for $maxEn straight'),
+                  semanticsLabel: t.translate('เครื่องพักถึง ${_at(ru)}', 'Resting until ${_at(ru)}'),
+                ),
+              ),
+              progress,
+              NoteRow(
+                icon: Icons.notifications_none_rounded,
+                text: t.translate('จองไว้ก่อนได้ พักเสร็จระบบจะเรียกคิวแรก', 'You can book now. The first in line is called after the rest'),
+              ),
+            ],
+            actions: [
+              PrimaryButton(label: t.translate('จองไว้ก่อน (ซักได้ ${_at(ru)})', 'Book (from ${_at(ru)})'), icon: Icons.add_rounded, onPressed: onBook, busy: joining),
+            ],
+            peeks: 2,
+            nextHint: step1Hint,
+            clothes: true,
           );
         }
-        break;
-      case QueueMode.free:
-        primary = navy(label: t.translate('เริ่มซักผ้าเลย', 'Start washing'), icon: Icons.play_arrow_rounded, onPressed: _openWashScreen);
-        secondary = soft(t.translate('จองไว้ก่อน (มาภายใน $_turnTh)', 'Reserve ($_turnEn)'), _isJoining ? null : _openBooking);
-        break;
-      case QueueMode.canJoin:
-        primary = navy(label: t.translate('จองคิวซักผ้า', 'Book a washer'), icon: Icons.group_add_rounded, onPressed: _openBooking, busy: _isJoining);
-        break;
-      case QueueMode.full:
-        primary = navy(label: t.translate('หาเครื่องอื่นในหอ', 'Find another machine'), icon: Icons.search_rounded, onPressed: _openBooking, busy: _isJoining);
-        break;
-      case QueueMode.unavailable:
-        primary = soft(t.translate('กลับ', 'Back'), () => Navigator.maybePop(context));
-        break;
-    }
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 10, 20, MediaQuery.of(context).padding.bottom + 14),
-      color: UiTokens.backgroundOf(context),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(width: double.infinity, height: 56, child: primary),
-          if (secondary != null) ...[
-            const SizedBox(height: 8),
-            SizedBox(width: double.infinity, height: secondaryHeight, child: secondary),
+        return _Parts(
+          tone: StepCardTone.committed,
+          title: StepCardTitle(t.translate('รอคิว', 'In queue'), onDark: true),
+          chip: StepChip(kind: StepChipKind.rest, label: t.translate('เครื่องพัก', 'Resting')),
+          children: [
+            StatSplit(
+              leftLabel: t.translate('คิวของคุณ', 'Your spot'),
+              leftValue: '${v.position}',
+              rightLabel: t.translate('ซักได้ประมาณ', 'Wash around'),
+              rightValue: _at(ru),
+              rightSub: t.translate('ใช้งานต่อเนื่องครบ $maxTh แล้ว', 'Used for $maxEn straight'),
+              onDark: true,
+            ),
+            progress,
+            NoteRow(
+              icon: Icons.notifications_none_rounded,
+              onDark: true,
+              maxLines: 3,
+              text: t.translate('คุณเป็นคิวแรก พักเสร็จเราจะแจ้งเตือน แล้วมีเวลา $_turnTh เริ่มซัก',
+                  "You're first. We'll notify you, then you have $_turnEn to start"),
+            ),
           ],
+          actions: [cancel],
+          peeks: 2,
+          hintNext: true,
+          nextHint: t.translate('ถัดไป: ถึงคิว → ซัก', 'Next: your turn → wash'),
+          clothes: true,
+        );
+    }
+  }
+}
+
+/// ส่วนประกอบของการ์ดหน้า 1 สถานะ
+class _Parts {
+  final StepCardTone tone;
+  final Widget? title;
+  final Widget? chip;
+  final List<Widget> children;
+  final List<Widget> actions;
+  final int peeks;
+  final bool hintNext;
+  final String? nextHint;
+  final bool clothes;
+  const _Parts({
+    required this.tone,
+    this.title,
+    this.chip,
+    required this.children,
+    required this.actions,
+    required this.peeks,
+    this.hintNext = false,
+    this.nextHint,
+    required this.clothes,
+  });
+}
+
+/// เนื้อหาการ์ด "หยุดชั่วคราว" (ปิดปรับปรุง / ขาดการเชื่อมต่อ / โหลดไม่สำเร็จ)
+class _PausedBody extends StatelessWidget {
+  final IconData icon;
+  final StatusTone tone;
+  final String title;
+  final String message;
+  final String? extra;
+  const _PausedBody({required this.icon, required this.tone, required this.title, required this.message, this.extra});
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.sak;
+    final c = tk.tone(tone);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(color: c.background, shape: BoxShape.circle),
+          child: Icon(icon, color: c.foreground),
+        ),
+        const SizedBox(height: AppSpace.md),
+        Semantics(header: true, child: Text(title, style: AppText.h2.copyWith(color: tk.ink))),
+        const SizedBox(height: AppSpace.xs),
+        Text(message, style: AppText.body.copyWith(color: tk.text2)),
+        if (extra != null) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(extra!, style: AppText.body.copyWith(color: tk.ink, fontWeight: FontWeight.w600)),
         ],
-      ),
+      ],
     );
   }
 }
@@ -871,42 +993,6 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           RoundIconButton(icon: Icons.help_outline_rounded, tooltip: t.translate('คิวทำงานยังไง', 'How it works'), onPressed: onHelp),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================
-// ขั้นที่ผ่านแล้ว (การ์ดเล็ก ✓ + เวลา)
-// ============================================================
-class _DoneStep extends StatelessWidget {
-  final String label;
-  final DateTime? time;
-  const _DoneStep({required this.label, required this.time});
-
-  @override
-  Widget build(BuildContext context) {
-    final at = time;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: UiTokens.surfaceOf(context),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: UiTokens.shadow,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: const BoxDecoration(color: UiTokens.accent, shape: BoxShape.circle),
-            child: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
-          ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-          if (at != null) Text('${DateFormat('HH:mm').format(at)} น.', style: TextStyle(fontSize: 14, color: UiTokens.mutedOf(context))),
         ],
       ),
     );

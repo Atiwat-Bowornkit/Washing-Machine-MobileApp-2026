@@ -28,6 +28,16 @@
 - ใหม่ `lib/dev/queue_gallery_main.dart` → `flutter run -t lib/dev/queue_gallery_main.dart`
 - ใหม่ `test/step_stack_test.dart`: 360×640 · light/dark · 4 บทบาท · ตัวอักษร 100%/130% ต้องไม่ล้น + ปุ่มสูง ≥ 44
 
+### เฟส 4–5 — หน้าคิวใช้การ์ดซ้อนตามขั้นตอนทุกสถานะ (รวมเป็น commit เดียว)
+- `queue_screen.dart` เขียนใหม่: `QueueScreen` (ต่อ Firebase) + `QueueView` (แสดงผลอย่างเดียว ใช้ใน gallery ได้)
+- การ์ดหน้า 4 บทบาท: preview ขาว (1, 2, 3, 6a) · committed กรมท่า (4, 5, 6b) · action วงเหลือง + นับถอยหลัง + ปุ่มกระพริบ (7) · paused ขอบประ (8, 9)
+- (2)/(3) แสดง "ถ้าจองตอนนี้ ได้คิวที่ N · ซักได้ HH:MM" จาก `DormBookingService.preview()` (ค่าจริงตามที่ระบบจะเลือก — D3) · บอกชื่อเครื่องถ้าระบบเลือกเครื่องอื่น
+- (8) ปุ่ม "ดูเครื่องอื่นในหอ" → หน้าหอ · ถ้าจองไว้บอก "คุณยังอยู่ในคิวที่ N"
+- (9) ปุ่ม "ลองใหม่" สร้าง stream ใหม่ · WASHER stream error ไม่ค้างที่ loading แล้ว · กำลังโหลด = โครงสำรับ (skeleton)
+- dialog ยกเลิกคิวใหม่ (ปุ่ม "อยู่ในคิวต่อ" เด่น) · ปุ่มยกเลิกในขั้นถึงคิวสูง 44 (เดิม 40)
+- gallery: `flutter run -t lib/dev/queue_gallery_main.dart` → เลือกดูได้ทุกสถานะ
+- `WashScreen` รับ `bookedAt` / `turnAt` (ส่งจากหน้าคิว)
+
 ---
 
 ## 2026-11-30 — ดีไซน์ใหม่หน้าคิว + หน้าซักผ้า (Clean & Soft)
