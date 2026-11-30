@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_tokens.dart';
+
 class AppConstants {
   // ฟอนต์เดียวทั้งแอป (ประกาศใน pubspec.yaml → flutter/fonts)
   static const String fontFamily = 'IBMPlexSansThai';
@@ -116,21 +118,29 @@ class AppConstants {
   // ค่าเซนเซอร์ใน RTDB เก่ากว่านี้ = ESP32 ไม่ได้ส่งข้อมูล
   static const int sensorStaleSeconds = 30;
 
-  // App Colors - Professional Clean Theme
-  static const Color primaryColor = Color(0xFF0891B2); // Cyan 600
-  static const Color accentColor = Color(0xFF22D3EE);  // Cyan 400
+  // App Colors — Clean & Soft (navy) · ค่าทั้งหมดอยู่ใน lib/app_tokens.dart
+  // ⚠️ primaryColor เป็นสีโหมดสว่าง ถ้าใช้เป็นตัวอักษร/ไอคอน ให้ใช้ primaryTextOf(context)
+  //    ถ้าใช้เป็นพื้นที่มีตัวอักษรขาว ให้ใช้ primaryOf(context) — โหมดมืดจะได้สีที่มองเห็น
+  static const Color primaryColor = AppColors.primary; // #101725
+  static const Color accentColor = AppColors.accent; // #204A87
+
+  /// พื้นสีหลัก (ปุ่ม/การ์ดเด่น/ที่เลือกอยู่ — บนพื้นนี้ใช้ตัวอักษรขาว)
+  static Color primaryOf(BuildContext context) => context.sak.primaryFill;
+
+  /// สีหลักสำหรับตัวอักษร/ไอคอน/เส้นขอบ/พื้นจาง (withValues)
+  static Color primaryTextOf(BuildContext context) => context.sak.primaryText;
   static const Color successColor = Color(0xFF22C55E); // Green 500
   static const Color warningColor = Color(0xFFF59E0B); // Amber 500
   static const Color errorColor = Color(0xFFEF4444);   // Red 500
   static const Color offlineColor = Color(0xFF94A3B8); // Slate 400 (Grey)
   
-  static const Color backgroundColor = Color(0xFFF8FAFC); // Slate 50
+  static const Color backgroundColor = AppColors.background; // #F5F7FA
   static const Color surfaceColor = Colors.white;
   static const Color darkBackgroundColor = Color(0xFF0F172A); // Slate 900
   static const Color darkSurfaceColor = Color(0xFF1E293B);    // Slate 800
 
   // Splash / หน้า Loading (ต้องตรงกับ android/app/src/main/res/values*/colors.xml)
-  static const Color splashLight = Color(0xFFEEF8FB);
+  static const Color splashLight = AppColors.background;
   static const Color splashDark = Color(0xFF0F172A);
 
   // Neutrals
@@ -141,8 +151,8 @@ class AppConstants {
   // Standard Spacing
   static const double padding = 20.0;
   static const double borderRadius = 20.0;
-  static const double cardRadius = 14.0;
-  static const double buttonRadius = 12.0;
+  static const double cardRadius = AppRadius.card; // 20
+  static const double buttonRadius = AppRadius.button; // 14
 
   static Color borderOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? borderDark : borderLight;

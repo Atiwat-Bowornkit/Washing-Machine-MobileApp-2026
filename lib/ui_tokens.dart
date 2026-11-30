@@ -2,47 +2,47 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'constants.dart';
+import 'app_tokens.dart';
 
 /// สี / เงา / ชิ้นส่วนของดีไซน์ "Clean & Soft" (หน้าคิว · หน้ากำลังซัก)
 class UiTokens {
   UiTokens._();
 
-  static const Color navy = Color(0xFF101725); // การ์ดหลัก · ปุ่มหลัก
-  static const Color accent = Color(0xFF204A87); // ไอคอน · ลิงก์ · ขั้นที่ผ่านแล้ว
-  static const Color soft = Color(0xFFE9EEF6); // พื้นไอคอน · ปุ่มรอง
-  static const Color onNavyMuted = Color(0xFFC9D5E8); // ตัวอักษรรองบนการ์ดกรมท่า
-  static const Color onNavyTrack = Color(0x1FFFFFFF); // ราง progress บนการ์ดกรมท่า
-  static const Color onNavyFill = Color(0xFF9DB7E0); // แถบ progress บนการ์ดกรมท่า
-  static const Color background = Color(0xFFF5F7FA);
-  static const Color text2 = Color(0xFF475569);
-  static const Color text3 = Color(0xFF64748B);
-  static const Color divider = Color(0xFFE8EDF3);
-  static const Color ring = Color(0xFFCBD5E1);
+  // ค่ามาจาก app_tokens.dart (แก้สีที่คอนทราสต์ไม่ผ่าน WCAG AA แล้ว · ดูภาคผนวก A ในแผน)
+  static const Color navy = AppColors.primary; // การ์ดหลัก · ปุ่มหลัก
+  static const Color accent = AppColors.accent; // ไอคอน · ลิงก์ · ขั้นที่ผ่านแล้ว
+  static const Color soft = AppColors.soft; // พื้นไอคอน · ปุ่มรอง
+  static const Color onNavyMuted = AppColors.onPrimaryMuted; // ตัวอักษรรองบนการ์ดกรมท่า
+  static const Color onNavyTrack = AppColors.onPrimaryTrack; // ราง progress บนการ์ดกรมท่า
+  static const Color onNavyFill = AppColors.onPrimaryFill; // แถบ progress บนการ์ดกรมท่า
+  static const Color background = AppColors.background;
+  static const Color text2 = AppColors.text2;
+  static const Color text3 = AppColors.text3; // บนพื้นขาวเท่านั้น
+  static const Color divider = AppColors.divider;
+  static const Color ring = AppColors.ring;
 
-  // สถานะ
-  static const Color turnYellow = Color(0xFFF2C94C); // ขอบการ์ด "ถึงคิว"
-  static const Color turnChipBg = Color(0xFFFBEFC5);
-  static const Color turnChipText = Color(0xFF8A5A00);
-  static const Color infoChipBg = Color(0xFFDCE8FA);
+  // สถานะ (ตาม Queue_UI_5_Concepts.html .c-*)
+  static const Color turnYellow = AppColors.turnRing; // ขอบการ์ด "ถึงคิว"
+  static const Color turnChipBg = Color(0xFFFEF3C7);
+  static const Color turnChipText = Color(0xFF92400E); // 6.4:1
+  static const Color infoChipBg = Color(0xFFDBEAFE);
+  static const Color infoChipText = Color(0xFF1D4ED8); // 5.5:1
   static const Color successChipBg = Color(0xFFDCFCE7);
   static const Color successText = Color(0xFF166534);
-  static const Color restChipBg = Color(0xFFEFE4DF);
-  static const Color rest = Color(0xFF8D6E63);
+  static const Color restChipBg = Color(0xFFFEF3C7); // เดิม #EFE4DF/#8D6E63 = 3.7:1 ไม่ผ่าน
+  static const Color rest = Color(0xFF92400E);
   static const Color greyChipBg = Color(0xFFF1F5F9);
-  static const Color dangerText = Color(0xFFB42318);
-  static const Color dangerBorder = Color(0xFFF5C2C0);
+  static const Color dangerText = AppColors.danger;
+  static const Color dangerBorder = AppColors.dangerBorder;
   static const Color dangerBg = Color(0xFFFEF6F6);
 
-  static const List<BoxShadow> shadow = [
-    BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
-    BoxShadow(color: Color(0x0F0F172A), blurRadius: 24, offset: Offset(0, 8)),
-  ];
+  static const List<BoxShadow> shadow = AppShadow.card;
 
   static bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
-  static Color backgroundOf(BuildContext c) => isDark(c) ? AppConstants.darkBackgroundColor : background;
+  static Color backgroundOf(BuildContext c) => c.sak.background;
   static Color surfaceOf(BuildContext c) => Theme.of(c).cardColor;
-  static Color mutedOf(BuildContext c) => isDark(c) ? const Color(0xFF94A3B8) : text3;
+  /// ตัวอักษรรอง — ใช้ text2 (#475569) เพราะ text3 บนพื้น #F5F7FA ได้แค่ 4.4:1
+  static Color mutedOf(BuildContext c) => isDark(c) ? AppColors.darkText3 : text2;
 
   /// "07:32"
   static String mmss(int seconds) {

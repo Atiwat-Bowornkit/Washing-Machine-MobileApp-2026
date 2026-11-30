@@ -176,7 +176,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: AppConstants.primaryColor, width: 3),
+                        border: Border.all(color: AppConstants.primaryTextOf(context), width: 3),
                       ),
                       child: CircleAvatar(
                         radius: 60,
@@ -198,8 +198,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         onTap: _pickImage,
                         child: Container(
                           padding: const EdgeInsets.all(8),
-                          decoration: const BoxDecoration(
-                            color: AppConstants.primaryColor,
+                          decoration: BoxDecoration(
+                            color: AppConstants.primaryOf(context),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
@@ -241,7 +241,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 height: 55,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppConstants.primaryColor,
+                    backgroundColor: AppConstants.primaryOf(context),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                   ),
                   onPressed: _isLoading ? null : _updateProfile,
@@ -273,7 +273,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         labelText: label,
         hintText: hintText,
         labelStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: Theme.of(context).hintColor),
-        prefixIcon: Icon(icon, color: AppConstants.primaryColor),
+        prefixIcon: Icon(icon, color: AppConstants.primaryTextOf(context)),
         filled: true,
         fillColor: Theme.of(context).cardColor,
         border: OutlineInputBorder(
@@ -286,7 +286,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15), 
-          borderSide: const BorderSide(color: AppConstants.primaryColor, width: 2)
+          borderSide: BorderSide(color: AppConstants.primaryTextOf(context), width: 2)
         ),
       ),
     );

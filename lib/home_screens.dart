@@ -75,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _onRefresh,
-          color: AppConstants.primaryColor,
+          color: AppConstants.primaryTextOf(context),
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
@@ -175,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     }
                   }
 
-                  final cardColor = isOffline ? AppConstants.offlineColor : AppConstants.primaryColor;
+                  final cardColor = isOffline ? AppConstants.offlineColor : AppConstants.primaryOf(context);
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -353,9 +353,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 return CircleAvatar(
                   radius: 22,
-                  backgroundColor: AppConstants.primaryColor.withValues(alpha: 0.12),
+                  backgroundColor: AppConstants.primaryTextOf(context).withValues(alpha: 0.12),
                   backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
-                  child: imageUrl == null ? const Icon(Icons.person_outline_rounded, color: AppConstants.primaryColor) : null,
+                  child: imageUrl == null ? Icon(Icons.person_outline_rounded, color: AppConstants.primaryTextOf(context)) : null,
                 );
               },
             ),
@@ -512,7 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
           PressableScale(
             pressedScale: 0.92,
             child: Material(
-              color: AppConstants.primaryColor,
+              color: AppConstants.primaryOf(context),
               borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
               child: InkWell(
                 onTap: () => Navigator.push(context, smoothRoute(const TopupScreen())),
@@ -557,7 +557,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Navigator.push(context, smoothRoute(AllDormitoriesScreen(currentPosition: _currentPosition)));
               },
               style: TextButton.styleFrom(
-                foregroundColor: AppConstants.primaryColor,
+                foregroundColor: AppConstants.primaryTextOf(context),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 textStyle: const TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 14, fontWeight: FontWeight.w600),
               ),
@@ -688,7 +688,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       const SizedBox(height: 6),
                                       Text(
                                         distanceText,
-                                        style: const TextStyle(color: AppConstants.primaryColor, fontSize: 12.5, fontWeight: FontWeight.w600),
+                                        style: TextStyle(color: AppConstants.primaryTextOf(context), fontSize: 12.5, fontWeight: FontWeight.w600),
                                       ),
                                     ],
                                   ],

@@ -227,7 +227,7 @@ class _DormBookingSheetState extends State<_DormBookingSheet> {
                 else if (plan.remaining == 0)
                   _InfoBox(
                     icon: Icons.check_circle_outline_rounded,
-                    color: AppConstants.primaryColor,
+                    color: AppConstants.primaryTextOf(context),
                     text: bookingErrorText(t, 'limit_reached', limit: plan.limit),
                   )
                 else if (plan.slots.isEmpty)
@@ -300,7 +300,7 @@ class _SlotTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = slot.startNow ? AppConstants.successColor : AppConstants.primaryColor;
+    final color = slot.startNow ? AppConstants.successColor : AppConstants.primaryTextOf(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -453,11 +453,11 @@ class DormBookingCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             gradient: LinearGradient(
-              colors: [AppConstants.primaryColor.withValues(alpha: 0.14), AppConstants.primaryColor.withValues(alpha: 0.04)],
+              colors: [AppConstants.primaryTextOf(context).withValues(alpha: 0.14), AppConstants.primaryTextOf(context).withValues(alpha: 0.04)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            border: Border.all(color: AppConstants.primaryColor.withValues(alpha: 0.22)),
+            border: Border.all(color: AppConstants.primaryTextOf(context).withValues(alpha: 0.22)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,7 +467,7 @@ class DormBookingCard extends StatelessWidget {
                   Container(
                     width: 40,
                     height: 40,
-                    decoration: BoxDecoration(color: AppConstants.primaryColor, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: AppConstants.primaryOf(context), borderRadius: BorderRadius.circular(12)),
                     child: const Icon(Icons.event_available_rounded, color: Colors.white, size: 22),
                   ),
                   const SizedBox(width: 12),
@@ -484,8 +484,8 @@ class DormBookingCard extends StatelessWidget {
                         if (earliestText != null && !reachedLimit)
                           Text(
                             earliestText,
-                            style: const TextStyle(
-                                color: AppConstants.primaryColor, fontSize: 12.5, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                                color: AppConstants.primaryTextOf(context), fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                       ],
                     ),
@@ -494,12 +494,12 @@ class DormBookingCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppConstants.primaryColor.withValues(alpha: 0.12),
+                        color: AppConstants.primaryTextOf(context).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         t.translate('จองแล้ว $mine/$limit', 'Booked $mine/$limit'),
-                        style: const TextStyle(color: AppConstants.primaryColor, fontWeight: FontWeight.w600, fontSize: 12),
+                        style: TextStyle(color: AppConstants.primaryTextOf(context), fontWeight: FontWeight.w600, fontSize: 12),
                       ),
                     ),
                 ],
@@ -748,7 +748,7 @@ class _MyQueueTile extends StatelessWidget {
       final until = DateFormat('HH:mm').format(item.restingUntil!);
       subtitle = t.translate('คิวแรก · เครื่องพักถึง $until น.', 'First · machine resting until $until');
     } else {
-      color = AppConstants.primaryColor;
+      color = AppConstants.primaryTextOf(context);
       icon = Icons.hourglass_top_rounded;
       subtitle = t.translate('คิวที่ ${item.position} · ซักได้ประมาณ $at น.${item.restBefore ? ' ☕' : ''}',
           'Spot #${item.position} · ~$at${item.restBefore ? ' ☕' : ''}');

@@ -179,7 +179,7 @@ class _MapScreenState extends State<MapScreen> {
                       width: double.infinity,
                       child: imageUrl.isNotEmpty
                           ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover)
-                          : Container(color: AppConstants.primaryColor.withValues(alpha: 0.1), child: const Icon(Icons.domain, size: 50, color: Colors.grey)),
+                          : Container(color: AppConstants.primaryTextOf(context).withValues(alpha: 0.1), child: const Icon(Icons.domain, size: 50, color: Colors.grey)),
                     ),
                   ),
                 ),
@@ -206,7 +206,7 @@ class _MapScreenState extends State<MapScreen> {
                   if (distanceText.isNotEmpty)
                     Row(
                       children: [
-                        const Icon(Icons.location_on_rounded, size: 16, color: AppConstants.primaryColor),
+                        Icon(Icons.location_on_rounded, size: 16, color: AppConstants.primaryTextOf(context)),
                         const SizedBox(width: 4),
                         Text(distanceText, style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
                       ],
@@ -217,7 +217,7 @@ class _MapScreenState extends State<MapScreen> {
                     height: 55,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppConstants.primaryColor,
+                        backgroundColor: AppConstants.primaryOf(context),
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         elevation: 0,

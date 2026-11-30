@@ -124,7 +124,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                           animation: _ripple,
                           builder: (_, _) => CustomPaint(
                             size: const Size(260, 260),
-                            painter: _RipplePainter(_ripple.value, AppConstants.primaryColor, isDark),
+                            painter: _RipplePainter(_ripple.value, AppConstants.primaryTextOf(context), isDark),
                           ),
                         ),
                         Container(
@@ -134,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: AppConstants.primaryColor.withValues(alpha: isDark ? 0.35 : 0.22),
+                                color: AppConstants.primaryTextOf(context).withValues(alpha: isDark ? 0.35 : 0.22),
                                 blurRadius: 32,
                                 offset: const Offset(0, 12),
                               ),

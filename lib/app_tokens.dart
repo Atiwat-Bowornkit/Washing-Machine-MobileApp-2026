@@ -1,0 +1,274 @@
+import 'package:flutter/material.dart';
+
+/// Design tokens กลาง "Clean & Soft" — ดู Docs/Queue/Queue_UI_Plan_Stepper.md ข้อ 5
+///
+/// - ค่าคงที่ (AppColors / AppText / AppSpace / AppRadius / AppShadow) ใช้ได้ทุกที่
+/// - ค่าที่ต่างกันระหว่าง light/dark ให้อ่านผ่าน `context.sak` (ThemeExtension ใน main.dart)
+/// - คอนทราสต์ตรวจตาม WCAG AA แล้ว (ภาคผนวก A ในแผน) — text3 ใช้บนพื้นขาว (surface) เท่านั้น
+class AppColors {
+  AppColors._();
+
+  // ---- แบรนด์ ----
+  static const Color primary = Color(0xFF101725); // ปุ่มหลัก · การ์ดเด่น · เมนูที่เลือก
+  static const Color accent = Color(0xFF204A87); // ลิงก์ · ไอคอน · progress บนพื้นขาว
+  static const Color soft = Color(0xFFE9EEF6); // ปุ่มรอง · พื้นไอคอน · กล่องแจ้ง
+
+  // ---- บนการ์ด primary ----
+  static const Color onPrimary = Color(0xFFFFFFFF);
+  static const Color onPrimaryMuted = Color(0xFFC9D5E8);
+  static const Color onPrimaryTrack = Color(0x24FFFFFF); // ราง progress (ขาว 14%)
+  static const Color onPrimaryFill = Color(0xFF9DB7E0); // แถบ progress
+
+  // ---- พื้น/ตัวอักษร (light) ----
+  static const Color ink = Color(0xFF0F172A);
+  static const Color text2 = Color(0xFF475569);
+  static const Color text3 = Color(0xFF64748B); // บนพื้นขาวเท่านั้น
+  static const Color background = Color(0xFFF5F7FA);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color divider = Color(0xFFE8EDF3);
+  static const Color ring = Color(0xFFCBD5E1);
+  static const Color turnRing = Color(0xFFFCD34D); // วงการ์ด "ถึงคิว" (ตกแต่ง คู่กับหัวข้อ + ชิป)
+
+  // ---- dark ----
+  static const Color darkBackground = Color(0xFF0F172A);
+  static const Color darkSurface = Color(0xFF1E293B);
+  static const Color darkPrimaryCard = Color(0xFF1A2740); // การ์ด primary บนพื้นมืด (+ ขอบ darkBorder)
+  static const Color darkBorder = Color(0xFF334155);
+  static const Color darkAccent = Color(0xFF9DB7E0);
+  static const Color darkInk = Color(0xFFF1F5F9);
+  static const Color darkText2 = Color(0xFFCBD5E1);
+  static const Color darkText3 = Color(0xFF94A3B8);
+
+  // ---- อันตราย ----
+  static const Color danger = Color(0xFFB91C1C);
+  static const Color dangerBorder = Color(0xFFFECACA);
+}
+
+/// โทนของชิปสถานะ — ใช้คู่กับไอคอน + ข้อความเสมอ (ไม่สื่อด้วยสีอย่างเดียว)
+enum StatusTone { free, washing, warn, maint, offline, step }
+
+class ToneColors {
+  final Color background;
+  final Color foreground;
+  const ToneColors(this.background, this.foreground);
+}
+
+/// ขนาดตัวอักษร (ฟอนต์มาจาก ThemeData.fontFamily)
+class AppText {
+  AppText._();
+  static const List<FontFeature> tabular = [FontFeature.tabularFigures()];
+
+  /// เฉพาะเลขคิว / นับถอยหลัง
+  static const TextStyle display = TextStyle(fontSize: 64, fontWeight: FontWeight.w700, height: 1.0, letterSpacing: -1.2, fontFeatures: tabular);
+  static const TextStyle h1 = TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.2);
+  static const TextStyle h2 = TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.3);
+  static const TextStyle title = TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.4);
+  static const TextStyle body = TextStyle(fontSize: 15, fontWeight: FontWeight.w400, height: 1.5);
+  static const TextStyle caption = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.5);
+  static const TextStyle small = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, height: 1.4);
+}
+
+class AppSpace {
+  AppSpace._();
+  static const double xs = 4, sm = 8, md = 12, lg = 16, xl = 20, xxl = 24, xxxl = 32;
+
+  /// ขอบซ้ายขวาของหน้าจอ (จอแคบกว่า 360 ใช้ 16)
+  static double gutterOf(BuildContext context) => MediaQuery.sizeOf(context).width < 360 ? 16 : 20;
+}
+
+class AppRadius {
+  AppRadius._();
+  static const double button = 14, tab = 16, card = 20, chip = 999;
+}
+
+class AppShadow {
+  AppShadow._();
+  static const List<BoxShadow> card = [
+    BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0F0F172A), blurRadius: 24, offset: Offset(0, 8)),
+  ];
+
+  /// dark mode ไม่ใช้เงา (มองไม่เห็น) — ใช้ขอบแทน
+  static List<BoxShadow> cardOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? const [] : card;
+}
+
+/// ระยะเวลาแอนิเมชัน — คืน Duration.zero เมื่อเปิด "ลดการเคลื่อนไหว" ในเครื่อง
+class AppMotion {
+  final bool reduce;
+  const AppMotion._(this.reduce);
+
+  static AppMotion of(BuildContext context) => AppMotion._(MediaQuery.disableAnimationsOf(context));
+
+  static const Curve curve = Curves.easeOutCubic;
+  Duration get short => reduce ? Duration.zero : const Duration(milliseconds: 200);
+  Duration get medium => reduce ? Duration.zero : const Duration(milliseconds: 320);
+  Duration get pulse => const Duration(milliseconds: 1600);
+}
+
+/// ค่าที่ต่างกันระหว่าง light/dark — ลงทะเบียนใน `_buildTheme` (main.dart)
+@immutable
+class SakTokens extends ThemeExtension<SakTokens> {
+  final Color primaryFill; // พื้นปุ่มหลัก/การ์ดเด่นที่มีตัวอักษรขาว
+  final Color primaryText; // ไอคอน/ลิงก์/ตัวเลขเน้น บนพื้นปกติ
+  final Color heroCard; // การ์ด primary
+  final Color? heroBorder;
+  final Color soft;
+  final Color onSoft;
+  final Color background;
+  final Color surface;
+  final Color ink;
+  final Color text2;
+  final Color text3; // บน surface เท่านั้น
+  final Color divider;
+  final Color ring;
+  final bool isDark;
+
+  const SakTokens({
+    required this.primaryFill,
+    required this.primaryText,
+    required this.heroCard,
+    required this.heroBorder,
+    required this.soft,
+    required this.onSoft,
+    required this.background,
+    required this.surface,
+    required this.ink,
+    required this.text2,
+    required this.text3,
+    required this.divider,
+    required this.ring,
+    required this.isDark,
+  });
+
+  static const SakTokens light = SakTokens(
+    primaryFill: AppColors.primary,
+    primaryText: AppColors.accent,
+    heroCard: AppColors.primary,
+    heroBorder: null,
+    soft: AppColors.soft,
+    onSoft: AppColors.primary,
+    background: AppColors.background,
+    surface: AppColors.surface,
+    ink: AppColors.ink,
+    text2: AppColors.text2,
+    text3: AppColors.text3,
+    divider: AppColors.divider,
+    ring: AppColors.ring,
+    isDark: false,
+  );
+
+  static const SakTokens dark = SakTokens(
+    primaryFill: AppColors.accent,
+    primaryText: AppColors.darkAccent,
+    heroCard: AppColors.darkPrimaryCard,
+    heroBorder: AppColors.darkBorder,
+    soft: Color(0x14FFFFFF),
+    onSoft: AppColors.darkInk,
+    background: AppColors.darkBackground,
+    surface: AppColors.darkSurface,
+    ink: AppColors.darkInk,
+    text2: AppColors.darkText2,
+    text3: AppColors.darkText3,
+    divider: AppColors.darkBorder,
+    ring: Color(0x3DFFFFFF),
+    isDark: true,
+  );
+
+  static SakTokens of(Brightness b) => b == Brightness.dark ? dark : light;
+
+  /// สีชิปสถานะ (ค่าตาม Queue_UI_5_Concepts.html `.c-*`)
+  ToneColors tone(StatusTone t) {
+    if (isDark) {
+      switch (t) {
+        case StatusTone.free:
+          return const ToneColors(Color(0xFF14532D), Color(0xFFBBF7D0));
+        case StatusTone.washing:
+          return const ToneColors(Color(0xFF1E3A8A), Color(0xFFBFDBFE));
+        case StatusTone.warn:
+          return const ToneColors(Color(0xFF78350F), Color(0xFFFDE68A));
+        case StatusTone.maint:
+          return const ToneColors(Color(0xFF334155), Color(0xFFCBD5E1));
+        case StatusTone.offline:
+          return const ToneColors(Color(0xFF7F1D1D), Color(0xFFFECACA));
+        case StatusTone.step:
+          return const ToneColors(Color(0x14FFFFFF), AppColors.darkAccent);
+      }
+    }
+    switch (t) {
+      case StatusTone.free:
+        return const ToneColors(Color(0xFFDCFCE7), Color(0xFF166534));
+      case StatusTone.washing:
+        return const ToneColors(Color(0xFFDBEAFE), Color(0xFF1D4ED8));
+      case StatusTone.warn:
+        return const ToneColors(Color(0xFFFEF3C7), Color(0xFF92400E));
+      case StatusTone.maint:
+        return const ToneColors(Color(0xFFF1F5F9), Color(0xFF475569));
+      case StatusTone.offline:
+        return const ToneColors(Color(0xFFFEE2E2), Color(0xFFB91C1C));
+      case StatusTone.step:
+        return const ToneColors(AppColors.soft, AppColors.accent);
+    }
+  }
+
+  @override
+  SakTokens copyWith({
+    Color? primaryFill,
+    Color? primaryText,
+    Color? heroCard,
+    Color? heroBorder,
+    Color? soft,
+    Color? onSoft,
+    Color? background,
+    Color? surface,
+    Color? ink,
+    Color? text2,
+    Color? text3,
+    Color? divider,
+    Color? ring,
+    bool? isDark,
+  }) =>
+      SakTokens(
+        primaryFill: primaryFill ?? this.primaryFill,
+        primaryText: primaryText ?? this.primaryText,
+        heroCard: heroCard ?? this.heroCard,
+        heroBorder: heroBorder ?? this.heroBorder,
+        soft: soft ?? this.soft,
+        onSoft: onSoft ?? this.onSoft,
+        background: background ?? this.background,
+        surface: surface ?? this.surface,
+        ink: ink ?? this.ink,
+        text2: text2 ?? this.text2,
+        text3: text3 ?? this.text3,
+        divider: divider ?? this.divider,
+        ring: ring ?? this.ring,
+        isDark: isDark ?? this.isDark,
+      );
+
+  @override
+  SakTokens lerp(ThemeExtension<SakTokens>? other, double t) {
+    if (other is! SakTokens) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return SakTokens(
+      primaryFill: c(primaryFill, other.primaryFill),
+      primaryText: c(primaryText, other.primaryText),
+      heroCard: c(heroCard, other.heroCard),
+      heroBorder: Color.lerp(heroBorder, other.heroBorder, t),
+      soft: c(soft, other.soft),
+      onSoft: c(onSoft, other.onSoft),
+      background: c(background, other.background),
+      surface: c(surface, other.surface),
+      ink: c(ink, other.ink),
+      text2: c(text2, other.text2),
+      text3: c(text3, other.text3),
+      divider: c(divider, other.divider),
+      ring: c(ring, other.ring),
+      isDark: t < 0.5 ? isDark : other.isDark,
+    );
+  }
+}
+
+extension SakTokensContext on BuildContext {
+  /// token ตามธีมปัจจุบัน (fallback = light ถ้ายังไม่ได้ลงทะเบียน)
+  SakTokens get sak => Theme.of(this).extension<SakTokens>() ?? SakTokens.light;
+}

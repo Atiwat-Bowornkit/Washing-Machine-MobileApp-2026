@@ -126,10 +126,10 @@ class HelpCenterScreen extends StatelessWidget {
         leading: Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: AppConstants.primaryColor.withValues(alpha: 0.1), 
+            color: AppConstants.primaryTextOf(context).withValues(alpha: 0.1), 
             borderRadius: BorderRadius.circular(12)
           ),
-          child: Icon(icon, color: AppConstants.primaryColor),
+          child: Icon(icon, color: AppConstants.primaryTextOf(context)),
         ),
         title: Text(title, 
           style: TextStyle(
@@ -138,7 +138,7 @@ class HelpCenterScreen extends StatelessWidget {
             color: isDark ? Colors.white : Colors.black87
           )
         ),
-        subtitle: Text(subtitle, style: const TextStyle(color: AppConstants.primaryColor, fontWeight: FontWeight.w500)),
+        subtitle: Text(subtitle, style: TextStyle(color: AppConstants.primaryTextOf(context), fontWeight: FontWeight.w500)),
         trailing: const Icon(Icons.open_in_new_rounded, size: 20, color: Colors.grey),
         onTap: onTap,
       ),

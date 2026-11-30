@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-11-30 — UI แบบ 4 (การ์ดซ้อนตามขั้นตอน) · เขียนโค้ดแล้ว ยังไม่ได้ทดสอบ
+
+แผน: `Docs/Queue/Queue_UI_Plan_Stepper.md` · commit แยกตามเฟส
+
+### เฟส 1 — token กลาง + navy ทั้งแอป
+- ใหม่ `lib/app_tokens.dart`: `AppColors`, `AppText` (Display 64/700 tabular), `AppSpace`, `AppRadius`, `AppShadow`, `AppMotion` (เคารพ "ลดการเคลื่อนไหว"), `SakTokens` (ThemeExtension light/dark) + `context.sak`
+- `AppConstants.primaryColor` Cyan #0891B2 → navy #101725 · `accentColor` → #204A87 · พื้นหลัง #F5F7FA · มุมการ์ด 14 → 20 · มุมปุ่ม 12 → 14
+- เพิ่ม `AppConstants.primaryOf(context)` (พื้นที่มีตัวอักษรขาว · dark #204A87) และ `primaryTextOf(context)` (ตัวอักษร/ไอคอน · light #204A87 · dark #9DB7E0) แทนที่การใช้ `primaryColor` ตรง ๆ 96 จุดใน 20 ไฟล์ (เหลือหมุดบนแผนที่ 1 จุด)
+- `_buildTheme`: colorScheme primary light #101725 / dark #9DB7E0, ปุ่ม ElevatedButton dark #204A87 + ตัวอักษรขาว, ลงทะเบียน `SakTokens`
+- Splash Android `splash_background` #EEF8FB → #F5F7FA
+- `ui_tokens.dart` อ่านค่าจาก token กลาง + แก้สีที่ไม่ผ่าน AA (ชิปพักเครื่อง 3.7:1, ตัวอักษรรองบนพื้นเทา 4.4:1)
+
+---
+
 ## 2026-11-30 — ดีไซน์ใหม่หน้าคิว + หน้าซักผ้า (Clean & Soft)
 
 ### แอป (UI อย่างเดียว ไม่กระทบข้อมูล)

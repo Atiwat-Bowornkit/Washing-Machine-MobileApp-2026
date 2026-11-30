@@ -140,16 +140,16 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: AppConstants.primaryColor.withValues(alpha: 0.1),
+                    color: AppConstants.primaryTextOf(context).withValues(alpha: 0.1),
                     blurRadius: 30,
                     spreadRadius: 10,
                   )
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.keyboard_alt_outlined,
                 size: 80,
-                color: AppConstants.primaryColor,
+                color: AppConstants.primaryTextOf(context),
               ),
             ),
             const SizedBox(height: 40),
@@ -188,7 +188,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
-                  borderSide: const BorderSide(color: AppConstants.primaryColor, width: 2),
+                  borderSide: BorderSide(color: AppConstants.primaryTextOf(context), width: 2),
                 ),
               ),
             ),
@@ -198,7 +198,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
               height: 55,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppConstants.primaryColor,
+                  backgroundColor: AppConstants.primaryOf(context),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                   elevation: 0,
                 ),

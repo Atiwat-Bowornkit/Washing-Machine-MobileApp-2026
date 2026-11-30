@@ -451,7 +451,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   curve: Curves.easeOutCubic,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: _filter == value ? AppConstants.primaryColor : Colors.transparent,
+                    color: _filter == value ? AppConstants.primaryOf(context) : Colors.transparent,
                     borderRadius: BorderRadius.circular(9),
                   ),
                   alignment: Alignment.center,
@@ -569,7 +569,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _buildHistoryTile(_HistoryEntry entry, AppProvider appProvider) {
     final isTopup = entry.isTopup;
-    final color = isTopup ? AppConstants.successColor : AppConstants.primaryColor;
+    final color = isTopup ? AppConstants.successColor : AppConstants.primaryTextOf(context);
     final title = isTopup
         ? appProvider.translate('เติมเงิน', 'Top-up')
         : appProvider.translate('ซักผ้า', 'Washing');
@@ -783,7 +783,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         const SizedBox(height: 15),
                         _buildDetailRow(appProvider.translate('รหัสอ้างอิง', 'Transaction ID'), docId.toUpperCase(), isSmall: true, context: context),
                         const Divider(height: 30),
-                        _buildDetailRow(appProvider.translate('ยอดชำระ', 'Total Amount'), '฿${data['UsageHistory_price'] ?? 0}', isBold: true, color: AppConstants.primaryColor, context: context),
+                        _buildDetailRow(appProvider.translate('ยอดชำระ', 'Total Amount'), '฿${data['UsageHistory_price'] ?? 0}', isBold: true, color: AppConstants.primaryTextOf(context), context: context),
                       ],
                     );
                   }
@@ -796,7 +796,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 height: 60,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppConstants.primaryColor,
+                    backgroundColor: AppConstants.primaryOf(context),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                     elevation: 0,
                   ),

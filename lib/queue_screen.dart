@@ -377,7 +377,7 @@ class _QueueScreenState extends State<QueueScreen> {
           label: t.translate('เครื่องกำลังซัก', 'Washing'),
           icon: Icons.autorenew_rounded,
           background: UiTokens.infoChipBg,
-          foreground: UiTokens.accent,
+          foreground: UiTokens.infoChipText,
         );
       }
       if (restUntil != null) {
@@ -1144,8 +1144,8 @@ class _HowItWorksSheet extends StatelessWidget {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: BoxDecoration(color: AppConstants.primaryColor.withValues(alpha: 0.12), shape: BoxShape.circle),
-                  child: Icon(steps[i].$1, color: AppConstants.primaryColor, size: 18),
+                  decoration: BoxDecoration(color: AppConstants.primaryTextOf(context).withValues(alpha: 0.12), shape: BoxShape.circle),
+                  child: Icon(steps[i].$1, color: AppConstants.primaryTextOf(context), size: 18),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

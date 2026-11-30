@@ -30,7 +30,7 @@ class _AppLoaderState extends State<AppLoader> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.color ?? AppConstants.primaryColor;
+    final color = widget.color ?? AppConstants.primaryTextOf(context);
     final dot = widget.size / 3.6;
     return SizedBox(
       width: widget.size,
@@ -384,7 +384,7 @@ class StateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? AppConstants.primaryColor;
+    final c = color ?? AppConstants.primaryTextOf(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),

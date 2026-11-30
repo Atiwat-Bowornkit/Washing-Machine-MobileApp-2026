@@ -120,7 +120,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   onTap: () => appProvider.setDarkMode(!appProvider.isDarkMode),
                   trailing: Switch.adaptive(
                     value: appProvider.isDarkMode,
-                    activeThumbColor: AppConstants.primaryColor,
+                    activeThumbColor: AppConstants.primaryTextOf(context),
                     onChanged: appProvider.setDarkMode,
                   ),
                 ),
@@ -172,9 +172,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           CircleAvatar(
             radius: 32,
-            backgroundColor: AppConstants.primaryColor.withValues(alpha: 0.12),
+            backgroundColor: AppConstants.primaryTextOf(context).withValues(alpha: 0.12),
             backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
-            child: imageUrl == null ? const Icon(Icons.person_outline_rounded, size: 30, color: AppConstants.primaryColor) : null,
+            child: imageUrl == null ? Icon(Icons.person_outline_rounded, size: 30, color: AppConstants.primaryTextOf(context)) : null,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -276,7 +276,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 cell(
                   appProvider.translate('ยอดเงิน', 'Balance'),
                   '฿$balance',
-                  color: AppConstants.primaryColor,
+                  color: AppConstants.primaryTextOf(context),
                   onTap: () => Navigator.push(context, smoothRoute(const TopupScreen())),
                 ),
                 divider(),

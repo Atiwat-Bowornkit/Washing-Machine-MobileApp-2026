@@ -89,7 +89,7 @@ class AppDrawer extends StatelessWidget {
                     onTap: () => appProvider.setDarkMode(!appProvider.isDarkMode),
                     trailing: Switch.adaptive(
                       value: appProvider.isDarkMode,
-                      activeThumbColor: AppConstants.primaryColor,
+                      activeThumbColor: AppConstants.primaryTextOf(context),
                       onChanged: appProvider.setDarkMode,
                     ),
                   ),
@@ -191,9 +191,9 @@ class _DrawerHeader extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 24,
-                        backgroundColor: AppConstants.primaryColor.withValues(alpha: 0.12),
+                        backgroundColor: AppConstants.primaryTextOf(context).withValues(alpha: 0.12),
                         backgroundImage: imageUrl != null ? CachedNetworkImageProvider(imageUrl) : null,
-                        child: imageUrl == null ? const Icon(Icons.person_outline_rounded, color: AppConstants.primaryColor) : null,
+                        child: imageUrl == null ? Icon(Icons.person_outline_rounded, color: AppConstants.primaryTextOf(context)) : null,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -290,12 +290,12 @@ class _DrawerItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final foreground = color ?? (selected ? AppConstants.primaryColor : Theme.of(context).textTheme.bodyLarge?.color);
+    final foreground = color ?? (selected ? AppConstants.primaryTextOf(context) : Theme.of(context).textTheme.bodyLarge?.color);
 
     return PressableScale(
       pressedScale: 0.97,
       child: Material(
-        color: selected ? AppConstants.primaryColor.withValues(alpha: 0.1) : Colors.transparent,
+        color: selected ? AppConstants.primaryTextOf(context).withValues(alpha: 0.1) : Colors.transparent,
         borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
         child: InkWell(
           onTap: () {
@@ -307,7 +307,7 @@ class _DrawerItem extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: trailing != null ? 2 : 12),
             child: Row(
               children: [
-                Icon(icon, size: 21, color: color ?? (selected ? AppConstants.primaryColor : Theme.of(context).hintColor)),
+                Icon(icon, size: 21, color: color ?? (selected ? AppConstants.primaryTextOf(context) : Theme.of(context).hintColor)),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
@@ -341,7 +341,7 @@ class LanguageToggle extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: active ? AppConstants.primaryColor : Colors.transparent,
+            color: active ? AppConstants.primaryOf(context) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(

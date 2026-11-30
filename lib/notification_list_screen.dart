@@ -50,13 +50,13 @@ class NotificationListScreen extends StatelessWidget {
     }
   }
 
-  Color _getIconColor(String type) {
+  Color _getIconColor(BuildContext context, String type) {
     switch (type) {
       case 'topup': return AppConstants.successColor;
-      case 'wash': return AppConstants.primaryColor;
-      case 'queue': return AppConstants.primaryColor;
-      case 'queue_soon': return AppConstants.primaryColor;
-      case 'wash_soon': return AppConstants.primaryColor;
+      case 'wash': return AppConstants.primaryTextOf(context);
+      case 'queue': return AppConstants.primaryTextOf(context);
+      case 'queue_soon': return AppConstants.primaryTextOf(context);
+      case 'wash_soon': return AppConstants.primaryTextOf(context);
       case 'clothes_left': return AppConstants.warningColor;
       case 'system': return AppConstants.warningColor;
       default: return AppConstants.offlineColor;
@@ -129,7 +129,7 @@ class NotificationListScreen extends StatelessWidget {
                 child: TextButton(
                   onPressed: unreadCount > 0 ? () => _markAllRead(docs) : null,
                   style: TextButton.styleFrom(
-                    foregroundColor: AppConstants.primaryColor,
+                    foregroundColor: AppConstants.primaryTextOf(context),
                     textStyle: const TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                   child: Text(appProvider.translate('อ่านทั้งหมด', 'Mark all read')),
@@ -210,7 +210,7 @@ class NotificationListScreen extends StatelessWidget {
           if (isFirst && unreadCount > 0)
             Text(
               appProvider.translate('ยังไม่อ่าน $unreadCount', '$unreadCount unread'),
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConstants.primaryColor),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConstants.primaryTextOf(context)),
             ),
         ],
       ),
@@ -221,7 +221,7 @@ class NotificationListScreen extends StatelessWidget {
     final data = doc.data() as Map<String, dynamic>;
     final type = (data['type'] ?? '').toString();
     final isUnread = data['is_unread'] == true;
-    final color = _getIconColor(type);
+    final color = _getIconColor(context, type);
     final subtitle = _clean(data['subtitle'] ?? '');
     final time = data['created_at'] != null
         ? _formatTime(data['created_at'] as Timestamp, appProvider)
@@ -247,7 +247,7 @@ class NotificationListScreen extends StatelessWidget {
           color: Theme.of(context).cardColor,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-            side: BorderSide(color: isUnread ? AppConstants.primaryColor.withValues(alpha: 0.35) : AppConstants.borderOf(context)),
+            side: BorderSide(color: isUnread ? AppConstants.primaryTextOf(context).withValues(alpha: 0.35) : AppConstants.borderOf(context)),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -307,7 +307,7 @@ class NotificationListScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(left: 8, top: 6),
                     width: isUnread ? 8 : 0,
                     height: 8,
-                    decoration: const BoxDecoration(color: AppConstants.primaryColor, shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: AppConstants.primaryOf(context), shape: BoxShape.circle),
                   ),
                 ],
               ),

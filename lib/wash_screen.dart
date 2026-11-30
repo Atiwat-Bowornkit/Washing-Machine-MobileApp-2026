@@ -692,16 +692,16 @@ class _WashScreenState extends State<WashScreen> {
             child: Text(
               '$_startCountdown',
               key: ValueKey(_startCountdown),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 64,
                 fontWeight: FontWeight.w600,
-                color: AppConstants.primaryColor,
+                color: AppConstants.primaryTextOf(context),
                 fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),
           const SizedBox(height: 20),
-          _buildProgressBar((5 - _startCountdown) / 5, AppConstants.primaryColor),
+          _buildProgressBar((5 - _startCountdown) / 5, AppConstants.primaryTextOf(context)),
           const SizedBox(height: 28),
           Text(
             appProvider.translate('กำลังเริ่มเครื่อง', 'Starting the machine'),
@@ -1038,7 +1038,7 @@ class _WashScreenState extends State<WashScreen> {
                           color: after != null && after < 0 ? AppConstants.errorColor : null,
                         ),
                         const Divider(height: 20),
-                        row(appProvider.translate('ยอดชำระ', 'Total'), '฿${widget.price}', emphasize: true, color: AppConstants.primaryColor),
+                        row(appProvider.translate('ยอดชำระ', 'Total'), '฿${widget.price}', emphasize: true, color: AppConstants.primaryTextOf(context)),
                       ],
                     );
                   },

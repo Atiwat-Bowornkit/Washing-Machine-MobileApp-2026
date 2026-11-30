@@ -156,7 +156,7 @@ class LaundrySensorScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: AppConstants.primaryColor, size: 22),
+              Icon(icon, color: AppConstants.primaryTextOf(context), size: 22),
               const SizedBox(height: 8),
               Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
               const SizedBox(height: 2),
@@ -214,7 +214,7 @@ class LaundrySensorScreen extends StatelessWidget {
         );
         break;
       case _SensorUiState.occupied:
-        color = AppConstants.primaryColor;
+        color = AppConstants.primaryTextOf(context);
         icon = Icons.dry_cleaning_rounded;
         title = appProvider.translate('พบผ้าอยู่ในเครื่อง', 'Laundry detected');
         subtitle = appProvider.translate(
@@ -359,11 +359,11 @@ class LaundrySensorScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppConstants.primaryColor.withValues(alpha: 0.1),
+                  color: AppConstants.primaryTextOf(context).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(Icons.monitor_weight_outlined,
-                    color: AppConstants.primaryColor, size: 22),
+                child: Icon(Icons.monitor_weight_outlined,
+                    color: AppConstants.primaryTextOf(context), size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -388,10 +388,10 @@ class LaundrySensorScreen extends StatelessWidget {
               ),
               Text(
                 kg != null ? AppConstants.weightLabel(kg, thai: false) : '—',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: AppConstants.primaryColor,
+                  color: AppConstants.primaryTextOf(context),
                 ),
               ),
             ],
@@ -563,7 +563,7 @@ class LaundrySensorScreen extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(e.$1, color: AppConstants.primaryColor, size: 22),
+                Icon(e.$1, color: AppConstants.primaryTextOf(context), size: 22),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

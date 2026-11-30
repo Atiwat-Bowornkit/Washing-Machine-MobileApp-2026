@@ -45,7 +45,7 @@ class CustomNavbar extends StatelessWidget {
 
   Widget _buildNavItem(BuildContext context, int index, IconData selectedIcon, IconData unselectedIcon, String label) {
     bool isSelected = selectedIndex == index;
-    Color activeColor = AppConstants.primaryColor;
+    Color activeColor = AppConstants.primaryTextOf(context);
     
     return PressableScale(
       pressedScale: 0.85,
@@ -113,7 +113,7 @@ class CustomNavbar extends StatelessWidget {
         width: 52,
         height: 44,
         decoration: BoxDecoration(
-          color: AppConstants.primaryColor,
+          color: AppConstants.primaryOf(context),
           borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
         ),
         child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 24),

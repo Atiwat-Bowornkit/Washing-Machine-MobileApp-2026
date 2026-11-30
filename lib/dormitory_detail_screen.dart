@@ -75,7 +75,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
       expandedHeight: 240.0,
       pinned: true,
       elevation: 0,
-      backgroundColor: AppConstants.primaryColor,
+      backgroundColor: AppConstants.primaryOf(context),
       leading: Padding(
         padding: const EdgeInsets.all(8.0),
         child: CircleAvatar(
@@ -106,7 +106,7 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                       imageUrl: widget.imageUrl,
                       fit: BoxFit.cover,
                     )
-                  : Container(color: AppConstants.primaryColor),
+                  : Container(color: AppConstants.primaryOf(context)),
             ),
             DecoratedBox(
               decoration: BoxDecoration(

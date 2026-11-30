@@ -226,10 +226,10 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: selected ? AppConstants.primaryColor.withValues(alpha: 0.08) : Theme.of(context).cardColor,
+                color: selected ? AppConstants.primaryTextOf(context).withValues(alpha: 0.08) : Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: selected ? AppConstants.primaryColor : AppConstants.borderOf(context),
+                  color: selected ? AppConstants.primaryTextOf(context) : AppConstants.borderOf(context),
                   width: selected ? 1.5 : 1,
                 ),
               ),
@@ -238,7 +238,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? AppConstants.primaryColor : Theme.of(context).textTheme.bodyLarge?.color,
+                  color: selected ? AppConstants.primaryTextOf(context) : Theme.of(context).textTheme.bodyLarge?.color,
                 ),
               ),
             ),
@@ -263,10 +263,10 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: AppConstants.primaryColor.withValues(alpha: 0.1),
+                color: AppConstants.primaryTextOf(context).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.local_laundry_service_outlined, color: AppConstants.primaryColor, size: 22),
+              child: Icon(Icons.local_laundry_service_outlined, color: AppConstants.primaryTextOf(context), size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(

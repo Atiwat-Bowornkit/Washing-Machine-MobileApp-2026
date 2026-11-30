@@ -214,10 +214,10 @@ class _TopupScreenState extends State<TopupScreen> {
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const SizedBox(
+                              SizedBox(
                                 width: 14,
                                 height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 1.5, color: AppConstants.primaryColor),
+                                child: CircularProgressIndicator(strokeWidth: 1.5, color: AppConstants.primaryTextOf(context)),
                               ),
                               const SizedBox(width: 10),
                               Text(
@@ -463,10 +463,10 @@ class _TopupScreenState extends State<TopupScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '฿${balance + _selectedAmount}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w600,
-                              color: AppConstants.primaryColor,
+                              color: AppConstants.primaryTextOf(context),
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -508,9 +508,9 @@ class _TopupScreenState extends State<TopupScreen> {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
-            color: isSelected ? AppConstants.primaryColor.withValues(alpha: 0.08) : Theme.of(context).cardColor,
+            color: isSelected ? AppConstants.primaryTextOf(context).withValues(alpha: 0.08) : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
-            border: Border.all(color: isSelected ? AppConstants.primaryColor : border, width: isSelected ? 1.5 : 1),
+            border: Border.all(color: isSelected ? AppConstants.primaryTextOf(context) : border, width: isSelected ? 1.5 : 1),
           ),
           alignment: Alignment.center,
           child: Text(
@@ -518,7 +518,7 @@ class _TopupScreenState extends State<TopupScreen> {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w600,
-              color: isSelected ? AppConstants.primaryColor : Theme.of(context).textTheme.bodyLarge?.color,
+              color: isSelected ? AppConstants.primaryTextOf(context) : Theme.of(context).textTheme.bodyLarge?.color,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -540,10 +540,10 @@ class _TopupScreenState extends State<TopupScreen> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            color: isCustom ? AppConstants.primaryColor.withValues(alpha: 0.08) : Colors.transparent,
+            color: isCustom ? AppConstants.primaryTextOf(context).withValues(alpha: 0.08) : Colors.transparent,
             borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
             border: Border.all(
-              color: isCustom ? AppConstants.primaryColor : AppConstants.borderOf(context),
+              color: isCustom ? AppConstants.primaryTextOf(context) : AppConstants.borderOf(context),
               width: isCustom ? 1.5 : 1,
             ),
           ),
@@ -553,7 +553,7 @@ class _TopupScreenState extends State<TopupScreen> {
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,
-              color: isCustom ? AppConstants.primaryColor : Theme.of(context).hintColor,
+              color: isCustom ? AppConstants.primaryTextOf(context) : Theme.of(context).hintColor,
             ),
           ),
         ),
@@ -599,7 +599,7 @@ class _TopupScreenState extends State<TopupScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-        border: Border.all(color: AppConstants.primaryColor, width: 1.5),
+        border: Border.all(color: AppConstants.primaryTextOf(context), width: 1.5),
       ),
       child: Row(
         children: [
@@ -625,7 +625,7 @@ class _TopupScreenState extends State<TopupScreen> {
               ],
             ),
           ),
-          const Icon(Icons.check_circle_rounded, color: AppConstants.primaryColor, size: 20),
+          Icon(Icons.check_circle_rounded, color: AppConstants.primaryTextOf(context), size: 20),
         ],
       ),
     );

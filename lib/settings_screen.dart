@@ -62,7 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onTap: () => appProvider.setNotificationsEnabled(!appProvider.notificationsEnabled),
               trailing: Switch.adaptive(
                 value: appProvider.notificationsEnabled,
-                activeThumbColor: AppConstants.primaryColor,
+                activeThumbColor: AppConstants.primaryTextOf(context),
                 onChanged: appProvider.setNotificationsEnabled,
               ),
             ),
@@ -230,7 +230,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Icon(
                                 optionIcon,
                                 size: 17,
-                                color: optionValue == value ? AppConstants.primaryColor : Theme.of(context).hintColor,
+                                color: optionValue == value ? AppConstants.primaryTextOf(context) : Theme.of(context).hintColor,
                               ),
                               const SizedBox(width: 6),
                             ],
@@ -239,7 +239,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               style: TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: optionValue == value ? FontWeight.w600 : FontWeight.w500,
-                                color: optionValue == value ? AppConstants.primaryColor : Theme.of(context).hintColor,
+                                color: optionValue == value ? AppConstants.primaryTextOf(context) : Theme.of(context).hintColor,
                               ),
                             ),
                           ],
