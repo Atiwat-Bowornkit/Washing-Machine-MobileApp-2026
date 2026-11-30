@@ -19,6 +19,9 @@ import 'queue_screen.dart';
 import 'washer_service.dart';
 import 'usage_limit.dart';
 import 'ui_tokens.dart';
+import 'app_buttons.dart';
+import 'app_tokens.dart';
+import 'step_stack.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -505,7 +508,7 @@ class _WashScreenState extends State<WashScreen> {
     final t = appProvider;
 
     return Scaffold(
-      backgroundColor: UiTokens.backgroundOf(context),
+      backgroundColor: context.sak.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -513,21 +516,31 @@ class _WashScreenState extends State<WashScreen> {
             _buildTopBar(t),
             Expanded(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
+                duration: AppMotion.of(context).medium,
                 child: _isStarting
                     ? _buildStartingOverlay(t)
                     : ListView(
                         key: ValueKey('content-$_isWashing'),
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                        padding: EdgeInsets.fromLTRB(AppSpace.gutterOf(context), 4, AppSpace.gutterOf(context), 24),
                         children: [
-                          _buildHeroCard(t).animate().fadeIn(duration: 400.ms).slideY(begin: 0.05, end: 0, curve: Curves.easeOutCubic),
+                          // ขั้นที่ 4 "ซัก" ของสำรับ (มาจากหน้าคิว = เห็นขั้นที่ผ่านแล้ว · สแกน QR ตรง = ไม่แสดงขั้น — D9)
+                          StepStack(
+                            current: 4,
+                            caption: widget.bookedAt != null ? t.translate('ขั้นที่ 4 จาก 4', 'Step 4 of 4') : null,
+                            done: [
+                              if (widget.bookedAt != null) DoneStepData(t.translate('จองคิวแล้ว', 'Booked'), _atLabel(t, widget.bookedAt!)),
+                              if (widget.turnAt != null) DoneStepData(t.translate('รอคิวเสร็จ', 'Wait complete'), _atLabel(t, widget.turnAt!)),
+                            ],
+                            contentKey: _isWashing,
+                            front: _buildHeroCard(t),
+                          ),
                           // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่
                           if (!_isWashing) ClothesInsideBanner(washerId: widget.washerId),
                           const SizedBox(height: 16),
-                          _buildTimeline(t).animate().fadeIn(duration: 300.ms, delay: 100.ms),
+                          _fadeIn(_buildTimeline(t), 100),
                           if (!_isWashing) ...[
                             const SizedBox(height: 16),
-                            _buildMachineInfo(t).animate().fadeIn(duration: 300.ms, delay: 160.ms),
+                            _fadeIn(_buildMachineInfo(t), 160),
                           ],
                         ],
                       ),
@@ -586,9 +599,20 @@ class _WashScreenState extends State<WashScreen> {
 
   String _capacityLabel() => _maxLoad == '-' ? '' : '${_maxLoad.replaceAll(RegExp(r'\.0$'), '')} กก.';
 
-  // ---------- การ์ดกรมท่า: เหลือเวลา / ใช้เวลาซัก ----------
+  String _atLabel(AppProvider t, DateTime d) {
+    final hm = DateFormat('HH:mm').format(d);
+    return t.translate('$hm น.', hm);
+  }
+
+  /// จางเข้า (ไม่เคลื่อนไหวเมื่อเปิด "ลดการเคลื่อนไหว")
+  Widget _fadeIn(Widget w, int delayMs) =>
+      AppMotion.of(context).reduce ? w : w.animate().fadeIn(duration: 300.ms, delay: delayMs.ms);
+
+  // ---------- การ์ดหน้า: เหลือเวลา (กรมท่า) / ใช้เวลาซัก (ขาว ก่อนเริ่ม) ----------
   Widget _buildHeroCard(AppProvider t) {
     final hm = DateFormat('HH:mm');
+    final tk = context.sak;
+    final onDark = _isWashing;
     double progress = _isWashing && _totalSeconds > 0 ? (1 - (_remainingSeconds / _totalSeconds)) : 0.0;
     progress = progress.clamp(0.0, 1.0);
     final dormName = _dormName.isNotEmpty ? _dormName : widget.location;
@@ -597,87 +621,48 @@ class _WashScreenState extends State<WashScreen> {
       if (_capacityLabel().isNotEmpty) _capacityLabel(),
       if (dormName.isNotEmpty) dormName,
     ].join(' · ');
-    const muted = TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: UiTokens.onNavyMuted);
+    final muted = AppText.small.copyWith(color: onDark ? AppColors.onPrimaryMuted : tk.text3);
+    final big = _isWashing ? _formatTime(_remainingSeconds) : _formatTime(_totalSeconds);
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: UiTokens.navy, borderRadius: BorderRadius.circular(24)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    return StepCard(
+      tone: _isWashing ? StepCardTone.committed : StepCardTone.preview,
+      title: StepCardTitle(_isWashing ? t.translate('เหลือเวลา', 'Remaining') : t.translate('ใช้เวลาซัก', 'Wash time'), onDark: onDark),
+      chip: _isWashing
+          ? StepChip(kind: StepChipKind.washing, label: t.translate('กำลังซัก', 'Washing'))
+          : StepChip(kind: StepChipKind.free, label: t.translate('พร้อมใช้งาน', 'Ready')),
+      gap: 12,
+      children: [
+        Semantics(
+          label: _isWashing ? t.translate('เหลือเวลาซัก $big', '$big remaining') : t.translate('ใช้เวลาซัก $big', 'Wash time $big'),
+          excludeSemantics: true,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(big, style: AppText.display.copyWith(color: onDark ? Colors.white : tk.ink)),
+          ),
+        ),
+        if (_isWashing) ...[
+          StepProgressBar(value: progress, onDark: true),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _isWashing ? t.translate('เหลือเวลา', 'Remaining') : t.translate('ใช้เวลาซัก', 'Wash time'),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: UiTokens.onNavyMuted),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _isWashing ? _formatTime(_remainingSeconds) : _formatTime(_totalSeconds),
-                      style: const TextStyle(
-                        fontSize: 48,
-                        fontWeight: FontWeight.w700,
-                        height: 1.05,
-                        color: Colors.white,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _HeroChip(
-                label: _isWashing ? t.translate('กำลังซัก', 'Washing') : t.translate('พร้อมใช้งาน', 'Ready'),
-                dotColor: _isWashing ? const Color(0xFF7DD3FC) : const Color(0xFF86EFAC),
-                pulse: _isWashing,
-              ),
+              Text('${t.translate('เริ่ม', 'Start')} ${hm.format(_start)}', style: muted),
+              const SizedBox(width: 8),
+              Expanded(child: Text(meta, style: muted, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 8),
+              Text(hm.format(_finish), style: muted),
             ],
           ),
-          const SizedBox(height: 14),
-          if (_isWashing) ...[
-            SoftProgressBar(value: progress),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Text('${t.translate('เริ่ม', 'Start')} ${hm.format(_start)}', style: muted),
-                const SizedBox(width: 8),
-                Expanded(child: Text(meta, style: muted, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                const SizedBox(width: 8),
-                Text(hm.format(_finish), style: muted),
-              ],
+        ] else ...[
+          Text(meta, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
+          SecondTicker(
+            builder: (_, now) => NoteRow(
+              icon: Icons.schedule_rounded,
+              text: t.translate('ถ้าเริ่มตอนนี้ เสร็จ ${hm.format(now.add(Duration(seconds: _totalSeconds)))} น.',
+                  'Start now, done ${hm.format(now.add(Duration(seconds: _totalSeconds)))}'),
             ),
-          ] else
-            Row(
-              children: [
-                Expanded(child: Text(meta, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                Ticker(
-                  builder: (_, now) => Text(
-                    t.translate('ถ้าเริ่มตอนนี้ เสร็จ ${hm.format(now.add(Duration(seconds: _totalSeconds)))}',
-                        'Start now, done ${hm.format(now.add(Duration(seconds: _totalSeconds)))}'),
-                    style: muted,
-                  ),
-                ),
-              ],
-            ),
+          ),
         ],
-      ),
-    );
-  }
-
-  void _openReport() {
-    Navigator.push(
-      context,
-      smoothRoute(
-        ReportIssueScreen(
-          washerId: widget.washerId,
-          washerName: widget.washerName,
-          dormitoryId: widget.dormitoryId,
-        ),
-      ),
+      ],
     );
   }
 
@@ -857,61 +842,24 @@ class _WashScreenState extends State<WashScreen> {
 
   // ---------- ปุ่มล่าง + ลิงก์แจ้งปัญหา ----------
   Widget _buildActionBar(AppProvider t) {
-    final dark = UiTokens.isDark(context);
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
-    const textStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
-
-    final button = _isWashing
-        ? ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              elevation: 0,
-              backgroundColor: dark ? Colors.white10 : UiTokens.soft,
-              foregroundColor: dark ? Colors.white : UiTokens.navy,
-              shape: shape,
-              textStyle: textStyle,
-            ),
-            onPressed: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const HomeScreen()), (route) => false),
-            child: Text(t.translate('กลับหน้าแรก', 'Back to Home')),
-          )
-        : ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              elevation: 0,
-              backgroundColor: UiTokens.navy,
-              foregroundColor: Colors.white,
-              shape: shape,
-              textStyle: textStyle,
-            ),
-            onPressed: () => _onStartPressed(t),
-            child: Text(t.translate('เริ่มซักผ้า · ฿${widget.price}', 'Start washing · ฿${widget.price}')),
-          );
-
-    return Container(
-      color: UiTokens.backgroundOf(context),
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PressableScale(pressedScale: 0.97, child: SizedBox(width: double.infinity, height: 52, child: button)),
-          const SizedBox(height: 6),
-          TextButton(
-            onPressed: _openReport,
-            style: TextButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 8)),
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                  text: t.translate('พบปัญหากับเครื่องนี้? ', 'Problem with this machine? '),
-                  style: TextStyle(color: dark ? const Color(0xFFCBD5E1) : UiTokens.text2, fontWeight: FontWeight.w400),
-                ),
-                TextSpan(
-                  text: t.translate('แจ้งปัญหา', 'Report it'),
-                  style: TextStyle(color: dark ? const Color(0xFF9DB7E0) : UiTokens.accent, fontWeight: FontWeight.w600),
-                ),
-              ]),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
-        ],
-      ),
+    return BottomActionBar(
+      children: [
+        _isWashing
+            ? SoftButton(
+                label: t.translate('กลับหน้าแรก', 'Back to Home'),
+                onPressed: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const HomeScreen()), (route) => false),
+              )
+            : PrimaryButton(
+                label: t.translate('เริ่มซักผ้า · ฿${widget.price}', 'Start washing · ฿${widget.price}'),
+                icon: Icons.play_arrow_rounded,
+                onPressed: () => _onStartPressed(t),
+              ),
+        InlineLinkButton(
+          prefix: t.translate('พบปัญหากับเครื่องนี้? ', 'Problem with this machine? '),
+          link: t.translate('แจ้งปัญหา', 'Report it'),
+          onPressed: _openReport,
+        ),
+      ],
     );
   }
 
@@ -1077,36 +1025,6 @@ class _WashScreenState extends State<WashScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-// ============================================================
-// ชิปสถานะบนการ์ดกรมท่า
-// ============================================================
-class _HeroChip extends StatelessWidget {
-  final String label;
-  final Color dotColor;
-  final bool pulse;
-  const _HeroChip({required this.label, required this.dotColor, this.pulse = false});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget dot = Container(width: 8, height: 8, decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle));
-    if (pulse) {
-      dot = dot.animate(onPlay: (c) => c.repeat(reverse: true)).fade(begin: 1, end: 0.35, duration: 800.ms);
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          dot,
-          const SizedBox(width: 6),
-          Text(label, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-        ],
-      ),
     );
   }
 }
