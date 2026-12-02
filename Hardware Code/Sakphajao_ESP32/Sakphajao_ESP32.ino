@@ -165,6 +165,9 @@ int   fineCount = 0, fineIdx = 0;
 float fineKg = 0, fineStdKg = 0; // น้ำหนักละเอียด (เฉลี่ย ~3 วิ) + ส่วนเบี่ยงเบน
 volatile float lastKgMed = 0;    // ค่าล่าสุดหลังกรองค่ากลาง (ใช้กับคำสั่ง noise)
 bool  clothesRaw = false, clothesStable = false;
+// คำสั่ง setup (ตั้งค่าเครื่องบนโหลดเซลล์): ระหว่างตั้งค่าหยุดตัดสินมีผ้า/ไม่มีผ้า และหยุด auto-zero
+volatile bool scaleSetupActive = false;
+int setupStep = 0;               // 0 = ไม่ได้ตั้งค่า · 1 รอถังว่าง · 2 รอของรู้น้ำหนัก · 3 รอเอาของออก
 unsigned long clothesRawChangedAt = 0;
 float cycleWaterL = 0;           // = water_flow/total_volume_L (reset ตอนเริ่มรอบ)
 unsigned long lastFlowMs = 0;
@@ -376,8 +379,8 @@ bool readRawBlocking(long &out, int n) {
   return true;
 }
 
-void tareScale() {                      // เครื่องต้องว่าง (ไม่มีผ้า/น้ำ)
-  if (!USE_LOADCELL) { Serial.println("ℹ️ Load cell disabled (USE_LOADCELL = false)"); return; }
+bool tareScale() {                      // เครื่องต้องว่าง (ไม่มีผ้า/น้ำ) · วางบนโหลดเซลล์แล้ว = ศูนย์รวมน้ำหนักตัวเครื่อง
+  if (!USE_LOADCELL) { Serial.println("ℹ️ Load cell disabled (USE_LOADCELL = false)"); return false; }
   long v;
   xSemaphoreTake(scaleMutex, portMAX_DELAY);
   bool ok = readRawBlocking(v, 15);
@@ -386,11 +389,12 @@ void tareScale() {                      // เครื่องต้องว�
     weightKg = weightSigned = 0; weightInit = false; hxCount = 0; zeroRefMs = 0;
   }
   xSemaphoreGive(scaleMutex);
-  if (!ok) { Serial.println("⚠️ HX711 not ready - tare skipped (ตรวจสาย DT=19 SCK=18)"); return; }
+  if (!ok) { Serial.println("⚠️ HX711 not ready - tare skipped (ตรวจสาย DT=19 SCK=18)"); return false; }
   prefs.begin("washer", false);
   prefs.putLong("hxOffset", hxOffset);
   prefs.end();
   Serial.printf("✅ Scale tared (offset=%ld)\n", hxOffset);
+  return true;
 }
 
 void calibrateScale(float kg) {         // วางของที่รู้น้ำหนักในถังซัก แล้วสั่ง cal <kg>
@@ -475,6 +479,8 @@ void zeroTrack() {
   if (millis() - zeroRefMs < ZERO_TRACK_MS) return;
   if (fabs(fineKg) >= 0.002f) {
     Serial.printf("⚖️ Auto-zero %+.0f g → 0\n", fineKg * 1000);
+    if (fabs(fineKg) > 1.0f)
+      Serial.println("   ⚠️ ค่าเปลี่ยนมาก — ถ้าเพิ่งวาง/ย้ายเครื่องซักผ้าบนโหลดเซลล์ ให้พิมพ์ setup (โหลดเซลล์อาจต่อกลับทิศ)");
     shiftZero(fineKg);
   }
   zeroRefKg = 0; zeroRefMs = millis();
@@ -522,6 +528,12 @@ void updateWeight() {                   // ไม่บล็อก — อ่�
   double mean = sum / fineCount;
   fineKg = mean;
   fineStdKg = sqrt(max(0.0, sq / fineCount - mean * mean));
+
+  // ระหว่างคำสั่ง setup: แสดงน้ำหนักอย่างเดียว ไม่ตัดสินมีผ้า/ไม่มีผ้า ไม่ auto-zero
+  if (scaleSetupActive) {
+    weightKg = weightSigned < 0.005f ? 0 : weightSigned;
+    return;
+  }
 
   // 3) ตัดสินมีผ้า/ไม่มีผ้า
   if (wetComp && millis() - wetCompSince > WET_COMP_MAX_MS) wetComp = false;
@@ -1189,12 +1201,152 @@ void heartbeat() {
 }
 
 // ============================================================
+// วัด noise 10 วิ (ถังว่าง ห้ามแตะ) → คืนเกณฑ์มีผ้าที่แนะนำ (กรัม)
+// ============================================================
+float measureNoise() {
+  Serial.println("กำลังวัด 10 วินาที... อย่าแตะเครื่อง");
+  double sum = 0, sq = 0; float mn = 1e9, mx = -1e9; int n = 0;
+  double fsum = 0, fsq = 0; int fn = 0;
+  unsigned long t0 = millis();
+  while (millis() - t0 < 10000) {
+    float k = lastKgMed * 1000;
+    sum += k; sq += (double)k * k; mn = min(mn, k); mx = max(mx, k); n++;
+    if (fineCount >= FINE_N) { float f = fineKg * 1000; fsum += f; fsq += (double)f * f; fn++; }
+    delay(100);
+  }
+  double sd = sqrt(max(0.0, sq / n - (sum / n) * (sum / n)));
+  double fsd = fn ? sqrt(max(0.0, fsq / fn - (fsum / fn) * (fsum / fn))) : sd;
+  float suggest = max(10.0, ceil(max(6 * fsd, (double)(mx - mn) / 2) / 5) * 5);
+  Serial.printf("ค่าดิบ: เฉลี่ย %+.1f g · SD %.1f g · กว้าง %.1f g | ค่าละเอียด SD %.1f g\n", sum / n, sd, mx - mn, fsd);
+  Serial.printf("👉 แนะนำ: th %.0f  (ของที่เบากว่านี้ตรวจไม่ได้)\n", suggest);
+  return suggest;
+}
+
+// ============================================================
+// คำสั่ง setup — ตั้งค่าหลังวางเครื่องซักผ้าบนโหลดเซลล์ (ทำทีละขั้นผ่าน Serial)
+//   1) ถังว่าง → tare (ศูนย์ = รวมน้ำหนักตัวเครื่อง)
+//   2) ใส่ของรู้น้ำหนัก → คาลิเบรต + ตรวจทิศสายอัตโนมัติ (factor ติดลบได้)
+//   3) เอาของออก → วัด noise แล้วตั้งเกณฑ์ "มีผ้า" ให้
+// ค่าทั้งหมดบันทึกใน flash · ระหว่างตั้งค่าไม่ตัดสินมีผ้า (ไม่ส่ง Clothes_detected / ไม่แจ้งเตือน)
+// ============================================================
+void setupPrompt() {
+  switch (setupStep) {
+    case 1:
+      Serial.println("\n🧺 ตั้งค่าเครื่องบนโหลดเซลล์ (1/3)");
+      Serial.println("   วางเครื่องซักผ้าบนโหลดเซลล์ให้ครบ 4 ขา · ถังว่าง (ไม่มีผ้า/น้ำ) · ห้ามแตะหรือพิงเครื่อง");
+      Serial.println("   พร้อมแล้วพิมพ์ ok   (ยกเลิก: cancel)");
+      break;
+    case 2:
+      Serial.println("\n🧺 (2/3) ใส่ของที่รู้น้ำหนักลงในถัง อย่างน้อย 1 kg (เช่น ขวดน้ำ 1.5 L × 4 ≈ 6 kg) แล้วปล่อยมือ");
+      Serial.println("   พิมพ์น้ำหนักเป็น kg เช่น 6");
+      Serial.println("   ไม่รู้น้ำหนัก → ใส่ของหนัก ≥ 1 kg แล้วพิมพ์ any (แก้ทิศอย่างเดียว ใช้ factor เดิม)");
+      break;
+    case 3:
+      Serial.println("\n🧺 (3/3) เอาของออกจากถังให้หมด · ห้ามแตะเครื่อง แล้วพิมพ์ ok");
+      Serial.println("   ระบบจะวัด noise 10 วินาที แล้วตั้งเกณฑ์ \"มีผ้า\" ให้");
+      break;
+  }
+}
+
+void endScaleSetup(bool done) {
+  setupStep = 0;
+  hxCount = 0; fineCount = 0; weightInit = false; zeroRefMs = 0;   // เริ่มเก็บค่าใหม่ด้วย offset/factor ใหม่
+  clothesRawChangedAt = millis();
+  scaleSetupActive = false;
+  if (!done) Serial.println("↩️ ยกเลิกการตั้งค่า (ขั้นที่ทำไปแล้วบันทึกไว้แล้ว)");
+}
+
+void startScaleSetup() {
+  if (!USE_LOADCELL) { Serial.println("Load cell: disabled (USE_LOADCELL = false)"); return; }
+  if (machineBusy) { Serial.println("❌ เครื่องกำลังซัก — รอให้จบรอบก่อนค่อย setup"); return; }
+  scaleSetupActive = true;
+  setupStep = 1;
+  setupPrompt();
+}
+
+bool readRawNow(long &v) {
+  xSemaphoreTake(scaleMutex, portMAX_DELAY);
+  bool ok = readRawBlocking(v, 15);
+  xSemaphoreGive(scaleMutex);
+  if (!ok) Serial.println("❌ อ่าน HX711 ไม่ได้ (ตรวจสาย DT=19 SCK=18)");
+  return ok;
+}
+
+void handleSetupInput(const String &in) {
+  if (in == "cancel") { endScaleSetup(false); return; }
+
+  if (setupStep == 1) {
+    if (in != "ok") { setupPrompt(); return; }
+    if (!tareScale()) { endScaleSetup(false); return; }
+    Serial.println("   ✅ ตั้งศูนย์แล้ว (รวมน้ำหนักตัวเครื่อง)");
+    setupStep = 2;
+    setupPrompt();
+    return;
+  }
+
+  if (setupStep == 2) {
+    float kg = in.toFloat();
+    if (in != "any" && kg <= 0) { Serial.println("❌ พิมพ์น้ำหนักเป็น kg เช่น 6 หรือพิมพ์ any"); return; }
+    delay(1500);                         // รอของในถังนิ่ง
+    long v;
+    if (!readRawNow(v)) return;
+    long diff = v - hxOffset;
+    if (labs(diff) < 1000) {
+      Serial.println("❌ ค่าแทบไม่เปลี่ยน — ใส่ของหนักขึ้น (≥ 1 kg) หรือตรวจสายโหลดเซลล์ แล้วพิมพ์ใหม่");
+      return;
+    }
+    if (in == "any") {
+      if ((diff > 0) != (hxFactor > 0)) {
+        hxFactor = -hxFactor;
+        Serial.println("🔄 โหลดเซลล์ต่อกลับทิศ → กลับเครื่องหมาย factor ให้แล้ว (ไม่ต้องสลับสาย)");
+      } else {
+        Serial.println("✅ ทิศโหลดเซลล์ถูกต้อง");
+      }
+      Serial.printf("   ของในถังอ่านได้ประมาณ %.2f kg (ถ้าไม่ตรง ให้ setup ใหม่ด้วยของที่รู้น้ำหนัก)\n", diff / hxFactor);
+    } else {
+      hxFactor = diff / kg;
+      Serial.printf("✅ factor = %.1f ค่าดิบ/kg%s\n", hxFactor,
+                    hxFactor < 0 ? " · โหลดเซลล์ต่อกลับทิศ ชดเชยให้แล้ว (ไม่ต้องสลับสาย)" : "");
+    }
+    prefs.begin("washer", false);
+    prefs.putFloat("hxFactor", hxFactor);
+    prefs.end();
+    hxCount = 0; fineCount = 0; weightInit = false;
+    setupStep = 3;
+    setupPrompt();
+    return;
+  }
+
+  if (setupStep == 3) {
+    if (in != "ok") { setupPrompt(); return; }
+    long v;
+    if (!readRawNow(v)) return;
+    float emptyKg = (v - hxOffset) / hxFactor;
+    if (fabs(emptyKg) > 0.2f) {
+      Serial.printf("⚠️ ถังว่างแต่อ่านได้ %+.0f g — เครื่องอาจถูกขยับระหว่างตั้งค่า → พิมพ์ setup ทำใหม่ได้\n", emptyKg * 1000);
+    }
+    delay(3500);                         // ให้ค่าละเอียด (เฉลี่ย ~3 วิ) เป็นค่าถังว่าง
+    float th = constrain(measureNoise(), 20.0f, 500.0f);
+    clothesOnKg = th / 1000.0f;
+    clothesOffKg = clothesOnKg / 2;
+    prefs.begin("washer", false);
+    prefs.putFloat("clothOnG", th);
+    prefs.end();
+    Serial.printf("\n✅ ตั้งค่าเสร็จ · factor %.1f ค่าดิบ/kg · มีผ้าเมื่อ ≥ %.0f g (บันทึกแล้ว)\n", hxFactor, th);
+    if (th > 40) Serial.println("ℹ️ เกณฑ์เกิน 40 g = ถุงเท้า 1 ข้างอาจจับไม่ได้ — ตรวจว่าเครื่องวางนิ่ง ขาไม่โยก โหลดเซลล์ทั้ง 4 ตัวรับน้ำหนัก");
+    Serial.println("👉 ทดสอบ: วางผ้า → ควรเห็น 👕 Clothes DETECTED · หลังซักรอบเปล่ารอบแรก พิมพ์ wet ภายใน 30 วิ");
+    endScaleSetup(true);
+  }
+}
+
+// ============================================================
 // Serial commands (ทดสอบ)
 // ============================================================
 void handleSerial() {
   if (Serial.available() <= 0) return;
   String cmd = Serial.readStringUntil('\n');
   cmd.trim(); cmd.toLowerCase();
+  if (setupStep) { handleSetupInput(cmd); return; }   // กำลังทำคำสั่ง setup
   if (cmd == "status") {
     Serial.printf("I: %.3f A | P: %.1f W | Flow: %.2f L/min | Cycle water: %.2f L\n",
                   currentA, powerW, flowLpm, cycleWaterL);
@@ -1202,6 +1354,8 @@ void handleSerial() {
     else Serial.println("Load cell: disabled");
     Serial.printf("Busy: %d | PostWash: %d | Queue: %d | WiFi: %d | Firebase: %d\n",
                   machineBusy, postWash, queueCount, WiFi.status() == WL_CONNECTED, Firebase.ready());
+  } else if (cmd == "setup") {
+    startScaleSetup();
   } else if (cmd == "tare") {
     tareScale();
   } else if (cmd.startsWith("cal")) {
@@ -1229,21 +1383,7 @@ void handleSerial() {
     Serial.printf("✅ น้ำค้างหลังซัก = %.0f g (บันทึกแล้ว)\n", g);
   } else if (cmd == "noise") {                   // วัด noise 10 วิ ตอนถังว่าง → แนะนำเกณฑ์
     if (!USE_LOADCELL) { Serial.println("Load cell: disabled"); return; }
-    Serial.println("กำลังวัด 10 วินาที... อย่าแตะเครื่อง");
-    double sum = 0, sq = 0; float mn = 1e9, mx = -1e9; int n = 0;
-    double fsum = 0, fsq = 0; int fn = 0;
-    unsigned long t0 = millis();
-    while (millis() - t0 < 10000) {
-      float k = lastKgMed * 1000;
-      sum += k; sq += (double)k * k; mn = min(mn, k); mx = max(mx, k); n++;
-      if (fineCount >= FINE_N) { float f = fineKg * 1000; fsum += f; fsq += (double)f * f; fn++; }
-      delay(100);
-    }
-    double sd = sqrt(max(0.0, sq / n - (sum / n) * (sum / n)));
-    double fsd = fn ? sqrt(max(0.0, fsq / fn - (fsum / fn) * (fsum / fn))) : sd;
-    float suggest = max(10.0, ceil(max(6 * fsd, (double)(mx - mn) / 2) / 5) * 5);
-    Serial.printf("ค่าดิบ: เฉลี่ย %+.1f g · SD %.1f g · กว้าง %.1f g | ค่าละเอียด SD %.1f g\n", sum / n, sd, mx - mn, fsd);
-    Serial.printf("👉 แนะนำ: th %.0f  (ของที่เบากว่านี้ตรวจไม่ได้)\n", suggest);
+    measureNoise();
   } else if (cmd == "start") {
     performStartSequence();      // ทดสอบรีเลย์เท่านั้น (ไม่เปลี่ยนสถานะใน Firestore)
   } else if (cmd == "stop") {
@@ -1253,7 +1393,7 @@ void handleSerial() {
   } else if (cmd == "r2") {
     Serial.println("Relay START (GPIO32) 1s"); pressRelay(PIN_RELAY_START, 1000);
   } else if (cmd.length()) {
-    Serial.println("Commands: status | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
+    Serial.println("Commands: status | setup | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
   }
 }
 
@@ -1306,7 +1446,7 @@ void setup() {
   Firebase.reconnectWiFi(true);
 
   lastFlowMs = millis();
-  Serial.println("Commands: status | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
+  Serial.println("Commands: status | setup | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
 }
 
 void loop() {
