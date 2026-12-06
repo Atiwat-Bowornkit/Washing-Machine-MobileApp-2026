@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-12-06 — เครื่องจริง: Hitachi SF-100HJ ฝาบน 10 กก. ⚠️
+
+- ใหม่ `tools/firestore_migration/washer_model.js` — สร้าง WASHER_BRAND "Hitachi" + WASHER_TYPE "ฝาบน 10 กก." (Capacity_kg 10) แล้วผูกกับเครื่องที่ 1 (`9RQXPbPJWmp9GGpsFQUw`) · dry-run ก่อน, `--apply` เขียนจริง · ยังไม่ได้รัน
+- ไม่แก้ Samsung / ฝาบน 14 กก. เดิม (เครื่อง "test 1" ยังใช้)
+- README ของ ESP32 ระบุรุ่นเครื่องและน้ำหนักบนโหลดเซลล์
+
+---
+
 ## 2026-12-06 — ESP32: แก้ "มีผ้า" ค้างหลังวางเครื่องบนโหลดเซลล์
 
 ### ESP32 — ต้อง upload ใหม่ · ยังไม่ได้ทดสอบกับบอร์ด

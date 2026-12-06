@@ -45,6 +45,16 @@
 
 ฟิลด์อื่นที่ไม่อยู่ใน Firebase_Structure จะถูก **รายงาน** ท้ายผลลัพธ์เท่านั้น ไม่ลบ — ตรวจดูเองว่ายังใช้อยู่หรือไม่
 
+## ตั้งยี่ห้อ/ความจุเครื่องให้ตรงเครื่องจริง (`washer_model.js`)
+
+```bash
+node washer_model.js            # dry-run: เครื่องที่ 1 (9RQXPbPJWmp9GGpsFQUw) → Hitachi · ฝาบน 10 กก.
+node washer_model.js --apply    # เขียนจริง
+node washer_model.js --washer <ID> --brand <ยี่ห้อ> --type "<ชื่อประเภท>" --capacity <kg> [--apply]
+```
+
+สร้าง WASHER_BRAND / WASHER_TYPE ใหม่ถ้ายังไม่มีชื่อนั้น (ไม่แก้ของเดิมที่เครื่องอื่นใช้อยู่) แล้วแก้เฉพาะ `Washer_Brand_ID` / `Washer_Type_ID` ของเครื่องที่ระบุ
+
 ## ย้อนกลับ
 
 ไฟล์ `backup-*.json` เก็บข้อมูลเดิมของทุกเอกสารที่ถูกแก้ (key = path ของเอกสาร) ใช้กู้คืนรายเอกสารได้
