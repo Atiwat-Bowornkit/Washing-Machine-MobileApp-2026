@@ -89,6 +89,7 @@ const unsigned long SCALE_TIMEOUT_MS = 5000;   // ไม่มีค่าที
 // เกณฑ์ "มีผ้า" ปรับได้ด้วยคำสั่ง Serial "th <กรัม>" (บันทึกใน flash) · "ไม่มีผ้า" = ครึ่งหนึ่งของเกณฑ์
 // วิธีเลือกค่า: พิมพ์ noise ตอนถังว่าง → ใช้ค่าที่แนะนำ แล้วลองวางถุงเท้าจริง
 const float CLOTHES_ON_G_DEFAULT = 30.0f;
+const float CLOTHES_MIN_G = 40.0f;          // เกณฑ์ต่ำสุดที่ setup ตั้งให้ (เครื่องวางบนโหลดเซลล์ · "ไม่มีผ้า" = 20 g)
 const int   FINE_N = 30;                    // ค่าละเอียด = เฉลี่ย 30 ค่าล่าสุด (~3 วิ) ลด noise ~5 เท่า
 const float BIG_LOAD_KG = 0.5f;             // เกินนี้ = ผ้าแน่นอน ตัดสินทันทีไม่ต้องรอนิ่ง
 const unsigned long CLOTHES_STABLE_MS = 1000;  // สถานะใหม่ต้องคงอยู่ 1 วิ (รวมกับเฉลี่ย 3 วิ)
@@ -471,6 +472,14 @@ void zeroTrack() {
       !fineStable() || fineKg >= clothesOnKg) {
     zeroRefMs = 0;
     return;
+  }
+  // ลอยช้า (load cell ยืดตัวหลังวางเครื่อง ~50 kg / อุณหภูมิ): ตามศูนย์ทีละนิดทุก 1 วิ (τ ≈ 20 วิ)
+  // เฉพาะตอนค่าอยู่ในช่วง "ไม่มีผ้า" และนิ่ง — ของที่วางลงทันทีทำให้ค่าไม่นิ่ง/เกินช่วงนี้ จึงยังถูกจับเป็นผ้าก่อน
+  // (เดิม: ลอยเร็วกว่า 10 g/30 วิ จะไม่ถูกแก้ จนเกินเกณฑ์แล้วค้างเป็น "มีผ้า" ตลอด)
+  static unsigned long lastCreepMs = 0;
+  if (millis() - lastCreepMs >= 1000) {
+    lastCreepMs = millis();
+    if (fabs(fineKg) < clothesOffKg) shiftZero(fineKg / 20.0f);
   }
   if (zeroRefMs == 0 || fabs(fineKg - zeroRefKg) > clothesOffKg) {   // ค่าขยับ → เริ่มจับเวลาใหม่
     zeroRefKg = fineKg; zeroRefMs = millis();
@@ -1326,14 +1335,16 @@ void handleSetupInput(const String &in) {
       Serial.printf("⚠️ ถังว่างแต่อ่านได้ %+.0f g — เครื่องอาจถูกขยับระหว่างตั้งค่า → พิมพ์ setup ทำใหม่ได้\n", emptyKg * 1000);
     }
     delay(3500);                         // ให้ค่าละเอียด (เฉลี่ย ~3 วิ) เป็นค่าถังว่าง
-    float th = constrain(measureNoise(), 20.0f, 500.0f);
+    // เผื่อ 1.5 เท่าของ noise (โหลดเซลล์รับเครื่องทั้งตัว ค่าแกว่ง/ลอยมากกว่าตอนวัด) · ต่ำสุด CLOTHES_MIN_G
+    float th = constrain(ceilf(measureNoise() * 1.5f / 5.0f) * 5.0f, CLOTHES_MIN_G, 500.0f);
     clothesOnKg = th / 1000.0f;
     clothesOffKg = clothesOnKg / 2;
     prefs.begin("washer", false);
     prefs.putFloat("clothOnG", th);
     prefs.end();
     Serial.printf("\n✅ ตั้งค่าเสร็จ · factor %.1f ค่าดิบ/kg · มีผ้าเมื่อ ≥ %.0f g (บันทึกแล้ว)\n", hxFactor, th);
-    if (th > 40) Serial.println("ℹ️ เกณฑ์เกิน 40 g = ถุงเท้า 1 ข้างอาจจับไม่ได้ — ตรวจว่าเครื่องวางนิ่ง ขาไม่โยก โหลดเซลล์ทั้ง 4 ตัวรับน้ำหนัก");
+    if (th > 60) Serial.println("ℹ️ เกณฑ์เกิน 60 g = ถุงเท้า 1 ข้างอาจจับไม่ได้ — ตรวจว่าเครื่องวางนิ่ง ขาไม่โยก โหลดเซลล์ทั้ง 4 ตัวรับน้ำหนัก");
+    Serial.println("   ปรับเองได้: th <กรัม> · ขึ้นมีผ้าค้างทั้งที่ถังว่าง → tare แล้ว th สูงขึ้น");
     Serial.println("👉 ทดสอบ: วางผ้า → ควรเห็น 👕 Clothes DETECTED · หลังซักรอบเปล่ารอบแรก พิมพ์ wet ภายใน 30 วิ");
     endScaleSetup(true);
   }
