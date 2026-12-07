@@ -16,7 +16,7 @@
  *   - "HX711 Arduino Library" by Bogdan Necula
  *  ค่าลับ (WiFi / service account) อยู่ใน secrets.h → คัดลอกจาก secrets.h.example
  *
- *  Serial Monitor (115200) คำสั่งทดสอบ: status | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2
+ *  Serial Monitor (115200) คำสั่งทดสอบ: status | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | mode | r1 | r2 | r3 | r4
  * ============================================================
  */
 #include <Arduino.h>
@@ -45,6 +45,8 @@ const bool RELAY_ACTIVE_HIGH = true;
 // ============================================================
 const int     PIN_RELAY_POWER = 33;
 const int     PIN_RELAY_START = 32;
+const int     PIN_RELAY_WASH  = 25;   // ปุ่ม "ปรับรอบซัก" (Hitachi SF-100HJ)
+const int     PIN_RELAY_SPIN  = 26;   // ปุ่ม "ปรับรอบปั่น"
 const int     ACS712_PIN      = 34;   // ACS712 OUT ผ่านตัวแบ่งแรงดัน (ADC1, input-only)
 const uint8_t FLOW_SENSOR_PIN = 27;   // YF-S201 สายสัญญาณ (ลดแรงดันให้ ≤ 3.3V)
 const int     HX711_DOUT_PIN  = 19;   // HX711 DT  (VCC 3V)
@@ -262,10 +264,32 @@ void pressRelay(int pin, int ms = 600) {
   relayOff(pin);
 }
 
+// ---- ตั้งโหมดซักเร็วที่สุดก่อนกดเริ่ม ----
+// หลังเปิดเครื่อง กด "ปรับรอบซัก" 3 ครั้ง + "ปรับรอบปั่น" 3 ครั้ง (ตั้งค่าบนเครื่องจริงแล้วนับครั้งให้ตรง)
+const int MODE_WASH_PRESSES   = 3;
+const int MODE_SPIN_PRESSES   = 3;
+const int MODE_PRESS_MS       = 300;   // กดค้างต่อครั้ง
+const int MODE_PRESS_GAP_MS   = 700;   // เว้นระหว่างครั้ง (ให้เครื่องรับทีละครั้ง)
+const int POWER_ON_SETTLE_MS  = 1500;  // รอหน้าจอเครื่องพร้อมหลังกด Power
+
+void pressTimes(int pin, int times, const char *name) {
+  for (int i = 1; i <= times; i++) {
+    Serial.printf(">>> [Action] %s %d/%d\n", name, i, times);
+    pressRelay(pin, MODE_PRESS_MS);
+    delay(MODE_PRESS_GAP_MS);
+  }
+}
+
+void setFastestMode() {
+  pressTimes(PIN_RELAY_WASH, MODE_WASH_PRESSES, "ปรับรอบซัก");
+  pressTimes(PIN_RELAY_SPIN, MODE_SPIN_PRESSES, "ปรับรอบปั่น");
+}
+
 void performStartSequence() {
   Serial.println(">>> [Action] Power ON");
   pressRelay(PIN_RELAY_POWER);
-  delay(1500);
+  delay(POWER_ON_SETTLE_MS);
+  setFastestMode();                    // โหมดซักเร็วที่สุด
   Serial.println(">>> [Action] Start Cycle");
   pressRelay(PIN_RELAY_START);
 }
@@ -1403,8 +1427,14 @@ void handleSerial() {
     Serial.println("Relay POWER (GPIO33) 1s"); pressRelay(PIN_RELAY_POWER, 1000);
   } else if (cmd == "r2") {
     Serial.println("Relay START (GPIO32) 1s"); pressRelay(PIN_RELAY_START, 1000);
+  } else if (cmd == "r3") {
+    Serial.println("Relay ปรับรอบซัก (GPIO25) 1 ครั้ง"); pressRelay(PIN_RELAY_WASH, MODE_PRESS_MS);
+  } else if (cmd == "r4") {
+    Serial.println("Relay ปรับรอบปั่น (GPIO26) 1 ครั้ง"); pressRelay(PIN_RELAY_SPIN, MODE_PRESS_MS);
+  } else if (cmd == "mode") {
+    setFastestMode();            // ทดสอบตั้งโหมด (เปิดเครื่องไว้ก่อน ยังไม่กดเริ่ม)
   } else if (cmd.length()) {
-    Serial.println("Commands: status | setup | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
+    Serial.println("Commands: status | setup | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | mode | r1 | r2 | r3 | r4");
   }
 }
 
@@ -1427,12 +1457,12 @@ void setup() {
   Serial.println("\n=== Sakphajao Washer ESP32 ===");
 
   // ตั้งสถานะ "ปล่อย" ก่อนเปิดขาเป็น OUTPUT กันรีเลย์กระตุกตอนบูต
-  relayOff(PIN_RELAY_POWER);
-  relayOff(PIN_RELAY_START);
-  pinMode(PIN_RELAY_POWER, OUTPUT);
-  pinMode(PIN_RELAY_START, OUTPUT);
-  relayOff(PIN_RELAY_POWER);
-  relayOff(PIN_RELAY_START);
+  const int relayPins[] = {PIN_RELAY_POWER, PIN_RELAY_START, PIN_RELAY_WASH, PIN_RELAY_SPIN};
+  for (int pin : relayPins) {
+    relayOff(pin);
+    pinMode(pin, OUTPUT);
+    relayOff(pin);
+  }
 
   analogSetPinAttenuation(ACS712_PIN, ADC_11db);                                   // Current
   pinMode(FLOW_SENSOR_PIN, INPUT);                                                 // Flow
@@ -1457,7 +1487,7 @@ void setup() {
   Firebase.reconnectWiFi(true);
 
   lastFlowMs = millis();
-  Serial.println("Commands: status | setup | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | r1 | r2");
+  Serial.println("Commands: status | setup | scale | noise | tare | cal <kg> | th <g> | wet [g] | start | stop | mode | r1 | r2 | r3 | r4");
 }
 
 void loop() {

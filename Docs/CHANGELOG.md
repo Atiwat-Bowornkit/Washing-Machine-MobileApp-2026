@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-07 — ESP32: ตั้งโหมดซักเร็วที่สุดตอนเริ่มซัก
+
+### ESP32 — ต้อง upload ใหม่ · ยังไม่ได้ทดสอบกับบอร์ด
+- รีเลย์ใหม่ 2 ตัว: GPIO25 = ปุ่มปรับรอบซัก · GPIO26 = ปุ่มปรับรอบปั่น
+- เริ่มซัก: Power → รอ 1.5 วิ → ปรับรอบซัก ×3 → ปรับรอบปั่น ×3 → Start (กดครั้งละ 0.3 วิ เว้น 0.7 วิ · ใช้เวลาเพิ่ม ~6 วิ)
+- ค่าปรับได้ด้านบน `performStartSequence()`: `MODE_WASH_PRESSES`, `MODE_SPIN_PRESSES`, `MODE_PRESS_MS`, `MODE_PRESS_GAP_MS`, `POWER_ON_SETTLE_MS`
+- คำสั่ง Serial ใหม่: `mode` (ตั้งโหมดอย่างเดียว) · `r3` / `r4` (กดปุ่มรอบซัก/รอบปั่น 1 ครั้ง)
+
+---
+
 ## 2026-12-06 — เครื่องจริง: Hitachi SF-100HJ ฝาบน 10 กก. ⚠️
 
 - ใหม่ `tools/firestore_migration/washer_model.js` — สร้าง WASHER_BRAND "Hitachi" + WASHER_TYPE "ฝาบน 10 กก." (Capacity_kg 10) แล้วผูกกับเครื่องที่ 1 (`9RQXPbPJWmp9GGpsFQUw`) · dry-run ก่อน, `--apply` เขียนจริง · ยังไม่ได้รัน
