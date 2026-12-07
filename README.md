@@ -55,7 +55,7 @@ flowchart TB
     App -- "อัปโหลดรูป" --> SB
     Web <-- "อ่าน + จัดการ" --> FB
     ESP <-- "สถานะ · เซนเซอร์ · FCM" --> FB
-    ESP -- "รีเลย์ Power / Start" --> WM
+    ESP -- "รีเลย์ Power · Start · ซัก · ปั่น" --> WM
     WM -. "กระแส · น้ำ · น้ำหนัก" .-> ESP
 ```
 
@@ -83,7 +83,7 @@ flowchart TB
 
 ### ESP32
 
-- 🔘 กดปุ่ม Power / Start ของเครื่องซักผ้าผ่านรีเลย์
+- 🔘 กดปุ่ม Power / Start / ปรับรอบซัก / ปรับรอบปั่น ของเครื่องซักผ้าผ่านรีเลย์
 - ⚡ วัดกระแสไฟ — ACS712-30A
 - 💧 วัดการไหลของน้ำ — YF-S201
 - ⚖️ ชั่งน้ำหนักผ้า — load cell 50 kg × 4 + HX711
@@ -98,8 +98,8 @@ flowchart TB
 ## 🔌 ฮาร์ดแวร์
 
 <p align="center">
-  <img src="Docs/readme/circuit.png" alt="แผนภาพวงจร Circuit v3" width="85%">
-  <br><sub>แผนภาพวงจร (ต้นฉบับ: <a href="Circuit_v3.drawio.png"><code>Circuit_v3.drawio.png</code></a>)</sub>
+  <img src="Docs/readme/circuit.png" alt="แผนภาพวงจร Sakphayao v3" width="85%">
+  <br><sub>แผนภาพวงจร (ไฟล์ต้นฉบับสำหรับแก้ใน draw.io: <a href="Sakphayao_v3_Diagram.drawio"><code>Sakphayao_v3_Diagram.drawio</code></a>)</sub>
 </p>
 
 <details>
@@ -109,6 +109,8 @@ flowchart TB
 |---|---|---|
 | รีเลย์ Power | GPIO 33 | VCC รีเลย์ใช้ 5V |
 | รีเลย์ Start | GPIO 32 | |
+| รีเลย์ปรับรอบซัก (Wash) | GPIO 25 | |
+| รีเลย์ปรับรอบปั่น (Spin) | GPIO 26 | |
 | ACS712 OUT | GPIO 34 | ผ่านวงจรแบ่งแรงดัน 20k/10k |
 | YF-S201 สัญญาณ | GPIO 27 | ผ่านวงจรแบ่งแรงดัน 20k/10k |
 | HX711 DT | GPIO 19 | VCC 3V |
@@ -156,7 +158,8 @@ flowchart TB
 ├─ Docs/                        เอกสารระบบ (เริ่มที่ Docs/README.md)
 │  └─ readme/                   รูปที่ใช้ใน README นี้
 ├─ Firebase_Structure           ⭐ โครงสร้างข้อมูล Firestore / RTDB
-├─ Circuit_v3.drawio.png        ⭐ แผนภาพวงจร (ไฟล์ drawio)
+├─ Sakphayao_v3_Diagram.drawio  ⭐ แผนภาพวงจร (เปิดแก้ใน draw.io)
+├─ Circuit_v3.drawio.png        แผนภาพวงจรฉบับก่อน
 ├─ firestore.rules, database.rules.json, firebase.json
 └─ pubspec.yaml
 ```
