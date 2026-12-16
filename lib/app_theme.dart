@@ -17,11 +17,12 @@ ThemeData buildAppTheme(Brightness brightness) {
   const buttonText = TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 15, fontWeight: FontWeight.w600);
 
   return base.copyWith(
-    // navy ทั้งแอป (D2) — dark: primary สว่าง (#9DB7E0) ให้ตัวอักษร/ไอคอน/TextButton อ่านออกบนพื้นมืด
+    // ชุดสี A "ฟ้าสด + แดดเหลือง" — light: primary #1769D6 + ตัวอักษรขาว
+    // dark: primary สว่าง (#7DB4F5) ให้ตัวอักษร/ไอคอน/TextButton อ่านออกบนพื้นมืด + ตัวอักษรบนมันใช้สีพื้นมืด
     colorScheme: ColorScheme.fromSeed(
-      seedColor: AppColors.accent,
+      seedColor: AppColors.primary,
       primary: isDark ? AppColors.darkAccent : AppColors.primary,
-      onPrimary: isDark ? AppColors.primary : Colors.white,
+      onPrimary: isDark ? AppColors.darkBackground : Colors.white,
       secondary: tokens.primaryText,
       surface: surface,
       brightness: brightness,
@@ -56,7 +57,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         elevation: 0,
-        backgroundColor: tokens.primaryFill, // dark = #204A87 + ตัวอักษรขาว
+        backgroundColor: tokens.primaryFill, // dark = accent #0F55B8 + ตัวอักษรขาว (7.0:1)
         foregroundColor: Colors.white,
         padding: buttonPadding,
         shape: buttonShape,

@@ -607,7 +607,7 @@ class _TopupScreenState extends State<TopupScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFF113566),
+              color: AppConstants.primaryOf(context),
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(Icons.qr_code_2_rounded, color: Colors.white, size: 22),

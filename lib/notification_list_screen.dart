@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'app_provider.dart';
+import 'app_tokens.dart';
 import 'constants.dart';
 import 'ui_kit.dart';
 
@@ -307,7 +308,7 @@ class NotificationListScreen extends StatelessWidget {
                     margin: const EdgeInsets.only(left: 8, top: 6),
                     width: isUnread ? 8 : 0,
                     height: 8,
-                    decoration: BoxDecoration(color: AppConstants.primaryOf(context), shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: AppColors.warm, shape: BoxShape.circle), // badge ยังไม่อ่าน = สีอุ่น
                   ),
                 ],
               ),

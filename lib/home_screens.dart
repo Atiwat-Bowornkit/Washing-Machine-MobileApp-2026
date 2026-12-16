@@ -459,7 +459,7 @@ class _HomeScreenState extends State<HomeScreen> {
       margin: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
       decoration: BoxDecoration(
-        color: isDark ? AppConstants.darkSurfaceColor : AppConstants.ink,
+        color: isDark ? AppConstants.darkSurfaceColor : AppConstants.primaryColor,
         borderRadius: BorderRadius.circular(AppConstants.cardRadius),
         border: isDark ? Border.all(color: AppConstants.borderDark) : null,
       ),
@@ -512,7 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
           PressableScale(
             pressedScale: 0.92,
             child: Material(
-              color: Colors.white, // การ์ดพื้นเข้ม → ปุ่มขาว ตัวอักษรกรมท่า ให้เห็นชัดทั้งโหมดสว่าง/มืด
+              color: Colors.white, // การ์ดพื้นสี → ปุ่มขาว ตัวอักษร accent (7.0:1) ให้เห็นชัดทั้งโหมดสว่าง/มืด
               borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
               child: InkWell(
                 onTap: () => Navigator.push(context, smoothRoute(const TopupScreen())),
@@ -522,11 +522,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.add_rounded, size: 18, color: AppConstants.primaryColor),
+                      const Icon(Icons.add_rounded, size: 18, color: AppConstants.accentColor),
                       const SizedBox(width: 4),
                       Text(
                         appProvider.translate('เติมเงิน', 'Top-up'),
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppConstants.primaryColor),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppConstants.accentColor),
                       ),
                     ],
                   ),

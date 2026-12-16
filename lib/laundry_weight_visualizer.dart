@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'app_tokens.dart';
+
 /// How full the drum is relative to its rated capacity.
 enum LoadLevel {
   /// Below 50 % - plenty of room left.
@@ -314,7 +316,7 @@ class _BasketPainter extends CustomPainter {
 
     canvas.drawPath(
       body,
-      Paint()..color = isDark ? const Color(0xFF1E293B) : const Color(0xFFFFF8EE),
+      Paint()..color = isDark ? AppColors.darkSurface : const Color(0xFFFFF8EE),
     );
 
     canvas.save();

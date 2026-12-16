@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Design tokens กลาง "Clean & Soft" — ดู Docs/Queue/Queue_UI_Plan_Stepper.md ข้อ 5
+/// ชุดสี A "ฟ้าสด + แดดเหลือง" (16 ธ.ค. 2026) — ฟ้าเป็นสีหลัก เหลืองเป็นสีอุ่นใช้น้อย (≤ 10% ของจอ)
 ///
 /// - ค่าคงที่ (AppColors / AppText / AppSpace / AppRadius / AppShadow) ใช้ได้ทุกที่
 /// - ค่าที่ต่างกันระหว่าง light/dark ให้อ่านผ่าน `context.sak` (ThemeExtension ใน main.dart)
@@ -9,35 +10,41 @@ class AppColors {
   AppColors._();
 
   // ---- แบรนด์ ----
-  static const Color primary = Color(0xFF101725); // ปุ่มหลัก · การ์ดเด่น · เมนูที่เลือก
-  static const Color accent = Color(0xFF204A87); // ลิงก์ · ไอคอน · progress บนพื้นขาว
-  static const Color soft = Color(0xFFE9EEF6); // ปุ่มรอง · พื้นไอคอน · กล่องแจ้ง
+  static const Color primary = Color(0xFF1769D6); // ปุ่มหลัก · การ์ดเด่น · หัวจอ · เมนูที่เลือก (ขาวบนนี้ 5.2:1)
+  static const Color accent = Color(0xFF0F55B8); // ลิงก์ · ไอคอน · progress บนพื้นขาว (เข้มกว่า primary ให้อ่านง่าย)
+  static const Color soft = Color(0xFFE6F0FC); // ปุ่มรอง · พื้นชิป · กล่องแจ้ง
 
   // ---- บนการ์ด primary ----
   static const Color onPrimary = Color(0xFFFFFFFF);
-  static const Color onPrimaryMuted = Color(0xFFC9D5E8);
+  static const Color onPrimaryMuted = Color(0xFFF0F6FF); // ตัวอักษรรองบนพื้นฟ้า (4.8:1 — DCEBFF ได้แค่ 4.3)
   static const Color onPrimaryTrack = Color(0x24FFFFFF); // ราง progress (ขาว 14%)
-  static const Color onPrimaryFill = Color(0xFF9DB7E0); // แถบ progress
+  static const Color onPrimaryFill = Color(0xFFFFC93C); // แถบ/วงแหวน progress บนพื้นฟ้า = เหลือง (warm)
 
   // ---- พื้น/ตัวอักษร (light) ----
-  static const Color ink = Color(0xFF0F172A);
-  static const Color text2 = Color(0xFF475569);
-  static const Color text3 = Color(0xFF64748B); // บนพื้นขาวเท่านั้น
-  static const Color background = Color(0xFFF5F7FA);
+  static const Color ink = Color(0xFF13304F);
+  static const Color text2 = Color(0xFF4A6380);
+  static const Color text3 = Color(0xFF566E88); // บนพื้นขาว 5.3:1 · บน background 4.9:1
+  static const Color background = Color(0xFFF2F7FD);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color divider = Color(0xFFE8EDF3);
-  static const Color ring = Color(0xFFCBD5E1);
-  static const Color turnRing = Color(0xFFFCD34D); // วงการ์ด "ถึงคิว" (ตกแต่ง คู่กับหัวข้อ + ชิป)
+  static const Color divider = Color(0xFFE3EBF5);
+  static const Color ring = Color(0xFFD3DFEC);
+  static const Color turnRing = warm; // วงการ์ด "ถึงคิว" (ตกแต่ง คู่กับหัวข้อ + ชิป)
+
+  // ---- สีอุ่น (ใช้น้อย: ถึงคิว · นับถอยหลัง · badge) — ใช้ได้ทั้ง light/dark ----
+  static const Color warm = Color(0xFFFFC93C);
+  static const Color onWarm = Color(0xFF13304F); // ตัวอักษรบนพื้นเหลือง — ห้ามใช้ขาว
+  static const Color highlight = Color(0xFFFFF1BF); // พื้นแถบ "ถึงคิวแล้ว"
+  static const Color onHighlight = Color(0xFF7A4B00);
 
   // ---- dark ----
-  static const Color darkBackground = Color(0xFF0F172A);
-  static const Color darkSurface = Color(0xFF1E293B);
-  static const Color darkPrimaryCard = Color(0xFF1A2740); // การ์ด primary บนพื้นมืด (+ ขอบ darkBorder)
-  static const Color darkBorder = Color(0xFF334155);
-  static const Color darkAccent = Color(0xFF9DB7E0);
-  static const Color darkInk = Color(0xFFF1F5F9);
-  static const Color darkText2 = Color(0xFFCBD5E1);
-  static const Color darkText3 = Color(0xFF94A3B8);
+  static const Color darkBackground = Color(0xFF0B1626);
+  static const Color darkSurface = Color(0xFF132238);
+  static const Color darkPrimaryCard = Color(0xFF16345C); // การ์ด primary บนพื้นมืด (+ ขอบ darkBorder)
+  static const Color darkBorder = Color(0xFF27415F);
+  static const Color darkAccent = Color(0xFF7DB4F5); // ตัวอักษร/ไอคอน primary บนพื้นมืด
+  static const Color darkInk = Color(0xFFEEF4FB);
+  static const Color darkText2 = Color(0xFFC3D2E4);
+  static const Color darkText3 = Color(0xFF8FA6C0);
 
   // ---- อันตราย ----
   static const Color danger = Color(0xFFB91C1C);
@@ -84,8 +91,8 @@ class AppRadius {
 class AppShadow {
   AppShadow._();
   static const List<BoxShadow> card = [
-    BoxShadow(color: Color(0x0A0F172A), blurRadius: 2, offset: Offset(0, 1)),
-    BoxShadow(color: Color(0x0F0F172A), blurRadius: 24, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x0A13304F), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0F13304F), blurRadius: 24, offset: Offset(0, 8)),
   ];
 
   /// dark mode ไม่ใช้เงา (มองไม่เห็น) — ใช้ขอบแทน
@@ -147,7 +154,7 @@ class SakTokens extends ThemeExtension<SakTokens> {
     heroCard: AppColors.primary,
     heroBorder: null,
     soft: AppColors.soft,
-    onSoft: AppColors.primary,
+    onSoft: AppColors.accent, // 6.0:1 (primary ได้แค่ 4.5)
     background: AppColors.background,
     surface: AppColors.surface,
     ink: AppColors.ink,
@@ -184,7 +191,7 @@ class SakTokens extends ThemeExtension<SakTokens> {
         case StatusTone.free:
           return const ToneColors(Color(0xFF14532D), Color(0xFFBBF7D0));
         case StatusTone.washing:
-          return const ToneColors(Color(0xFF1E3A8A), Color(0xFFBFDBFE));
+          return const ToneColors(AppColors.darkPrimaryCard, AppColors.darkAccent);
         case StatusTone.warn:
           return const ToneColors(Color(0xFF78350F), Color(0xFFFDE68A));
         case StatusTone.maint:
@@ -199,9 +206,9 @@ class SakTokens extends ThemeExtension<SakTokens> {
       case StatusTone.free:
         return const ToneColors(Color(0xFFDCFCE7), Color(0xFF166534));
       case StatusTone.washing:
-        return const ToneColors(Color(0xFFDBEAFE), Color(0xFF1D4ED8));
+        return const ToneColors(AppColors.soft, AppColors.accent); // info
       case StatusTone.warn:
-        return const ToneColors(Color(0xFFFEF3C7), Color(0xFF92400E));
+        return const ToneColors(AppColors.highlight, AppColors.onHighlight); // warning
       case StatusTone.maint:
         return const ToneColors(Color(0xFFF1F5F9), Color(0xFF475569));
       case StatusTone.offline:

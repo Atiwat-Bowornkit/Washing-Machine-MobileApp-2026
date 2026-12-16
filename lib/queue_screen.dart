@@ -29,7 +29,7 @@ import 'wash_screen.dart';
 /// QueueView    = แสดงผลอย่างเดียวจาก QueueViewState (ใช้ซ้ำในหน้า gallery: lib/dev/queue_gallery_main.dart)
 ///
 /// สำรับ: ขั้นที่ 1 จองคิว → 2 รอคิว → 3 ถึงคิว → 4 ซัก (WashScreen)
-/// การ์ดหน้า 4 บทบาท: preview (ขาว) · committed (กรมท่า) · action (กรมท่า + วงเหลือง) · paused (ขอบประ)
+/// การ์ดหน้า 4 บทบาท: preview (ขาว) · committed (ฟ้า) · action (ฟ้า + วงเหลือง) · paused (ขอบประ)
 class QueueScreen extends StatefulWidget {
   final String washerId;
   final String washerName;

@@ -24,8 +24,8 @@ class DoneStepData {
 
 enum StepCardTone {
   preview, // ขาว — ยังไม่ผูกมัด (ขั้น 1)
-  committed, // กรมท่า — จองแล้ว / กำลังซัก
-  action, // กรมท่า + วงเหลือง — ต้องทำเดี๋ยวนี้ (ถึงคิว)
+  committed, // ฟ้า — จองแล้ว / กำลังซัก
+  action, // ฟ้า + วงเหลือง — ต้องทำเดี๋ยวนี้ (ถึงคิว)
   paused, // ขาว ขอบประ — เดินต่อไม่ได้ (ปิดปรับปรุง / ขาดการเชื่อมต่อ / โหลดไม่สำเร็จ)
 }
 
@@ -249,7 +249,7 @@ class DoneStepTab extends StatelessWidget {
               width: 24,
               height: 24,
               decoration: BoxDecoration(color: tk.primaryText, shape: BoxShape.circle),
-              child: Icon(Icons.check_rounded, size: 15, color: tk.isDark ? AppColors.primary : Colors.white),
+              child: Icon(Icons.check_rounded, size: 15, color: tk.isDark ? AppColors.darkBackground : Colors.white),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -299,7 +299,7 @@ class StepCard extends StatelessWidget {
           border: tk.heroBorder != null && tone == StepCardTone.committed ? Border.all(color: tk.heroBorder!) : null,
           boxShadow: [
             if (tone == StepCardTone.action) const BoxShadow(color: AppColors.turnRing, spreadRadius: 4),
-            if (!tk.isDark) const BoxShadow(color: Color(0x38101725), blurRadius: 32, offset: Offset(0, 16)),
+            if (!tk.isDark) const BoxShadow(color: Color(0x3813304F), blurRadius: 32, offset: Offset(0, 16)),
           ],
         );
     }
@@ -582,7 +582,7 @@ class StepProgressBar extends StatelessWidget {
 }
 
 // ============================================================
-// NoteRow — ข้อความแจ้ง (บนพื้น Soft หรือบนการ์ดกรมท่า)
+// NoteRow — ข้อความแจ้ง (บนพื้น Soft หรือบนการ์ดฟ้า)
 // ============================================================
 class NoteRow extends StatelessWidget {
   final IconData icon;

@@ -607,7 +607,7 @@ class _WashScreenState extends State<WashScreen> {
   Widget _fadeIn(Widget w, int delayMs) =>
       AppMotion.of(context).reduce ? w : w.animate().fadeIn(duration: 300.ms, delay: delayMs.ms);
 
-  // ---------- การ์ดหน้า: เหลือเวลา (กรมท่า) / ใช้เวลาซัก (ขาว ก่อนเริ่ม) ----------
+  // ---------- การ์ดหน้า: เหลือเวลา (ฟ้า) / ใช้เวลาซัก (ขาว ก่อนเริ่ม) ----------
   Widget _buildHeroCard(AppProvider t) {
     final hm = DateFormat('HH:mm');
     final tk = context.sak;
@@ -1059,7 +1059,7 @@ class _TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = context.sak.isDark;
     final muted = context.sak.text2;
-    final accent = dark ? const Color(0xFF9DB7E0) : context.sak.primaryText;
+    final accent = context.sak.primaryText;
     final lineColor = state == _StepState.done ? accent : (dark ? Colors.white12 : context.sak.divider);
 
     final Widget marker = switch (state) {
@@ -1067,7 +1067,7 @@ class _TimelineRow extends StatelessWidget {
           width: 24,
           height: 24,
           decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-          child: Icon(Icons.check_rounded, size: 15, color: dark ? AppColors.primary : Colors.white),
+          child: Icon(Icons.check_rounded, size: 15, color: dark ? AppColors.darkBackground : Colors.white),
         ),
       _StepState.current => Container(
           width: 24,
@@ -1093,7 +1093,7 @@ class _TimelineRow extends StatelessWidget {
     };
 
     final labelStyle = switch (state) {
-      _StepState.done => TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dark ? const Color(0xFFCBD5E1) : context.sak.text2),
+      _StepState.done => TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: context.sak.text2),
       _StepState.current => TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: accent),
       _StepState.pending => const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     };

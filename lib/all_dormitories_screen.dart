@@ -320,13 +320,13 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
 class _OverlayChip extends StatelessWidget {
   final IconData icon;
   final String label;
-  final bool filled; // true = พื้นกรมท่า ตัวอักษรขาว, false = พื้นขาว ตัวอักษรเข้ม
+  final bool filled; // true = พื้นฟ้า ตัวอักษรขาว, false = พื้นขาว ตัวอักษรเข้ม
   const _OverlayChip({required this.icon, required this.label, this.filled = false});
 
   @override
   Widget build(BuildContext context) {
     final bg = filled ? AppColors.primary : Colors.white;
-    final fg = filled ? Colors.white : AppColors.primary;
+    final fg = filled ? Colors.white : AppColors.accent;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 6),
       decoration: BoxDecoration(

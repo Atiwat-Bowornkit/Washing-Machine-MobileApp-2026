@@ -85,7 +85,7 @@ class _MapScreenState extends State<MapScreen> {
     if (mounted) setState(() {});
   }
 
-  // 🎨 หมุดหอพัก: ป้ายสีขาวมีวงกลมไอคอนเครื่องซักผ้า (กรมท่า) + ชื่อหอ + หางชี้ตำแหน่ง
+  // 🎨 หมุดหอพัก: ป้ายสีขาวมีวงกลมไอคอนเครื่องซักผ้า (ฟ้า) + ชื่อหอ + หางชี้ตำแหน่ง
   // วาดที่ 3 เท่าแล้วบอก imagePixelRatio เพื่อให้คมบนทุกหน้าจอ
   Future<({BitmapDescriptor icon, Offset anchor})> _getCustomMarker(String title) async {
     const double s = 3.0; // สเกลพิกเซล

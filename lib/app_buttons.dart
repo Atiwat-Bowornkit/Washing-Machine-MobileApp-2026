@@ -32,7 +32,7 @@ Widget _label(String text, IconData? icon, bool busy, Color fg) => Row(
       ],
     );
 
-/// ปุ่มหลัก (พื้นกรมท่า ตัวอักษรขาว)
+/// ปุ่มหลัก (พื้นฟ้า ตัวอักษรขาว)
 class PrimaryButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -150,7 +150,7 @@ class _UrgentButtonState extends State<UrgentButton> with SingleTickerProviderSt
             borderRadius: BorderRadius.circular(AppRadius.button),
             boxShadow: [
               BoxShadow(color: AppColors.accent.withValues(alpha: 0.30 - 0.20 * t), spreadRadius: 4 + 6 * t),
-              if (!tk.isDark) const BoxShadow(color: Color(0x59101725), blurRadius: 28, offset: Offset(0, 12)),
+              if (!tk.isDark) const BoxShadow(color: Color(0x5913304F), blurRadius: 28, offset: Offset(0, 12)),
             ],
           ),
           child: child,

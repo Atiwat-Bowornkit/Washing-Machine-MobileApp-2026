@@ -9,6 +9,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'wash_screen.dart'; 
 import 'navbar.dart';
 import 'app_provider.dart';
+import 'app_tokens.dart';
 import 'constants.dart';
 import 'ui_kit.dart';
 import 'animations.dart';
@@ -185,13 +186,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     decoration: BoxDecoration(
                       color: isOffline 
                           ? AppConstants.offlineColor 
-                          : (isDark ? const Color(0xFF075985) : const Color(0xFF0EA5E9)), 
+                          : AppConstants.primaryOf(context),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
                           color: (isOffline 
                               ? AppConstants.offlineColor 
-                              : (isDark ? Colors.black : const Color(0xFF0EA5E9))).withValues(alpha: isDark ? 0.4 : 0.3),
+                              : (isDark ? Colors.black : AppConstants.primaryOf(context))).withValues(alpha: isDark ? 0.4 : 0.3),
                           blurRadius: 12,
                           offset: const Offset(0, 6),
                         )
@@ -361,8 +362,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 height: 26,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFDBEAFE),
-                  border: Border.all(color: isDark ? Colors.white38 : const Color(0xFF94A3B8), width: 2),
+                  color: isDark ? Colors.white.withValues(alpha: 0.2) : AppColors.soft,
+                  border: Border.all(color: isDark ? Colors.white38 : AppColors.ring, width: 2),
                 ),
               ),
             ),

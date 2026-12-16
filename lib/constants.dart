@@ -118,11 +118,11 @@ class AppConstants {
   // ค่าเซนเซอร์ใน RTDB เก่ากว่านี้ = ESP32 ไม่ได้ส่งข้อมูล
   static const int sensorStaleSeconds = 30;
 
-  // App Colors — Clean & Soft (navy) · ค่าทั้งหมดอยู่ใน lib/app_tokens.dart
+  // App Colors — ชุดสี A ฟ้าสด + แดดเหลือง · ค่าทั้งหมดอยู่ใน lib/app_tokens.dart
   // ⚠️ primaryColor เป็นสีโหมดสว่าง ถ้าใช้เป็นตัวอักษร/ไอคอน ให้ใช้ primaryTextOf(context)
   //    ถ้าใช้เป็นพื้นที่มีตัวอักษรขาว ให้ใช้ primaryOf(context) — โหมดมืดจะได้สีที่มองเห็น
-  static const Color primaryColor = AppColors.primary; // #101725
-  static const Color accentColor = AppColors.accent; // #204A87
+  static const Color primaryColor = AppColors.primary; // #1769D6
+  static const Color accentColor = AppColors.accent; // #0F55B8
 
   /// พื้นสีหลัก (ปุ่ม/การ์ดเด่น/ที่เลือกอยู่ — บนพื้นนี้ใช้ตัวอักษรขาว)
   static Color primaryOf(BuildContext context) => context.sak.primaryFill;
@@ -134,19 +134,19 @@ class AppConstants {
   static const Color errorColor = Color(0xFFEF4444);   // Red 500
   static const Color offlineColor = Color(0xFF94A3B8); // Slate 400 (Grey)
   
-  static const Color backgroundColor = AppColors.background; // #F5F7FA
+  static const Color backgroundColor = AppColors.background; // #F2F7FD
   static const Color surfaceColor = Colors.white;
-  static const Color darkBackgroundColor = Color(0xFF0F172A); // Slate 900
-  static const Color darkSurfaceColor = Color(0xFF1E293B);    // Slate 800
+  static const Color darkBackgroundColor = AppColors.darkBackground; // #0B1626
+  static const Color darkSurfaceColor = AppColors.darkSurface; // #132238
 
   // Splash / หน้า Loading (ต้องตรงกับ android/app/src/main/res/values*/colors.xml)
   static const Color splashLight = AppColors.background;
-  static const Color splashDark = Color(0xFF0F172A);
+  static const Color splashDark = AppColors.darkBackground;
 
   // Neutrals
-  static const Color ink = Color(0xFF0F172A);             // Slate 900
-  static const Color borderLight = Color(0xFFE2E8F0);     // Slate 200
-  static const Color borderDark = Color(0xFF334155);      // Slate 700
+  static const Color ink = AppColors.ink; // #13304F
+  static const Color borderLight = AppColors.divider; // #E3EBF5
+  static const Color borderDark = AppColors.darkBorder; // #27415F
 
   // Standard Spacing
   static const double padding = 20.0;

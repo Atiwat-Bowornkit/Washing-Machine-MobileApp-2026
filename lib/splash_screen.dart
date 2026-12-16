@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'app_initializer.dart';
 import 'app_provider.dart';
+import 'app_tokens.dart';
 import 'auth_gate.dart';
 import 'constants.dart';
 import 'ui_kit.dart';
@@ -82,7 +83,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     final appProvider = Provider.of<AppProvider>(context);
     final bg = isDark ? AppConstants.splashDark : AppConstants.splashLight;
     final textColor = isDark ? Colors.white : AppConstants.ink;
-    final hint = isDark ? Colors.white60 : const Color(0xFF64748B);
+    final hint = isDark ? Colors.white60 : AppColors.text3;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)

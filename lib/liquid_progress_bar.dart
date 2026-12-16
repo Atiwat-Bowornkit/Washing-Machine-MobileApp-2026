@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'app_tokens.dart';
+
 /// A washing-machine drum that fills with animated liquid.
 ///
 /// * [progress] is the completed share of the wash cycle, 0-100 (clamped).
@@ -250,10 +252,10 @@ class _Palette {
   static _Palette of(Brightness brightness) {
     if (brightness == Brightness.dark) {
       return const _Palette(
-        rimLight: Color(0xFF64748B),
-        rimDark: Color(0xFF1E293B),
-        glass: Color(0xFF0F1B2E),
-        glassEdge: Color(0xFF1B2A44),
+        rimLight: AppColors.text3,
+        rimDark: AppColors.darkSurface,
+        glass: AppColors.darkBackground,
+        glassEdge: AppColors.darkBorder,
         waterTop: Color(0xFF3B82F6),
         waterBottom: Color(0xFF1D4ED8),
         text: Color(0xFFFFFFFF),
@@ -267,7 +269,7 @@ class _Palette {
       glassEdge: Color(0xFFDCEBFF),
       waterTop: Color(0xFF9DD2FF),
       waterBottom: Color(0xFF5B9DF5),
-      text: Color(0xFF0B2A5B),
+      text: AppColors.ink,
       drumMark: Color(0xFFFFFFFF),
     );
   }
