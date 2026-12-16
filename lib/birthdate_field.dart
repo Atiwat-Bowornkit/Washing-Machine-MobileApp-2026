@@ -15,6 +15,8 @@ class BirthdateField extends FormField<DateTime> {
     required DateTime? value,
     required ValueChanged<DateTime?> onChanged,
     required String label,
+    /// ใส่แล้ว = ไม่มี label ลอยในช่อง (ใช้คู่กับ FieldLabel เหนือช่อง แบบ mockup Hero A)
+    String? hint,
     bool required = false,
     String requiredMessage = 'Select your birthdate',
   }) : super(
@@ -46,12 +48,14 @@ class BirthdateField extends FormField<DateTime> {
               child: InputDecorator(
                 isEmpty: current == null,
                 decoration: InputDecoration(
-                  labelText: label,
+                  labelText: hint == null ? label : null,
+                  hintText: hint,
                   labelStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: tk.text3),
-                  prefixIcon: Icon(Icons.cake_outlined, color: tk.primaryText),
+                  hintStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: tk.text3),
+                  prefixIcon: Icon(hint == null ? Icons.cake_outlined : Icons.calendar_today_outlined, color: hint == null ? tk.primaryText : tk.text2, size: 20),
                   errorText: state.errorText,
                   suffixIcon: (current == null || required)
-                      ? Icon(Icons.calendar_today_outlined, size: 18, color: tk.text3)
+                      ? Icon(hint == null ? Icons.calendar_today_outlined : Icons.expand_more_rounded, size: hint == null ? 18 : 22, color: tk.text3)
                       : IconButton(
                           icon: Icon(Icons.close_rounded, size: 20, color: tk.text3),
                           tooltip: 'Clear',

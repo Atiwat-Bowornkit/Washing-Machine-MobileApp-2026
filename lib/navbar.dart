@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'home_screens.dart';
 import 'map_screen.dart';
@@ -8,116 +7,111 @@ import 'history_screens.dart';
 import 'profile_screen.dart';
 import 'scan_screen.dart';
 import 'app_provider.dart';
-import 'constants.dart';
+import 'app_tokens.dart';
 import 'animations.dart';
 
+/// แถบล่าง 5 ช่อง + ปุ่มสแกนกลาง (CenterScanNavBar ตาม mockup 05)
+/// คงชื่อคลาสเดิม — หน้าที่เรียก `CustomNavbar(selectedIndex: …)` ไม่ต้องแก้
 class CustomNavbar extends StatelessWidget {
   final int selectedIndex;
   const CustomNavbar({super.key, required this.selectedIndex});
 
   @override
   Widget build(BuildContext context) {
-    final appProvider = Provider.of<AppProvider>(context);
+    final t = Provider.of<AppProvider>(context);
+    final tk = context.sak;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Container(
-      padding: const EdgeInsets.only(bottom: 6, top: 6),
+      padding: EdgeInsets.fromLTRB(4, 10, 4, bottomInset > 0 ? bottomInset : 12),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        border: Border(top: BorderSide(color: AppConstants.borderOf(context))),
+        color: tk.surface,
+        border: Border(top: BorderSide(color: tk.divider)),
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildNavItem(context, 0, Icons.grid_view_rounded, Icons.grid_view_rounded, appProvider.translate('หน้าแรก', 'Home')),
-              _buildNavItem(context, 1, Icons.map_rounded, Icons.map_rounded, appProvider.translate('แผนที่', 'Map')),
-              _buildScanButton(context),
-              _buildNavItem(context, 2, Icons.history_rounded, Icons.history_rounded, appProvider.translate('ประวัติ', 'History')),
-              _buildNavItem(context, 4, Icons.person_rounded, Icons.person_rounded, appProvider.translate('โปรไฟล์', 'Profile')),
-            ],
+      child: Row(
+        children: [
+          _item(context, 0, Icons.home_outlined, Icons.home_rounded, t.translate('หน้าแรก', 'Home')),
+          _item(context, 1, Icons.map_outlined, Icons.map_rounded, t.translate('แผนที่', 'Map')),
+          Expanded(child: Center(child: _scanButton(context, t))),
+          _item(context, 2, Icons.schedule_outlined, Icons.schedule_rounded, t.translate('ประวัติ', 'History')),
+          _item(context, 4, Icons.person_outline_rounded, Icons.person_rounded, t.translate('โปรไฟล์', 'Profile')),
+        ],
+      ),
+    );
+  }
+
+  Widget _item(BuildContext context, int index, IconData icon, IconData selectedIcon, String label) {
+    final tk = context.sak;
+    final selected = selectedIndex == index;
+    final color = selected ? tk.primaryText : tk.text2;
+    return Expanded(
+      child: Semantics(
+        selected: selected,
+        button: true,
+        label: label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            if (selected) return;
+            HapticFeedback.selectionClick();
+            final Widget screen = switch (index) {
+              1 => const MapScreen(),
+              2 => const HistoryScreen(),
+              4 => const ProfileScreen(),
+              _ => const HomeScreen(),
+            };
+            Navigator.pushReplacement(context, fadeRoute(screen));
+          },
+          child: ExcludeSemantics(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  width: 60,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: selected ? tk.soft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(selected ? selectedIcon : icon, size: 22, color: color),
+                ),
+                const SizedBox(height: 4),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: color)),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildNavItem(BuildContext context, int index, IconData selectedIcon, IconData unselectedIcon, String label) {
-    bool isSelected = selectedIndex == index;
-    Color activeColor = AppConstants.primaryTextOf(context);
-    
+  Widget _scanButton(BuildContext context, AppProvider t) {
+    final tk = context.sak;
     return PressableScale(
-      pressedScale: 0.85,
-      child: InkWell(
-      onTap: () {
-        if (isSelected) return;
-        HapticFeedback.selectionClick();
-        Widget screen;
-        switch (index) {
-          case 0: screen = const HomeScreen(); break;
-          case 1: screen = const MapScreen(); break;
-          case 2: screen = const HistoryScreen(); break;
-          case 4: screen = const ProfileScreen(); break;
-          default: screen = const HomeScreen();
-        }
-        Navigator.pushReplacement(context, fadeRoute(screen));
-      },
-      borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected ? activeColor.withValues(alpha: 0.12) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                isSelected ? selectedIcon : unselectedIcon,
-                color: isSelected ? activeColor : Theme.of(context).hintColor,
-                size: 22,
-              ),
-            )
-                .animate(target: isSelected ? 1 : 0)
-                .scaleXY(begin: 1, end: 1.05, duration: 300.ms, curve: Curves.easeOutBack),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isSelected ? activeColor : Theme.of(context).hintColor,
-              ),
+      pressedScale: 0.9,
+      child: Semantics(
+        button: true,
+        label: t.translate('สแกน QR', 'Scan QR'),
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(context, smoothRoute(const ScanScreen()));
+          },
+          child: Container(
+            width: 60,
+            height: 52,
+            decoration: BoxDecoration(
+              color: tk.primaryFill,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: tk.isDark ? null : [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
             ),
-          ],
+            child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 26),
+          ),
         ),
-      ),
-      ),
-    );
-  }
-
-  Widget _buildScanButton(BuildContext context) {
-    return PressableScale(
-      pressedScale: 0.85,
-      child: GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        Navigator.push(context, smoothRoute(const ScanScreen()));
-      },
-      child: Container(
-        width: 52,
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppConstants.primaryOf(context),
-          borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
-        ),
-        child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 24),
-      ),
       ),
     );
   }

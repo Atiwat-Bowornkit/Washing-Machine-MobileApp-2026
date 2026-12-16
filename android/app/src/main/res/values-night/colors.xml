@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- พื้นหลัง splash โหมดมืด (AppConstants.splashDark) -->
-    <color name="splash_background">#0B1626</color>
+    <color name="splash_background">#16345C</color>
 </resources>

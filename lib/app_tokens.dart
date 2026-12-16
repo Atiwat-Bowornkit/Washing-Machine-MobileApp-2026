@@ -46,6 +46,12 @@ class AppColors {
   static const Color darkText2 = Color(0xFFC3D2E4);
   static const Color darkText3 = Color(0xFF8FA6C0);
 
+  // ---- สถานะ (Hero A mockup) ----
+  static const Color heroDot = Color(0xFF7DE3A0); // จุดเขียวบน Hero (ซัก/เสร็จ)
+  static const Color success = Color(0xFF15803D); // ตัวอักษร/ป้าย "ว่าง · ทันที · เสร็จ" (ขาวบนนี้ 5.0:1)
+  static const Color successSoft = Color(0xFFDCFCE7); // พื้นป้าย "ว่าง"
+  static const Color neutralSoft = Color(0xFFEEF2F7); // พื้นป้าย "เต็ม"
+
   // ---- อันตราย ----
   static const Color danger = Color(0xFFB91C1C);
   static const Color dangerBorder = Color(0xFFFECACA);

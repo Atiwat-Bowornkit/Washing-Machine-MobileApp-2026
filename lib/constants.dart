@@ -140,8 +140,11 @@ class AppConstants {
   static const Color darkSurfaceColor = AppColors.darkSurface; // #132238
 
   // Splash / หน้า Loading (ต้องตรงกับ android/app/src/main/res/values*/colors.xml)
-  static const Color splashLight = AppColors.background;
-  static const Color splashDark = AppColors.darkBackground;
+  static const Color splashLight = AppColors.primary; // หน้า splash พื้นฟ้าเต็มจอ (mockup 01)
+  static const Color splashDark = AppColors.darkPrimaryCard;
+
+  /// เวอร์ชันที่แสดงในหน้า splash — ต้องแก้ให้ตรงกับ `version:` ใน pubspec.yaml เอง (ไม่มี package_info_plus)
+  static const String appVersion = '1.0.0';
 
   // Neutrals
   static const Color ink = AppColors.ink; // #13304F

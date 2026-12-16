@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -10,10 +8,10 @@ import 'app_provider.dart';
 import 'app_tokens.dart';
 import 'auth_gate.dart';
 import 'constants.dart';
-import 'ui_kit.dart';
+import 'sak_art.dart';
 
 /// หน้า Loading ตอนเปิดแอป
-/// ต่อจาก splash ของ Android (สีพื้น + โลโก้ตำแหน่งเดียวกัน) แล้วโหลดบริการต่างๆ ระหว่างแสดง
+/// ต่อจาก splash ของ Android (พื้นฟ้าเดียวกัน) แล้วโหลดบริการต่างๆ ระหว่างแสดง · mockup 01
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -23,7 +21,6 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   static const _minDisplay = Duration(milliseconds: 1600);
-  static const _logo = AssetImage('assets/images/logo_round.png');
 
   late final AnimationController _ripple =
       AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat();
@@ -35,12 +32,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   void initState() {
     super.initState();
     _start();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    precacheImage(_logo, context);
   }
 
   Future<void> _start() async {
@@ -82,31 +73,27 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     final isDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final appProvider = Provider.of<AppProvider>(context);
     final bg = isDark ? AppConstants.splashDark : AppConstants.splashLight;
-    final textColor = isDark ? Colors.white : AppConstants.ink;
-    final hint = isDark ? Colors.white60 : AppColors.text3;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-          .copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: bg),
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: bg),
       child: Scaffold(
         backgroundColor: bg,
         body: Stack(
           children: [
-            // แสงสีฟ้าจางๆ ด้านบน
+            // วงกลมตกแต่ง + ดวงอาทิตย์ (mockup 01)
+            Positioned(left: -120, bottom: -140, child: _circle(380, Colors.white.withValues(alpha: 0.09))),
+            Positioned(right: -90, top: 90, child: _circle(260, Colors.white.withValues(alpha: 0.07))),
             Positioned(
-              top: -120,
-              left: -80,
-              right: -80,
+              right: 44,
+              top: 120,
               child: Container(
-                height: 360,
+                width: 56,
+                height: 56,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AppConstants.accentColor.withValues(alpha: isDark ? 0.10 : 0.18),
-                      AppConstants.accentColor.withValues(alpha: 0),
-                    ],
-                  ),
+                  color: AppColors.warm,
+                  boxShadow: [BoxShadow(color: AppColors.warm.withValues(alpha: 0.18), spreadRadius: 14)],
                 ),
               ),
             ),
@@ -114,69 +101,51 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // โลโก้ + วงคลื่นน้ำกระจายออก
-                  SizedBox(
-                    width: 260,
-                    height: 260,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        AnimatedBuilder(
-                          animation: _ripple,
-                          builder: (_, _) => CustomPaint(
-                            size: const Size(260, 260),
-                            painter: _RipplePainter(_ripple.value, AppConstants.primaryTextOf(context), isDark),
-                          ),
-                        ),
-                        Container(
-                          width: 160,
-                          height: 160,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppConstants.primaryTextOf(context).withValues(alpha: isDark ? 0.35 : 0.22),
-                                blurRadius: 32,
-                                offset: const Offset(0, 12),
-                              ),
-                            ],
-                          ),
-                          child: const Image(image: _logo, fit: BoxFit.contain),
-                        )
-                            .animate(onPlay: (c) => c.repeat(reverse: true))
-                            .scaleXY(begin: 1.0, end: 1.04, duration: 1400.ms, curve: Curves.easeInOut),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'ซักผ้าจ้าว',
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: textColor, letterSpacing: 0.3),
+                  Mascot(
+                    pose: MascotPose.wave,
+                    size: 190,
+                    shadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 40, offset: const Offset(0, 20))],
+                    semanticLabel: appProvider.translate('แรคคูนสักผ้าเจ้าโบกมือ', 'Sakphajao raccoon waving'),
+                  )
+                      .animate(onPlay: (c) => c.repeat(reverse: true))
+                      .scaleXY(begin: 1.0, end: 1.03, duration: 1400.ms, curve: Curves.easeInOut),
+                  const SizedBox(height: 26),
+                  const Text(
+                    'สักผ้าเจ้า',
+                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: -0.3),
                   ).animate().fadeIn(duration: 500.ms, delay: 250.ms).slideY(begin: 0.3, end: 0, curve: Curves.easeOutCubic),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 18),
                   Text(
                     appProvider.translate('ซักง่าย จองคิวได้ รู้ทุกสถานะ', 'Wash, queue & track — all in one'),
-                    style: TextStyle(fontSize: 14, color: hint),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted),
                   ).animate().fadeIn(duration: 500.ms, delay: 400.ms).slideY(begin: 0.3, end: 0, curve: Curves.easeOutCubic),
                 ],
               ),
             ),
-            // ตัวโหลด + สถานะ ด้านล่าง
+            // จุดโหลด 3 จุด + สถานะ + เวอร์ชัน
             Positioned(
               left: 0,
               right: 0,
-              bottom: MediaQuery.of(context).padding.bottom + 56,
+              bottom: safeBottom + 56,
               child: Column(
                 children: [
-                  const AppLoader(size: 40),
-                  const SizedBox(height: 12),
+                  AnimatedBuilder(
+                    animation: _ripple,
+                    builder: (_, _) => _LoadingDots(t: _ripple.value),
+                  ),
+                  const SizedBox(height: 14),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
                     child: Text(
                       appProvider.translate(_statusTh, _statusEn),
                       key: ValueKey(_statusTh),
-                      style: TextStyle(fontSize: 12.5, color: hint),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted),
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    appProvider.translate('เวอร์ชัน ${AppConstants.appVersion}', 'Version ${AppConstants.appVersion}'),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted),
                   ),
                 ],
               ).animate().fadeIn(duration: 400.ms, delay: 500.ms),
@@ -186,33 +155,39 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
       ),
     );
   }
+
+  static Widget _circle(double size, Color color) => IgnorePointer(
+        child: Container(width: size, height: size, decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+      );
 }
 
-/// วงคลื่นน้ำ 2 วงขยายออกจากโลโก้แล้วจางหาย
-class _RipplePainter extends CustomPainter {
+/// จุดโหลด 3 จุด — จุดที่ทำงานเป็นสีเหลือง
+class _LoadingDots extends StatelessWidget {
   final double t;
-  final Color color;
-  final bool isDark;
-
-  _RipplePainter(this.t, this.color, this.isDark);
+  const _LoadingDots({required this.t});
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    const minR = 80.0;
-    final maxR = size.width / 2;
-    for (var i = 0; i < 2; i++) {
-      final p = (t + i * 0.5) % 1.0;
-      final r = minR + (maxR - minR) * Curves.easeOut.transform(p);
-      final opacity = (1 - p) * (isDark ? 0.35 : 0.28);
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2 + 4 * (1 - p)
-        ..color = color.withValues(alpha: math.max(0.0, opacity));
-      canvas.drawCircle(center, r, paint);
-    }
+  Widget build(BuildContext context) {
+    final active = (t * 3).floor() % 3;
+    return Semantics(
+      label: 'loading',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i == active ? AppColors.warm : Colors.white.withValues(alpha: i == (active + 1) % 3 ? 0.5 : 0.3),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_RipplePainter old) => old.t != t || old.isDark != isDark;
 }
