@@ -21,6 +21,8 @@ import 'usage_limit.dart';
 import 'app_buttons.dart';
 import 'app_tokens.dart';
 import 'step_stack.dart';
+import 'hero_kit.dart';
+import 'sak_art.dart';
 
 class WashScreen extends StatefulWidget {
   final String washerId;
@@ -64,6 +66,12 @@ class _WashScreenState extends State<WashScreen> {
   String _maxLoad = '-';
   String _dormName = '';
   DateTime? _finishAt; // เวลาซักเสร็จของรอบที่กำลังซัก
+  DateTime? _doneAt; // ซักเสร็จเมื่อไร (หน้า 16 · นับเวลาเอาผ้าออก)
+
+  late final Stream<DocumentSnapshot> _userStream =
+      FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots();
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _washerDocStream =
+      FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(widget.washerId).snapshots();
 
   final User? currentUser = FirebaseAuth.instance.currentUser;
 
@@ -155,15 +163,6 @@ class _WashScreenState extends State<WashScreen> {
     _timer?.cancel();
     _startTimer?.cancel();
     super.dispose();
-  }
-
-  /// "30 นาที" หรือ "10 วินาที" (กรณีตั้งเวลาสั้นไว้ทดสอบ)
-  String _durationLabel(AppProvider appProvider) {
-    if (_totalSeconds < 60) return '$_totalSeconds ${appProvider.translate('วินาที', 'sec')}';
-    final m = _totalSeconds ~/ 60, s = _totalSeconds % 60;
-    return s == 0
-        ? '$m ${appProvider.translate('นาที', 'min')}'
-        : '$m ${appProvider.translate('นาที', 'min')} $s ${appProvider.translate('วินาที', 'sec')}';
   }
 
   String _formatTime(int seconds) {
@@ -408,64 +407,116 @@ class _WashScreenState extends State<WashScreen> {
     );
   }
 
+  /// 29 · Sheet ยอดเงินไม่พอ
   void _showInsufficientBalanceDialog(AppProvider appProvider) {
-    showDialog(
+    final t = appProvider;
+    final exp = _turnExpiry;
+    showModalBottomSheet(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppConstants.cardRadius)),
-        contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(color: AppConstants.warningColor.withValues(alpha: 0.12), shape: BoxShape.circle),
-              child: const Icon(Icons.account_balance_wallet_outlined, color: AppConstants.warningColor, size: 28),
-            ).animate().scale(begin: const Offset(0.6, 0.6), duration: 400.ms, curve: Curves.easeOutBack),
-            const SizedBox(height: 16),
-            Text(
-              appProvider.translate('ยอดเงินไม่เพียงพอ', 'Insufficient Balance'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              appProvider.translate(
-                'เงินในวอลเล็ตไม่พอสำหรับการซักครั้งนี้ (฿${widget.price}) กรุณาเติมเงินก่อน',
-                'Your balance isn\'t enough for this wash (฿${widget.price}). Please top up first.'
-              ),
-              style: TextStyle(color: Theme.of(context).hintColor, fontSize: 14, height: 1.4),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-        actions: [
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(appProvider.translate('ไว้ทีหลัง', 'Later')),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.push(context, smoothRoute(const TopupScreen()));
-                  },
-                  child: Text(appProvider.translate('เติมเงิน', 'Top up')),
-                ),
-              ),
-            ],
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final tk = sheetContext.sak;
+        return Container(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.paddingOf(sheetContext).bottom),
+          decoration: BoxDecoration(color: tk.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+          child: StreamBuilder<DocumentSnapshot>(
+            stream: _userStream,
+            builder: (context, snap) {
+              final raw = (snap.data?.data() as Map<String, dynamic>?)?['User_balance'];
+              final balance = raw is num ? raw : (num.tryParse(raw?.toString() ?? '') ?? 0);
+              final short = widget.price - balance;
+              Widget cell(String label, String value, {Color? color}) => Expanded(
+                    child: Column(
+                      children: [
+                        Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: tk.text2)),
+                        const SizedBox(height: 2),
+                        Text(value,
+                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: color ?? tk.ink, fontFeatures: AppText.tabular)),
+                      ],
+                    ),
+                  );
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(width: 40, height: 4, decoration: BoxDecoration(color: tk.ring, borderRadius: BorderRadius.circular(2))),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      SakArt.coin(size: 48),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(t.translate('ยอดเงินไม่เพียงพอ', 'Insufficient balance'),
+                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: tk.ink)),
+                            Text(t.translate('เติมเงินก่อน แล้วกลับมาเริ่มซักได้เลย', 'Top up first, then come back to start'),
+                                style: TextStyle(fontSize: 13, color: tk.text2)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(color: tk.background, borderRadius: BorderRadius.circular(16)),
+                    child: IntrinsicHeight(
+                      child: Row(
+                        children: [
+                          cell(t.translate('ค่าซัก', 'Wash'), '฿${widget.price}'),
+                          VerticalDivider(width: 1, color: tk.divider),
+                          cell(t.translate('คงเหลือ', 'Balance'), '฿${_money(balance)}'),
+                          VerticalDivider(width: 1, color: tk.divider),
+                          cell(t.translate('ขาดอีก', 'Short by'), '฿${_money(short < 0 ? 0 : short)}', color: tk.isDark ? tk.tone(StatusTone.offline).foreground : AppColors.danger),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (exp != null && exp.isAfter(DateTime.now())) ...[
+                    const SizedBox(height: 12),
+                    SecondTicker(
+                      until: exp,
+                      builder: (_, now) => InfoLine(
+                        Icons.schedule_rounded,
+                        t.translate('คิวยังเป็นของคุณ เหลือเวลาเริ่มซัก ${formatMmss(exp.difference(now).inSeconds)}',
+                            'Your spot is held · ${formatMmss(exp.difference(now).inSeconds)} left to start'),
+                        iconColor: tk.isDark ? tk.tone(StatusTone.warn).foreground : AppColors.onHighlight,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(child: OutlineCtaButton(label: t.translate('ไว้ทีหลัง', 'Later'), onPressed: () => Navigator.pop(sheetContext))),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: PrimaryButton(
+                          label: t.translate('เติมเงิน', 'Top up'),
+                          icon: Icons.add_rounded,
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            Navigator.push(context, smoothRoute(const TopupScreen()));
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
           ),
-        ],
-      ),
+        );
+      },
     );
   }
+
+  static String _money(num v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
   /// หมดเวลาซัก → ปิดรอบ (ถ้าเครื่องอื่นปิดให้ไปแล้วจะไม่ทำซ้ำ ป้องกันส่งคำสั่งหยุดซ้ำ)
   Future<void> _stopWashing() async {
@@ -478,6 +529,7 @@ class _WashScreenState extends State<WashScreen> {
   void _startTicking(DateTime finishAt) {
     _timer?.cancel();
     _finishAt = finishAt;
+    _doneAt = null;
 
     setState(() {
       _isWashing = true;
@@ -491,6 +543,7 @@ class _WashScreenState extends State<WashScreen> {
           _remainingSeconds--; 
           if (_remainingSeconds <= 0) {
             _isWashing = false;
+            _doneAt = _finishAt ?? DateTime.now();
             _finishAt = null;
             timer.cancel();
             _stopWashing(); 
@@ -503,165 +556,279 @@ class _WashScreenState extends State<WashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final appProvider = Provider.of<AppProvider>(context);
-    final t = appProvider;
-
-    return Scaffold(
-      backgroundColor: context.sak.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _buildTopBar(t),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: AppMotion.of(context).medium,
-                child: _isStarting
-                    ? _buildStartingOverlay(t)
-                    : ListView(
-                        key: ValueKey('content-$_isWashing'),
-                        padding: EdgeInsets.fromLTRB(AppSpace.gutterOf(context), 4, AppSpace.gutterOf(context), 24),
-                        children: [
-                          // ขั้นที่ 4 "ซัก" ของสำรับ (มาจากหน้าคิว = เห็นขั้นที่ผ่านแล้ว · สแกน QR ตรง = ไม่แสดงขั้น — D9)
-                          StepStack(
-                            current: 4,
-                            caption: widget.bookedAt != null ? t.translate('ขั้นที่ 4 จาก 4', 'Step 4 of 4') : null,
-                            done: [
-                              if (widget.bookedAt != null) DoneStepData(t.translate('จองคิวแล้ว', 'Booked'), _atLabel(t, widget.bookedAt!)),
-                              if (widget.turnAt != null) DoneStepData(t.translate('รอคิวเสร็จ', 'Wait complete'), _atLabel(t, widget.turnAt!)),
-                            ],
-                            contentKey: _isWashing,
-                            front: _buildHeroCard(t),
-                          ),
-                          // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่
-                          if (!_isWashing) ClothesInsideBanner(washerId: widget.washerId),
-                          const SizedBox(height: 16),
-                          _fadeIn(_buildTimeline(t), 100),
-                          if (!_isWashing) ...[
-                            const SizedBox(height: 16),
-                            _fadeIn(_buildMachineInfo(t), 160),
-                          ],
-                        ],
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _isStarting ? null : _buildActionBar(t),
-    );
+    final t = Provider.of<AppProvider>(context);
+    if (_isStarting) return _buildStartingOverlay(t);
+    if (_isWashing) return _buildWashing(t);
+    if (_doneAt != null) return _buildDone(t);
+    return _buildReady(t);
   }
 
-  // ---------- แถบบน: ย้อนกลับ · ชื่อเครื่อง · แจ้งปัญหา ----------
-  Widget _buildTopBar(AppProvider t) {
+  String get _titleText {
     final dormName = _dormName.isNotEmpty ? _dormName : widget.location;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      child: Row(
-        children: [
-          _isStarting
-              ? const SizedBox(width: 44, height: 44)
-              : RoundIconButton(
-                  icon: Icons.chevron_left_rounded,
-                  tooltip: t.translate('ย้อนกลับ', 'Back'),
-                  onPressed: () => Navigator.pop(context),
-                ),
-          Expanded(
-            child: Column(
-              children: [
-                Text(
-                  widget.washerName,
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (dormName.isNotEmpty)
-                  Text(dormName, style: TextStyle(fontSize: 12.5, color: context.sak.text2), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ],
-            ),
-          ),
-          _isStarting
-              ? const SizedBox(width: 44, height: 44)
-              : RoundIconButton(
-                  icon: Icons.error_outline_rounded,
-                  tooltip: t.translate('แจ้งปัญหา', 'Report'),
-                  onPressed: _openReport,
-                ),
-        ],
-      ),
-    );
+    return dormName.isEmpty ? widget.washerName : '$dormName · ${widget.washerName}';
   }
+
+  Widget _topBar(AppProvider t) => HeroTopBar(
+        leading: HeroIconButton.back(context),
+        title: _titleText,
+        trailing: HeroIconButton(Icons.error_outline_rounded, tooltip: t.translate('แจ้งปัญหา', 'Report a problem'), onTap: _openReport),
+      );
 
   /// เวลาเริ่ม/เสร็จของรอบนี้ (ถ้ายังไม่ซัก = ถ้าเริ่มตอนนี้)
   DateTime get _finish => _finishAt ?? DateTime.now().add(Duration(seconds: _totalSeconds));
-  DateTime get _start => _finish.subtract(Duration(seconds: _totalSeconds));
 
-  String _capacityLabel() => _maxLoad == '-' ? '' : '${_maxLoad.replaceAll(RegExp(r'\.0$'), '')} กก.';
+  String _capacityLabel(AppProvider t) =>
+      _maxLoad == '-' ? '-' : t.translate('${_maxLoad.replaceAll(RegExp(r'\.0$'), '')} กก.', '${_maxLoad.replaceAll(RegExp(r'\.0$'), '')} kg');
 
   String _atLabel(AppProvider t, DateTime d) {
     final hm = DateFormat('HH:mm').format(d);
     return t.translate('$hm น.', hm);
   }
 
+  String _minutesLabel(AppProvider t) {
+    if (_totalSeconds < 60) return t.translate('$_totalSeconds วิ', '$_totalSeconds s');
+    final m = (_totalSeconds / 60).round();
+    return t.translate('$m น.', '$m min');
+  }
+
+  /// เวลาหมดสิทธิ์ถึงคิว (มาจากหน้าคิว) — null = เปิดจาก QR / ไม่มีคิว
+  DateTime? get _turnExpiry => widget.turnAt?.add(AppConstants.queueTurn);
+
   /// จางเข้า (ไม่เคลื่อนไหวเมื่อเปิด "ลดการเคลื่อนไหว")
   Widget _fadeIn(Widget w, int delayMs) =>
       AppMotion.of(context).reduce ? w : w.animate().fadeIn(duration: 300.ms, delay: delayMs.ms);
 
-  // ---------- การ์ดหน้า: เหลือเวลา (ฟ้า) / ใช้เวลาซัก (ขาว ก่อนเริ่ม) ----------
-  Widget _buildHeroCard(AppProvider t) {
-    final hm = DateFormat('HH:mm');
+  // ---------------------------------------------------------------
+  // 14 · ถึงคิว / เริ่มซัก
+  // ---------------------------------------------------------------
+  Widget _buildReady(AppProvider t) {
     final tk = context.sak;
-    final onDark = _isWashing;
-    double progress = _isWashing && _totalSeconds > 0 ? (1 - (_remainingSeconds / _totalSeconds)) : 0.0;
+    final exp = _turnExpiry;
+    const sub = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted);
+    return HeroPage(
+      heroHeight: 370,
+      overlap: 44,
+      hero: Column(
+        children: [
+          _topBar(t),
+          const SizedBox(height: 12),
+          const StepBar4(current: 2),
+          const SizedBox(height: 14),
+          HeroChip(widget.turnAt != null ? t.translate('ถึงคิวแล้ว', "It's your turn") : t.translate('เครื่องพร้อมใช้งาน', 'Machine ready'),
+              dotColor: widget.turnAt != null ? AppColors.warm : AppColors.heroDot),
+          const SizedBox(height: 14),
+          if (exp != null && exp.isAfter(DateTime.now())) ...[
+            Text(t.translate('เริ่มซักภายใน', 'Start within'), style: sub),
+            CountdownText(
+              until: exp,
+              onDone: () {
+                if (mounted) setState(() {});
+              },
+              style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w700, color: AppColors.warm, height: 1.05, letterSpacing: -1),
+              semanticsLabel: (d) => t.translate('เหลือเวลาเริ่มซักประมาณ ${d.inMinutes} นาที', 'About ${d.inMinutes} min left to start'),
+            ),
+            const SizedBox(height: 4),
+            Text(t.translate('ก่อน ${_atLabel(t, exp)} ไม่งั้นคิวจะส่งต่อให้คนถัดไป', 'Before ${_atLabel(t, exp)} or your spot passes on'),
+                textAlign: TextAlign.center, style: sub.copyWith(fontSize: 13)),
+          ] else ...[
+            Text(t.translate('ใช้เวลาซัก', 'Wash time'), style: sub),
+            CountdownBig(_formatTime(_totalSeconds), color: Colors.white),
+            const SizedBox(height: 4),
+            SecondTicker(
+              builder: (_, now) => Text(
+                t.translate('ถ้าเริ่มตอนนี้ เสร็จประมาณ ${_atLabel(t, now.add(Duration(seconds: _totalSeconds)))}',
+                    'Start now, done ~${_atLabel(t, now.add(Duration(seconds: _totalSeconds)))}'),
+                textAlign: TextAlign.center,
+                style: sub.copyWith(fontSize: 13),
+              ),
+            ),
+          ],
+        ],
+      ),
+      bottom: BottomCta(children: [
+        StreamBuilder<DocumentSnapshot>(
+          stream: _userStream,
+          builder: (context, snap) {
+            final raw = (snap.data?.data() as Map<String, dynamic>?)?['User_balance'];
+            final balance = raw is num ? raw : num.tryParse(raw?.toString() ?? '');
+            if (balance == null) return const SizedBox.shrink();
+            final after = balance - widget.price;
+            return Text(
+              t.translate('คงเหลือหลังหัก ฿${after.toStringAsFixed(2)}', 'Balance after ฿${after.toStringAsFixed(2)}'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: after < 0 ? AppConstants.errorColor : tk.text2),
+            );
+          },
+        ),
+        PrimaryButton(
+          label: t.translate('ชำระเงินและเริ่มซัก · ฿${widget.price}', 'Pay & start · ฿${widget.price}'),
+          onPressed: () => _onStartPressed(t),
+        ),
+      ]),
+      children: [
+        _fadeIn(
+          StatGrid(items: [
+            StatItem(t.translate('ราคา', 'Price'), '฿${widget.price}'),
+            StatItem(t.translate('เวลาซัก', 'Duration'), _minutesLabel(t)),
+            StatItem(t.translate('ความจุ', 'Capacity'), _capacityLabel(t)),
+            StatItem(t.translate('ยี่ห้อ', 'Brand'), _brand),
+          ]),
+          0,
+        ),
+        // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: ClothesInsideBanner(washerId: widget.washerId)),
+        const SizedBox(height: 14),
+        _fadeIn(_buildTimeline(t), 100),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // 15 · กำลังซัก
+  // ---------------------------------------------------------------
+  Widget _buildWashing(AppProvider t) {
+    double progress = _totalSeconds > 0 ? (1 - (_remainingSeconds / _totalSeconds)) : 0.0;
     progress = progress.clamp(0.0, 1.0);
     final dormName = _dormName.isNotEmpty ? _dormName : widget.location;
-    final meta = [
-      '฿${widget.price}',
-      if (_capacityLabel().isNotEmpty) _capacityLabel(),
-      if (dormName.isNotEmpty) dormName,
-    ].join(' · ');
-    final muted = AppText.small.copyWith(color: onDark ? AppColors.onPrimaryMuted : tk.text3);
-    final big = _isWashing ? _formatTime(_remainingSeconds) : _formatTime(_totalSeconds);
-
-    return StepCard(
-      tone: _isWashing ? StepCardTone.committed : StepCardTone.preview,
-      title: StepCardTitle(_isWashing ? t.translate('เหลือเวลา', 'Remaining') : t.translate('ใช้เวลาซัก', 'Wash time'), onDark: onDark),
-      chip: _isWashing
-          ? StepChip(kind: StepChipKind.washing, label: t.translate('กำลังซัก', 'Washing'))
-          : StepChip(kind: StepChipKind.free, label: t.translate('พร้อมใช้งาน', 'Ready')),
-      gap: 12,
-      children: [
-        Semantics(
-          label: _isWashing ? t.translate('เหลือเวลาซัก $big', '$big remaining') : t.translate('ใช้เวลาซัก $big', 'Wash time $big'),
-          excludeSemantics: true,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(big, style: AppText.display.copyWith(color: onDark ? Colors.white : tk.ink)),
-          ),
-        ),
-        if (_isWashing) ...[
-          StepProgressBar(value: progress, onDark: true),
-          Row(
-            children: [
-              Text('${t.translate('เริ่ม', 'Start')} ${hm.format(_start)}', style: muted),
-              const SizedBox(width: 8),
-              Expanded(child: Text(meta, style: muted, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis)),
-              const SizedBox(width: 8),
-              Text(hm.format(_finish), style: muted),
-            ],
-          ),
-        ] else ...[
-          Text(meta, style: muted, maxLines: 1, overflow: TextOverflow.ellipsis),
-          SecondTicker(
-            builder: (_, now) => NoteRow(
-              icon: Icons.schedule_rounded,
-              text: t.translate('ถ้าเริ่มตอนนี้ เสร็จ ${hm.format(now.add(Duration(seconds: _totalSeconds)))} น.',
-                  'Start now, done ${hm.format(now.add(Duration(seconds: _totalSeconds)))}'),
-            ),
+    return HeroPage(
+      heroHeight: 470,
+      overlap: 44,
+      hero: Column(
+        children: [
+          _topBar(t),
+          const SizedBox(height: 12),
+          const StepBar4(current: 3),
+          const SizedBox(height: 14),
+          HeroChip(t.translate('กำลังซัก', 'Washing'), dotColor: AppColors.heroDot),
+          const SizedBox(height: 18),
+          HeroRing(
+            progress: progress,
+            topLabel: t.translate('เหลือเวลา', 'Time left'),
+            time: _formatTime(_remainingSeconds),
+            bottomLabel: t.translate('เสร็จประมาณ ${_atLabel(t, _finish)}', 'Done ~${_atLabel(t, _finish)}'),
           ),
         ],
+      ),
+      bottom: BottomCta(children: [
+        OutlineCtaButton(
+          label: t.translate('กลับหน้าแรก', 'Back to home'),
+          onPressed: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const HomeScreen()), (route) => false),
+        ),
+        InlineLinkButton(
+          prefix: t.translate('พบปัญหากับเครื่องนี้? ', 'Problem with this machine? '),
+          link: t.translate('แจ้งปัญหา', 'Report it'),
+          onPressed: _openReport,
+        ),
+      ]),
+      children: [
+        StatGrid(items: [
+          StatItem(t.translate('ราคา', 'Price'), '฿${widget.price}'),
+          StatItem(t.translate('เวลาซัก', 'Duration'), _minutesLabel(t)),
+          StatItem(t.translate('ความจุ', 'Capacity'), _capacityLabel(t)),
+          StatItem(t.translate('หอพัก', 'Dorm'), dormName.isEmpty ? '-' : dormName),
+        ]),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 14, 24, 0),
+          child: Column(
+            children: [
+              InfoLine(Icons.check_rounded, t.translate('ไปทำอย่างอื่นได้เลย ไม่ต้องรอหน้าเครื่อง', 'Feel free to leave — no need to wait here'),
+                  iconColor: context.sak.isDark ? context.sak.tone(StatusTone.free).foreground : AppColors.success),
+              InfoLine(
+                Icons.notifications_none_rounded,
+                t.translate('เราจะแจ้งเตือนก่อนซักเสร็จ ${AppConstants.durationLabel(AppConstants.notifyAhead)}',
+                    "We'll notify you ${AppConstants.durationLabel(AppConstants.notifyAhead, thai: false)} before it's done"),
+              ),
+            ],
+          ),
+        ),
       ],
+    );
+  }
+
+  // ---------------------------------------------------------------
+  // 16 · ซักเสร็จ — ผ้าในเครื่องตอนนี้ (load cell เดิม · ไม่แสดงตัวเลข)
+  // ---------------------------------------------------------------
+  Widget _buildDone(AppProvider t) {
+    final pickupBy = _doneAt!.add(AppConstants.clothesRemoveGrace);
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: _washerDocStream,
+      builder: (context, snap) {
+        final w = snap.data?.data();
+        final busyAgain = w != null && AppConstants.washerStatusOf(w['Washer_status']) == AppConstants.washerBusy;
+        final hasClothes = w == null ? true : (w['Clothes_detected'] == true && !busyAgain);
+        return HeroPage(
+          heroHeight: 400,
+          overlap: 40,
+          hero: Column(
+            children: [
+              _topBar(t),
+              const SizedBox(height: 14),
+              HeroChip(t.translate('ซักเสร็จแล้ว', 'Wash complete'), dotColor: AppColors.heroDot),
+              const SizedBox(height: 14),
+              Mascot(pose: MascotPose.happy, size: 140, semanticLabel: t.translate('แรคคูนถือผ้าพับ', 'Raccoon holding folded laundry')),
+              const SizedBox(height: 12),
+              Text(t.translate('ผ้าสะอาดแล้ว! มารับได้เลย', 'All clean! Come pick it up'),
+                  textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white)),
+              const SizedBox(height: 4),
+              SecondTicker(
+                until: pickupBy,
+                builder: (_, now) {
+                  final left = pickupBy.difference(now).inSeconds;
+                  return Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: t.translate('เอาผ้าออกภายใน ', 'Take it out within ')),
+                      TextSpan(
+                        text: formatMmss(left < 0 ? 0 : left),
+                        style: const TextStyle(color: AppColors.warm, fontWeight: FontWeight.w700, fontFeatures: AppText.tabular),
+                      ),
+                    ]),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted),
+                  );
+                },
+              ),
+            ],
+          ),
+          bottom: BottomCta(children: [
+            OutlineCtaButton(
+              label: t.translate('กลับหน้าแรก', 'Back to home'),
+              onPressed: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const HomeScreen()), (route) => false),
+            ),
+            InlineLinkButton(
+              prefix: t.translate('ผ้าไม่ใช่ของคุณ? ', 'Not your laundry? '),
+              link: t.translate('แจ้งปัญหา', 'Report it'),
+              onPressed: _openReport,
+            ),
+          ]),
+          children: [
+            _ClothesNowCard(t: t, hasClothes: hasClothes),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(t.translate('สถานะที่จะเห็น', 'What you will see'),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.sak.text2)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: _ClothesLegend(t: t, hasClothes: true)),
+                      const SizedBox(width: 10),
+                      Expanded(child: _ClothesLegend(t: t, hasClothes: false)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  InfoLine(
+                    Icons.schedule_rounded,
+                    t.translate('ถ้าเกิน ${DateFormat('HH:mm').format(pickupBy)} น. คิวถัดไปจะเริ่มนับเวลา และจะเห็นว่ามีผ้าค้างอยู่',
+                        'After ${DateFormat('HH:mm').format(pickupBy)} the next person starts their turn and sees laundry left inside'),
+                    iconColor: context.sak.isDark ? context.sak.tone(StatusTone.warn).foreground : AppColors.onHighlight,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -679,48 +846,46 @@ class _WashScreenState extends State<WashScreen> {
   }
 
   Widget _buildStartingOverlay(AppProvider appProvider) {
-    return Padding(
-      key: const ValueKey('starting'),
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            transitionBuilder: (child, animation) => ScaleTransition(
-              scale: Tween(begin: 0.7, end: 1.0).animate(animation),
-              child: FadeTransition(opacity: animation, child: child),
-            ),
-            child: Text(
-              '$_startCountdown',
-              key: ValueKey(_startCountdown),
-              style: TextStyle(
-                fontSize: 64,
-                fontWeight: FontWeight.w600,
-                color: AppConstants.primaryTextOf(context),
-                fontFeatures: [FontFeature.tabularFigures()],
+    final tk = context.sak;
+    return Scaffold(
+      backgroundColor: tk.background,
+      body: Padding(
+        key: const ValueKey('starting'),
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SakArt.washer(size: 72, water: true),
+            const SizedBox(height: 20),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => ScaleTransition(
+                scale: Tween(begin: 0.7, end: 1.0).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: Text(
+                '$_startCountdown',
+                key: ValueKey(_startCountdown),
+                style: TextStyle(fontSize: 64, fontWeight: FontWeight.w700, color: tk.primaryText, fontFeatures: AppText.tabular),
               ),
             ),
-          ),
-          const SizedBox(height: 20),
-          _buildProgressBar((5 - _startCountdown) / 5, AppConstants.primaryTextOf(context)),
-          const SizedBox(height: 28),
-          Text(
-            appProvider.translate('กำลังเริ่มเครื่อง', 'Starting the machine'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            appProvider.translate(
-              'กำลังส่งคำสั่งไปยังเครื่องซักผ้า กรุณารอสักครู่',
-              'Sending the start command to the machine. Please wait.'
+            const SizedBox(height: 20),
+            _buildProgressBar((5 - _startCountdown) / 5, tk.primaryText),
+            const SizedBox(height: 28),
+            Text(
+              appProvider.translate('กำลังเริ่มเครื่อง', 'Starting the machine'),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: tk.ink),
+              textAlign: TextAlign.center,
             ),
-            style: TextStyle(fontSize: 14, color: Theme.of(context).hintColor, height: 1.5),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 60),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              appProvider.translate('กำลังส่งคำสั่งไปยังเครื่องซักผ้า กรุณารอสักครู่', 'Sending the start command to the machine. Please wait.'),
+              style: TextStyle(fontSize: 14, color: tk.text2, height: 1.5),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 60),
+          ],
+        ),
       ),
     );
   }
@@ -735,144 +900,54 @@ class _WashScreenState extends State<WashScreen> {
         builder: (context, v, _) => LinearProgressIndicator(
           value: v,
           minHeight: 10,
-          backgroundColor: AppConstants.borderOf(context),
+          backgroundColor: context.sak.soft,
           valueColor: AlwaysStoppedAnimation<Color>(color),
         ),
       ),
     );
   }
 
-  // ---------- ลำดับเหตุการณ์ ----------
+  // ---------- ลำดับเหตุการณ์ (ถ้าเริ่มตอนนี้) — 3 จุด ----------
   Widget _buildTimeline(AppProvider t) {
     Widget card(DateTime now) {
       final hm = DateFormat('HH:mm');
-      final finish = _isWashing ? _finish : now.add(Duration(seconds: _totalSeconds));
-      final start = finish.subtract(Duration(seconds: _totalSeconds));
-      final notifyAt = finish.subtract(AppConstants.notifyAhead);
+      final finish = now.add(Duration(seconds: _totalSeconds));
       final pickupBy = finish.add(AppConstants.clothesRemoveGrace);
-      final notified = _isWashing && !now.isBefore(notifyAt);
       final aheadLabel = AppConstants.durationLabel(AppConstants.notifyAhead, thai: t.language == 'th');
-
-      final rows = <_TimelineRow>[
-        _isWashing
-            ? _TimelineRow(state: _StepState.done, label: t.translate('เริ่มซัก', 'Started'), time: hm.format(start))
-            : _TimelineRow(
-                state: _StepState.current,
-                label: t.translate('ชำระเงินและเริ่มซัก', 'Pay & start'),
-                time: t.translate('ตอนนี้', 'Now'),
-                sub: t.translate('หักเงิน ฿${widget.price} จากวอลเล็ต', '฿${widget.price} from your wallet'),
-              ),
-        _TimelineRow(
-          state: !_isWashing ? _StepState.pending : (notified ? _StepState.done : _StepState.current),
-          label: t.translate('กำลังซัก', 'Washing'),
-          time: _isWashing && !notified ? t.translate('ตอนนี้', 'Now') : _durationLabel(t),
-          sub: _isWashing && !notified
-              ? t.translate('ไปทำอย่างอื่นได้เลย ไม่ต้องรอหน้าเครื่อง', 'Feel free to leave, no need to wait here')
-              : null,
-        ),
-        _TimelineRow(
-          state: notified ? _StepState.current : _StepState.pending,
-          icon: Icons.notifications_none_rounded,
-          label: t.translate('แจ้งเตือนล่วงหน้า', 'Heads-up'),
-          time: hm.format(notifyAt),
-          sub: t.translate('อีก $aheadLabel จะซักเสร็จ', '$aheadLabel before done'),
-        ),
-        _TimelineRow(state: _StepState.pending, label: t.translate('ซักเสร็จ', 'Done'), time: hm.format(finish)),
-        _TimelineRow(
-          state: _StepState.pending,
-          label: t.translate('เอาผ้าออกภายใน', 'Take laundry out by'),
-          time: hm.format(pickupBy),
-          sub: t.translate('หลังจากนั้นคิวถัดไปจะเริ่มนับเวลา', "After that the next person's turn starts"),
-          last: true,
-        ),
-      ];
-
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: context.sak.surface,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: AppShadow.cardOf(context),
-        ),
+      final graceLabel = AppConstants.durationLabel(AppConstants.clothesRemoveGrace, thai: t.language == 'th');
+      return SoftCard(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              _isWashing ? t.translate('ลำดับเหตุการณ์', 'Timeline') : t.translate('ลำดับเหตุการณ์ (ถ้าเริ่มตอนนี้)', 'Timeline (if you start now)'),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            CardTitle(t.translate('ลำดับเหตุการณ์ (ถ้าเริ่มตอนนี้)', 'Timeline (if you start now)')),
+            const SizedBox(height: 14),
+            _TimelineRow(
+              state: _StepState.current,
+              time: t.translate('ตอนนี้', 'Now'),
+              label: t.translate('เริ่มซัก', 'Start'),
+              sub: t.translate('หักเงิน ฿${widget.price} จากวอลเล็ต', '฿${widget.price} from your wallet'),
             ),
-            const SizedBox(height: 16),
-            ...rows,
+            _TimelineRow(
+              state: _StepState.pending,
+              time: hm.format(finish),
+              label: t.translate('ซักเสร็จ', 'Done'),
+              sub: t.translate('แจ้งเตือนล่วงหน้า $aheadLabel', 'Heads-up $aheadLabel before'),
+            ),
+            _TimelineRow(
+              state: _StepState.warm,
+              time: hm.format(pickupBy),
+              label: t.translate('เอาผ้าออกภายใน $graceLabel', 'Take laundry out within $graceLabel'),
+              sub: t.translate('หลังจากนั้นคิวถัดไปจะเริ่มนับเวลา', "After that the next person's turn starts"),
+              last: true,
+            ),
           ],
         ),
       );
     }
 
-    // ซักอยู่: อัปเดตเมื่อถึงเวลาแจ้งเตือน · ยังไม่ซัก: เวลาเลื่อนตามนาฬิกา
+    // เวลาเลื่อนตามนาฬิกา
     return SecondTicker(builder: (_, now) => card(now));
-  }
-
-  // ---------- ข้อมูลเครื่อง (ก่อนเริ่มซัก) ----------
-  Widget _buildMachineInfo(AppProvider t) {
-    Widget row(IconData icon, String label, String value) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: context.sak.text2),
-            const SizedBox(width: 10),
-            Text(label, style: TextStyle(fontSize: 14, color: context.sak.text2)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(value,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      decoration: BoxDecoration(
-        color: context.sak.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: AppShadow.cardOf(context),
-      ),
-      child: Column(
-        children: [
-          row(Icons.sell_outlined, t.translate('ยี่ห้อ', 'Brand'), _brand),
-          row(Icons.scale_outlined, t.translate('ความจุ', 'Capacity'), _maxLoad == '-' ? '-' : '$_maxLoad kg'),
-          row(Icons.location_on_outlined, t.translate('ตำแหน่ง', 'Location'), widget.location),
-        ],
-      ),
-    );
-  }
-
-  // ---------- ปุ่มล่าง + ลิงก์แจ้งปัญหา ----------
-  Widget _buildActionBar(AppProvider t) {
-    return BottomActionBar(
-      children: [
-        _isWashing
-            ? SoftButton(
-                label: t.translate('กลับหน้าแรก', 'Back to Home'),
-                onPressed: () => Navigator.pushAndRemoveUntil(context, fadeRoute(const HomeScreen()), (route) => false),
-              )
-            : PrimaryButton(
-                label: t.translate('เริ่มซักผ้า · ฿${widget.price}', 'Start washing · ฿${widget.price}'),
-                icon: Icons.play_arrow_rounded,
-                onPressed: () => _onStartPressed(t),
-              ),
-        InlineLinkButton(
-          prefix: t.translate('พบปัญหากับเครื่องนี้? ', 'Problem with this machine? '),
-          link: t.translate('แจ้งปัญหา', 'Report it'),
-          onPressed: _openReport,
-        ),
-      ],
-    );
   }
 
   Future<void> _onStartPressed(AppProvider appProvider) async {
@@ -920,216 +995,157 @@ class _WashScreenState extends State<WashScreen> {
       debugPrint('Error checking machine status: $e');
     }
     if (mounted) {
-      _showPaymentSheet(appProvider);
+      HapticFeedback.mediumImpact();
+      _processPaymentAndStart();
     }
-  }
-
-  void _showPaymentSheet(AppProvider appProvider) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      // ให้ sheet สูงตามเนื้อหา (ค่าเริ่มต้นจำกัด ~56% ของจอ ทำให้ปุ่มล้น)
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        Widget row(String label, String value, {bool emphasize = false, Color? color}) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                Text(label, style: TextStyle(fontSize: 14, color: Theme.of(sheetContext).hintColor)),
-                const Spacer(),
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: emphasize ? 18 : 14,
-                    fontWeight: emphasize ? FontWeight.w600 : FontWeight.w500,
-                    color: color,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return Container(
-          padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.of(sheetContext).padding.bottom),
-          decoration: BoxDecoration(
-            color: Theme.of(sheetContext).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(color: AppConstants.borderOf(sheetContext), borderRadius: BorderRadius.circular(2)),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                appProvider.translate('ยืนยันการซักผ้า', 'Confirm Washing'),
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Theme.of(sheetContext).cardColor,
-                  borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-                  border: Border.all(color: AppConstants.borderOf(sheetContext)),
-                ),
-                child: StreamBuilder<DocumentSnapshot>(
-                  stream: FirebaseFirestore.instance.collection(AppConstants.colUser).doc(currentUser?.uid).snapshots(),
-                  builder: (context, snapshot) {
-                    int? balance;
-                    if (snapshot.hasData && snapshot.data!.exists) {
-                      final raw = (snapshot.data!.data() as Map<String, dynamic>)['User_balance'] ?? 0;
-                      balance = raw is num ? raw.toInt() : int.tryParse(raw.toString());
-                    }
-                    final after = balance != null ? balance - widget.price : null;
-
-                    return Column(
-                      children: [
-                        row(appProvider.translate('เครื่อง', 'Machine'), widget.washerName),
-                        row(appProvider.translate('ตำแหน่ง', 'Location'), widget.location),
-                        row(appProvider.translate('เวลาซัก', 'Duration'), _durationLabel(appProvider)),
-                        const Divider(height: 20),
-                        row(appProvider.translate('ยอดเงินในวอลเล็ต', 'Wallet balance'), balance != null ? '฿$balance' : '-'),
-                        row(
-                          appProvider.translate('คงเหลือหลังชำระ', 'Balance after'),
-                          after != null ? '฿$after' : '-',
-                          color: after != null && after < 0 ? AppConstants.errorColor : null,
-                        ),
-                        const Divider(height: 20),
-                        row(appProvider.translate('ยอดชำระ', 'Total'), '฿${widget.price}', emphasize: true, color: AppConstants.primaryTextOf(context)),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: Text(appProvider.translate('ยกเลิก', 'Cancel')),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        Navigator.pop(sheetContext);
-                        _processPaymentAndStart();
-                      },
-                      child: Text(appProvider.translate('ชำระและเริ่มซัก', 'Pay & Start')),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          ),
-        );
-      },
-    );
   }
 }
 
 // ============================================================
-// แถวในไทม์ไลน์ (จุด + เส้นเชื่อม + ข้อความ)
+// แถวในไทม์ไลน์: เวลา (ซ้าย) · จุด · ข้อความ (mockup 14)
 // ============================================================
-enum _StepState { done, current, pending }
+enum _StepState { current, pending, warm }
 
 class _TimelineRow extends StatelessWidget {
   final _StepState state;
   final String label;
   final String? time;
   final String? sub;
-  final IconData? icon;
   final bool last;
-  const _TimelineRow({required this.state, required this.label, this.time, this.sub, this.icon, this.last = false});
+  const _TimelineRow({required this.state, required this.label, this.time, this.sub, this.last = false});
 
   @override
   Widget build(BuildContext context) {
-    final dark = context.sak.isDark;
-    final muted = context.sak.text2;
-    final accent = context.sak.primaryText;
-    final lineColor = state == _StepState.done ? accent : (dark ? Colors.white12 : context.sak.divider);
-
+    final tk = context.sak;
     final Widget marker = switch (state) {
-      _StepState.done => Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
-          child: Icon(Icons.check_rounded, size: 15, color: dark ? AppColors.darkBackground : Colors.white),
-        ),
       _StepState.current => Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            color: dark ? Colors.white10 : context.sak.soft,
-            shape: BoxShape.circle,
-            border: Border.all(color: accent, width: 2),
-          ),
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(color: tk.surface, shape: BoxShape.circle, border: Border.all(color: tk.primaryText, width: 2)),
           alignment: Alignment.center,
-          child: Container(width: 10, height: 10, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+          child: Container(width: 8, height: 8, decoration: BoxDecoration(color: tk.primaryText, shape: BoxShape.circle)),
         ),
+      _StepState.warm => Container(width: 14, height: 14, decoration: const BoxDecoration(color: AppColors.warm, shape: BoxShape.circle)),
       _StepState.pending => Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            color: context.sak.surface,
-            shape: BoxShape.circle,
-            border: Border.all(color: dark ? Colors.white24 : context.sak.ring, width: 2),
-          ),
-          child: icon != null ? Icon(icon, size: 13, color: muted) : null,
+          width: 14,
+          height: 14,
+          decoration: BoxDecoration(color: tk.surface, shape: BoxShape.circle, border: Border.all(color: tk.ring, width: 2)),
         ),
     };
-
-    final labelStyle = switch (state) {
-      _StepState.done => TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: context.sak.text2),
-      _StepState.current => TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: accent),
-      _StepState.pending => const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-    };
-    final timeStyle = state == _StepState.current
-        ? TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: accent)
-        : TextStyle(fontSize: 13, color: muted);
-
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Column(
-            children: [
-              marker,
-              if (!last) Expanded(child: Container(width: 2, constraints: const BoxConstraints(minHeight: 22), color: lineColor)),
-            ],
+          SizedBox(
+            width: 52,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Text(time ?? '', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: tk.ink, fontFeatures: AppText.tabular)),
+            ),
           ),
-          const SizedBox(width: 14),
+          SizedBox(width: 22, child: Padding(padding: const EdgeInsets.only(top: 2), child: Align(alignment: Alignment.topCenter, child: marker))),
+          const SizedBox(width: 10),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: last ? 0 : 14, top: 2),
+              padding: EdgeInsets.only(bottom: last ? 0 : 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(label, style: labelStyle)),
-                      if (time != null) Text(time!, style: timeStyle),
-                    ],
-                  ),
+                  Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: tk.ink)),
                   if (sub != null) ...[
                     const SizedBox(height: 2),
-                    Text(sub!, style: TextStyle(fontSize: 13, color: muted)),
+                    Text(sub!, style: TextStyle(fontSize: 12.5, color: tk.text2)),
                   ],
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 16 · การ์ด "ผ้าในเครื่องตอนนี้" — ขอบเหลือง (ยังมีผ้า) / เขียว (เครื่องว่างแล้ว) · ไม่แสดงตัวเลข
+class _ClothesNowCard extends StatelessWidget {
+  final AppProvider t;
+  final bool hasClothes;
+  const _ClothesNowCard({required this.t, required this.hasClothes});
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.sak;
+    final green = tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success;
+    final warn = tk.isDark ? tk.tone(StatusTone.warn).foreground : AppColors.onHighlight;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: tk.surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: hasClothes ? AppColors.warm : green, width: 2),
+          boxShadow: tk.isDark ? null : AppShadow.card,
+        ),
+        child: Row(
+            children: [
+              SakArt.washerClothes(hasClothes: hasClothes, size: 64),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.translate('ผ้าในเครื่องตอนนี้', 'Laundry in the machine now'),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tk.text2)),
+                    const SizedBox(height: 2),
+                    Text(
+                      hasClothes ? t.translate('ยังมีผ้าอยู่', 'Still inside') : t.translate('เครื่องว่างแล้ว', 'Machine is empty'),
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: hasClothes ? warn : green),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      hasClothes
+                          ? t.translate('เอาผ้าออกแล้ว ระบบจะรู้เองและปิดคิวให้ ไม่ต้องกดอะไร', "Once you take it out we'll know and close your turn — no tap needed")
+                          : t.translate('ปิดคิวให้แล้ว ขอบคุณที่ใช้บริการ', 'Your turn is closed. Thanks!'),
+                      style: TextStyle(fontSize: 12.5, color: tk.text2, height: 1.45),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+      ),
+    ).animate(key: ValueKey(hasClothes)).fadeIn(duration: 250.ms);
+  }
+}
+
+/// ตัวอย่างสถานะ 2 แบบ (ยังมีผ้าอยู่ / เครื่องว่างแล้ว)
+class _ClothesLegend extends StatelessWidget {
+  final AppProvider t;
+  final bool hasClothes;
+  const _ClothesLegend({required this.t, required this.hasClothes});
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.sak;
+    final tone = tk.tone(hasClothes ? StatusTone.warn : StatusTone.free);
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: tone.background, borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          SakArt.washerClothes(hasClothes: hasClothes, size: 28),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(hasClothes ? t.translate('ยังมีผ้าอยู่', 'Still inside') : t.translate('เครื่องว่างแล้ว', 'Empty'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: tone.foreground)),
+                Text(hasClothes ? t.translate('รอเอาออก', 'Waiting') : t.translate('ปิดคิวให้แล้ว', 'Turn closed'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: tone.foreground)),
+              ],
             ),
           ),
         ],

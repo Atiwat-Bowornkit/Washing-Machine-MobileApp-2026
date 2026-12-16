@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'app_provider.dart';
+import 'app_tokens.dart';
 import 'constants.dart';
 
 /// แถบแจ้ง "ตอนนี้มีผ้าอยู่ในเครื่อง" — แสดงเมื่อเครื่องไม่ได้ซักอยู่ (ว่าง / ซักเสร็จแล้ว) แต่ load cell ยังเจอผ้า
@@ -42,27 +43,27 @@ class ClothesInsideNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const color = AppConstants.warningColor;
+    final tone = context.sak.tone(StatusTone.warn);
+    final color = tone.foreground;
     return Container(
       margin: margin,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: tone.background,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
-          const Icon(Icons.checkroom_rounded, color: color),
+          Icon(Icons.checkroom_rounded, color: color),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(text, style: const TextStyle(fontWeight: FontWeight.w600, color: color)),
+                Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
                 if (detail != null) ...[
                   const SizedBox(height: 2),
-                  Text(detail!, style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
+                  Text(detail!, style: TextStyle(fontSize: 12.5, color: color)),
                 ],
               ],
             ),

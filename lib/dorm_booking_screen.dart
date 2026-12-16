@@ -11,8 +11,9 @@ import 'app_tokens.dart';
 import 'constants.dart';
 import 'dorm_booking_service.dart';
 import 'dorm_booking_ui.dart';
+import 'hero_kit.dart';
 import 'queue_screen.dart';
-import 'step_stack.dart';
+import 'sak_art.dart';
 
 /// หน้าจองคิวระดับหอ (เต็มจอ · ขั้นที่ 1 ของสำรับ) — แทน bottom sheet เดิม
 ///
@@ -108,177 +109,129 @@ class _DormBookingScreenState extends State<DormBookingScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Provider.of<AppProvider>(context);
-    final tk = context.sak;
-    final gutter = AppSpace.gutterOf(context);
 
-    return Scaffold(
-      backgroundColor: tk.background,
-      body: SafeArea(
-        bottom: false,
-        child: FutureBuilder<BookingPlan>(
-          future: _preview,
-          builder: (context, snap) {
-            final plan = snap.data;
-            final loading = snap.connectionState != ConnectionState.done;
-            final canBook = !loading && plan != null && plan.slots.isNotEmpty && !_booking;
+    return FutureBuilder<BookingPlan>(
+      future: _preview,
+      builder: (context, snap) {
+        final plan = snap.data;
+        final loading = snap.connectionState != ConnectionState.done;
+        final canBook = !loading && plan != null && plan.slots.isNotEmpty && !_booking;
+        final first = (plan != null && plan.slots.isNotEmpty) ? plan.slots.first : null;
+        final now = DateTime.now();
 
-            return Column(
+        return PopScope(
+          canPop: !_booking,
+          child: HeroPage(
+            heroHeight: 334,
+            overlap: 40,
+            hero: Column(
               children: [
-                // แถบบน
-                Padding(
-                  padding: EdgeInsets.fromLTRB(gutter - 4, 8, gutter - 4, 12),
-                  child: Row(
-                    children: [
-                      RoundIconButton(
-                        icon: Icons.chevron_left_rounded,
-                        tooltip: t.translate('ย้อนกลับ', 'Back'),
-                        onPressed: _booking ? null : () => Navigator.maybePop(context),
-                      ),
-                      Expanded(
-                        child: Text(
-                          widget.dormName.isEmpty ? t.translate('จองคิว', 'Book') : t.translate('จองคิว · ${widget.dormName}', 'Book · ${widget.dormName}'),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.title.copyWith(color: tk.ink),
-                        ),
-                      ),
-                      const SizedBox(width: 44),
-                    ],
+                HeroTopBar(
+                  leading: HeroIconButton.back(context, onTap: _booking ? () {} : null),
+                  title: widget.dormName.isEmpty ? t.translate('จองคิว', 'Book') : t.translate('จองคิว · ${widget.dormName}', 'Book · ${widget.dormName}'),
+                ),
+                const SizedBox(height: 14),
+                const StepBar4(current: 0),
+                const SizedBox(height: 22),
+                if (loading)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 30),
+                    child: SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white)),
+                  )
+                else if (first == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: Text(
+                      (snap.hasError || plan == null)
+                          ? bookingErrorText(t, 'other')
+                          : plan.remaining == 0
+                              ? bookingErrorText(t, 'limit_reached', limit: plan.limit)
+                              : bookingErrorText(t, plan.limit == 0 ? 'no_washer' : 'all_full'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white, height: 1.45),
+                    ),
+                  )
+                else ...[
+                  Text(t.translate('ซักได้ประมาณ', 'You can wash around'),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted)),
+                  const SizedBox(height: 2),
+                  CountdownBig(
+                    first.startNow ? t.translate('ตอนนี้', 'Now') : _at(t, first.start.isBefore(now) ? now : first.start),
+                    fontSize: 52,
+                    color: Colors.white,
                   ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(gutter, 4, gutter, AppSpace.xxl),
-                    physics: const BouncingScrollPhysics(),
-                    children: [
-                      StepStack(
-                        current: 1,
-                        caption: t.translate('ขั้นที่ 1 จาก 4', 'Step 1 of 4'),
-                        contentKey: loading ? 'loading' : '${plan?.slots.length}-${snap.hasError}',
-                        front: _front(context, t, plan, loading, snap.hasError),
-                        peeks: plan != null && plan.slots.isNotEmpty ? 2 : 0,
-                        nextHint: t.translate('ถัดไป: รอคิว → ถึงคิว → ซัก', 'Next: wait → your turn → wash'),
-                      ),
-                      if (plan != null && plan.limit > 1) ...[
-                        const SizedBox(height: AppSpace.xl),
-                        _CountCard(
-                          t: t,
-                          count: _count,
-                          remaining: plan.remaining,
-                          limit: plan.limit,
-                          enabled: !_booking,
-                          onChanged: _setCount,
-                        ),
-                      ],
-                      const SizedBox(height: AppSpace.lg),
-                      _RulesCard(t: t),
-                      if (_error != null) ...[
-                        const SizedBox(height: AppSpace.lg),
-                        _ErrorNote(text: _error!),
-                      ],
-                    ],
+                  const SizedBox(height: 10),
+                  WarmPill(
+                    first.startNow
+                        ? t.translate('มีเครื่องว่าง · มาเริ่มซักภายใน ${AppConstants.durationLabel(AppConstants.queueTurn)}',
+                            'Free now · start within ${AppConstants.durationLabel(AppConstants.queueTurn, thai: false)}')
+                        : t.translate('ถ้าจองตอนนี้ ได้คิวที่ ${first.position}', 'Book now → spot #${first.position}'),
                   ),
-                ),
-                BottomActionBar(
-                  children: [
-                    if (!loading && (snap.hasError || plan == null))
-                      PrimaryButton(label: t.translate('ลองใหม่', 'Try again'), icon: Icons.refresh_rounded, onPressed: _reload)
-                    else
-                      PrimaryButton(
-                        label: _booking
-                            ? t.translate('กำลังจอง...', 'Booking...')
-                            : (_count > 1 ? t.translate('ยืนยันจองคิว $_count เครื่อง', 'Book $_count machines') : t.translate('ยืนยันจองคิว', 'Confirm')),
-                        icon: Icons.event_available_rounded,
-                        busy: _booking,
-                        onPressed: canBook ? () => _confirm(t) : null,
-                      ),
-                  ],
-                ),
+                ],
               ],
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  /// การ์ดหน้า: คิวที่ได้ + เวลาที่ได้ซัก (คำตอบ 2 วินาที)
-  Widget _front(BuildContext context, AppProvider t, BookingPlan? plan, bool loading, bool hasError) {
-    final tk = context.sak;
-    if (loading) {
-      return const StepCard(
-        tone: StepCardTone.preview,
-        children: [SizedBox(height: 120, child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)))],
-      );
-    }
-    if (hasError || plan == null || plan.slots.isEmpty) {
-      final (String text, IconData icon, StatusTone tone) = (hasError || plan == null)
-          ? (bookingErrorText(t, 'other'), Icons.cloud_off_rounded, StatusTone.offline)
-          : plan.remaining == 0
-              ? (bookingErrorText(t, 'limit_reached', limit: plan.limit), Icons.check_circle_outline_rounded, StatusTone.step)
-              : (bookingErrorText(t, plan.limit == 0 ? 'no_washer' : 'all_full'), Icons.do_not_disturb_on_outlined, StatusTone.warn);
-      final c = tk.tone(tone);
-      return StepCard(
-        tone: StepCardTone.paused,
-        children: [
-          Row(
+            ),
+            bottom: BottomCta(children: [
+              if (!loading && (snap.hasError || plan == null))
+                PrimaryButton(label: t.translate('ลองใหม่', 'Try again'), icon: Icons.refresh_rounded, onPressed: _reload)
+              else
+                PrimaryButton(
+                  label: _booking
+                      ? t.translate('กำลังจอง...', 'Booking...')
+                      : (_count > 1 ? t.translate('ยืนยันจองคิว $_count เครื่อง', 'Book $_count machines') : t.translate('ยืนยันจองคิว', 'Confirm booking')),
+                  busy: _booking,
+                  onPressed: canBook ? () => _confirm(t) : null,
+                ),
+            ]),
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(color: c.background, shape: BoxShape.circle),
-                child: Icon(icon, color: c.foreground),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(child: Text(text, style: AppText.body.copyWith(color: tk.ink, fontWeight: FontWeight.w600))),
+              if (plan != null && plan.slots.isNotEmpty) ...[
+                OverlapCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _CountRow(
+                        t: t,
+                        count: _count,
+                        remaining: plan.remaining,
+                        limit: plan.limit,
+                        enabled: !_booking && plan.limit > 1,
+                        onChanged: _setCount,
+                      ),
+                      const SizedBox(height: 14),
+                      for (final s in plan.slots) ...[
+                        _SlotRow(slot: s, at: s.startNow ? t.translate('ว่างตอนนี้', 'Free now') : _at(t, s.start), t: t),
+                        if (s != plan.slots.last) const SizedBox(height: 8),
+                      ],
+                      if (plan.partial) ...[
+                        const SizedBox(height: 10),
+                        InfoLine(
+                          Icons.info_outline_rounded,
+                          t.translate('ว่างแค่ ${plan.slots.length} เครื่อง จะได้เท่าที่ว่าง', 'Only ${plan.slots.length} available — you get what is free'),
+                        ),
+                      ],
+                      if (first != null && first.restBefore) ...[
+                        const SizedBox(height: 6),
+                        InfoLine(Icons.coffee_outlined, t.translate('เวลานี้รวมช่วงพักเครื่องแล้ว', 'This time includes a machine rest')),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ] else
+                const SizedBox(height: 40),
+              _RulesCard(t: t),
+              if (_error != null) ...[
+                const SizedBox(height: 14),
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _ErrorNote(text: _error!)),
+              ],
             ],
           ),
-        ],
-      );
-    }
-
-    final first = plan.slots.first;
-    final now = DateTime.now();
-    return StepCard(
-      tone: StepCardTone.preview,
-      title: Align(alignment: Alignment.centerLeft, child: StepChip(kind: StepChipKind.step, label: t.translate('จองคิว', 'Book'))),
-      chip: first.startNow
-          ? StepChip(kind: StepChipKind.free, label: t.translate('ว่างตอนนี้', 'Free now'))
-          : first.restBefore
-              ? StepChip(kind: StepChipKind.rest, label: t.translate('รวมพักเครื่อง', 'Incl. rest'))
-              : null,
-      children: [
-        StatSplit(
-          leftLabel: t.translate('ถ้าจองตอนนี้ ได้คิวที่', 'Book now, spot'),
-          leftValue: '${first.position}',
-          rightLabel: t.translate('ซักได้ประมาณ', 'Wash around'),
-          rightValue: first.startNow ? t.translate('ตอนนี้', 'Now') : _at(t, first.start.isBefore(now) ? now : first.start),
-          rightSub: [
-            first.washerName,
-            if (first.location.isNotEmpty) first.location,
-            if (first.price > 0) '฿${first.price}',
-          ].join(' · '),
-        ),
-        if (first.startNow)
-          NoteRow(
-            icon: Icons.timer_outlined,
-            text: t.translate('มาเริ่มซักภายใน ${AppConstants.durationLabel(AppConstants.queueTurn)} หลังจอง',
-                'Start within ${AppConstants.durationLabel(AppConstants.queueTurn, thai: false)} after booking'),
-          ),
-        // จองหลายเครื่อง: เครื่องถัด ๆ ไป
-        for (final s in plan.slots.skip(1)) _SlotRow(slot: s, at: s.startNow ? t.translate('ว่างตอนนี้', 'Free now') : _at(t, s.start), t: t),
-        if (plan.partial)
-          NoteRow(
-            icon: Icons.info_outline_rounded,
-            text: t.translate('ว่างแค่ ${plan.slots.length} เครื่อง จะได้เท่าที่ว่าง', 'Only ${plan.slots.length} available — you get what is free'),
-          ),
-      ],
+        );
+      },
     );
   }
 }
 
-/// เครื่องที่ 2, 3, … ที่จะได้ (กรณีจองหลายเครื่อง)
+/// เครื่องที่จะได้ (พื้น soft · ภาพเครื่อง · คิวที่ · เวลา)
 class _SlotRow extends StatelessWidget {
   final BookingSlot slot;
   final String at;
@@ -289,16 +242,27 @@ class _SlotRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tk = context.sak;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: tk.soft, borderRadius: BorderRadius.circular(AppRadius.button)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(color: tk.soft, borderRadius: BorderRadius.circular(16)),
       child: Row(
         children: [
-          Icon(Icons.local_laundry_service_rounded, size: 20, color: tk.primaryText),
-          const SizedBox(width: 10),
+          SakArt.washer(size: 30),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(slot.washerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body.copyWith(color: tk.ink, fontWeight: FontWeight.w600)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(slot.washerName,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: tk.ink)),
+                Text(
+                  t.translate('คิวที่ ${slot.position} · ระบบเลือกเครื่องที่ได้ซักเร็วสุด', 'Spot ${slot.position} · soonest machine picked for you'),
+                  style: TextStyle(fontSize: 12, color: tk.text2, height: 1.4),
+                ),
+              ],
+            ),
           ),
-          Text(t.translate('คิวที่ ${slot.position} · $at', 'Spot ${slot.position} · $at'), style: AppText.caption.copyWith(color: tk.text2)),
+          const SizedBox(width: 8),
+          Text(at, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: tk.primaryText, fontFeatures: AppText.tabular)),
         ],
       ),
     );
@@ -306,60 +270,67 @@ class _SlotRow extends StatelessWidget {
 }
 
 /// เลือกจำนวนเครื่อง (จองได้ไม่เกินจำนวนเครื่องที่เปิดใช้ในหอ)
-class _CountCard extends StatelessWidget {
+class _CountRow extends StatelessWidget {
   final AppProvider t;
   final int count;
   final int remaining;
   final int limit;
   final bool enabled;
   final ValueChanged<int> onChanged;
-  const _CountCard({required this.t, required this.count, required this.remaining, required this.limit, required this.enabled, required this.onChanged});
+  const _CountRow({required this.t, required this.count, required this.remaining, required this.limit, required this.enabled, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
     final tk = context.sak;
-    Widget step(IconData icon, String label, VoidCallback? onTap) => IconButton.outlined(
-          tooltip: label,
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          onPressed: onTap,
-          icon: Icon(icon, size: 20),
+    Widget step(IconData icon, String label, VoidCallback? onTap, {bool filled = false}) => Semantics(
+          button: true,
+          label: label,
+          child: Material(
+            color: filled ? tk.soft : tk.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: filled ? BorderSide.none : BorderSide(color: tk.ring),
+            ),
+            child: InkWell(
+              customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              onTap: onTap,
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(icon, size: 20, color: onTap == null ? tk.text3 : (filled ? tk.onSoft : tk.text2)),
+              ),
+            ),
+          ),
         );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg, vertical: AppSpace.md),
-      decoration: BoxDecoration(
-        color: tk.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: AppShadow.cardOf(context),
-        border: tk.isDark ? Border.all(color: tk.divider) : null,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t.translate('จำนวนเครื่อง', 'Machines'), style: AppText.body.copyWith(color: tk.ink, fontWeight: FontWeight.w600)),
-                Text(t.translate('จองได้อีก $remaining จาก $limit เครื่อง', '$remaining of $limit left to book'), style: AppText.caption.copyWith(color: tk.text3)),
-              ],
-            ),
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.translate('จำนวนเครื่อง', 'Machines'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: tk.ink)),
+              Text(t.translate('จองได้อีก $remaining จาก $limit เครื่อง', '$remaining of $limit left to book'),
+                  style: TextStyle(fontSize: 12, color: tk.text2)),
+            ],
           ),
-          step(Icons.remove_rounded, t.translate('ลดจำนวน', 'Fewer'), enabled && count > 1 ? () => onChanged(count - 1) : null),
-          Semantics(
-            label: t.translate('$count เครื่อง', '$count machines'),
-            excludeSemantics: true,
-            child: SizedBox(
-              width: 44,
-              child: Text('$count', textAlign: TextAlign.center, style: AppText.h2.copyWith(color: tk.ink, fontFeatures: AppText.tabular)),
-            ),
+        ),
+        step(Icons.remove_rounded, t.translate('ลดจำนวน', 'Fewer'), enabled && count > 1 ? () => onChanged(count - 1) : null),
+        Semantics(
+          label: t.translate('$count เครื่อง', '$count machines'),
+          excludeSemantics: true,
+          child: SizedBox(
+            width: 76,
+            child: Text(t.translate('$count เครื่อง', '$count'),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: tk.ink, fontFeatures: AppText.tabular)),
           ),
-          step(Icons.add_rounded, t.translate('เพิ่มจำนวน', 'More'), enabled && count < remaining ? () => onChanged(count + 1) : null),
-        ],
-      ),
+        ),
+        step(Icons.add_rounded, t.translate('เพิ่มจำนวน', 'More'), enabled && count < remaining ? () => onChanged(count + 1) : null, filled: true),
+      ],
     );
   }
 }
 
-/// กติกาการจอง (ข้อความเดิมจาก bottom sheet)
+/// กติกาการจอง — เครื่องหมายถูกสีเขียว
 class _RulesCard extends StatelessWidget {
   final AppProvider t;
   const _RulesCard({required this.t});
@@ -369,34 +340,28 @@ class _RulesCard extends StatelessWidget {
     final tk = context.sak;
     final turn = AppConstants.durationLabel(AppConstants.queueTurn);
     final turnEn = AppConstants.durationLabel(AppConstants.queueTurn, thai: false);
-    Widget rule(IconData icon, String text) => Padding(
+    final check = tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success;
+    Widget rule(String text) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: tk.primaryText),
+              Icon(Icons.check_rounded, size: 18, color: check),
               const SizedBox(width: 10),
-              Expanded(child: Text(text, style: AppText.caption.copyWith(color: tk.text2, fontWeight: FontWeight.w400))),
+              Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: tk.text2, height: 1.45))),
             ],
           ),
         );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.md),
-      decoration: BoxDecoration(
-        color: tk.surface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        boxShadow: AppShadow.cardOf(context),
-        border: tk.isDark ? Border.all(color: tk.divider) : null,
-      ),
+    return SoftCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t.translate('ก่อนจอง', 'Before you book'), style: AppText.body.copyWith(color: tk.ink, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          rule(Icons.notifications_active_outlined, t.translate('แจ้งเตือนเมื่อใกล้ถึงคิว และเมื่อถึงคิว', "We'll notify you before and when it's your turn")),
-          rule(Icons.timer_outlined, t.translate('ถึงคิวแล้วมีเวลา $turn มาเริ่มซัก', 'You have $turnEn to start once it is your turn')),
-          rule(Icons.redo_rounded, t.translate('ไม่มาตามเวลา คิวจะถูกส่งต่อให้คนถัดไป', "If you don't show up, your spot passes on")),
-          rule(Icons.cancel_outlined, t.translate('ยกเลิกได้ตลอด ไม่เสียเงิน · จ่ายตอนเริ่มซัก', 'Cancel anytime for free · pay when you start')),
+          CardTitle(t.translate('ก่อนจอง', 'Before you book')),
+          const SizedBox(height: 6),
+          rule(t.translate('แจ้งเตือนเมื่อใกล้ถึงคิว และเมื่อถึงคิว', "We'll notify you before and when it's your turn")),
+          rule(t.translate('ถึงคิวแล้วมีเวลา $turn มาเริ่มซัก ไม่มาตามเวลาคิวจะถูกส่งต่อ',
+              'You have $turnEn to start once it is your turn, or your spot passes on')),
+          rule(t.translate('ยกเลิกได้ตลอด ไม่เสียเงิน · จ่ายตอนเริ่มซัก', 'Cancel anytime for free · pay when you start')),
         ],
       ),
     );

@@ -16,6 +16,10 @@ import 'usage_limit.dart';
 import 'dorm_booking_ui.dart';
 import 'ui_kit.dart';
 import 'app_provider.dart';
+import 'app_tokens.dart';
+import 'dorm_status.dart';
+import 'hero_kit.dart';
+import 'sak_art.dart';
 
 class DormitoryDetailScreen extends StatefulWidget {
   final String dormName;
@@ -24,6 +28,9 @@ class DormitoryDetailScreen extends StatefulWidget {
   final double lng;
   final String imageUrl;
 
+  /// ระยะทางที่คำนวณแล้วจากหน้าก่อน เช่น "2.2 กม." (ไม่บังคับ)
+  final String? distanceText;
+
   const DormitoryDetailScreen({
     super.key,
     required this.dormName,
@@ -31,6 +38,7 @@ class DormitoryDetailScreen extends StatefulWidget {
     required this.lat,
     required this.lng,
     this.imageUrl = '',
+    this.distanceText,
   });
 
   @override
@@ -55,57 +63,65 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
     super.dispose();
   }
 
+  late final Stream<QuerySnapshot> _washerStream = FirebaseFirestore.instance
+      .collection(AppConstants.colWasher)
+      .where('Dormitory_ID', isEqualTo: widget.dormId)
+      .snapshots();
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>> _dormStream =
+      FirebaseFirestore.instance.collection(AppConstants.colDormitory).doc(widget.dormId).snapshots();
+  final String? _uid = FirebaseAuth.instance.currentUser?.uid;
+  late final Stream<Set<String>> _savedStream = _uid == null ? Stream.value(const <String>{}) : SavedDormsService.watch(_uid);
+  int _retry = 0;
+
+  static const double _headerHeight = 270;
+  static const double _overlap = 52;
+
   @override
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
+    final tk = context.sak;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: CustomScrollView(
-        slivers: [
-          _buildAppBar(context),
-          _buildWasherList(appProvider),
-        ],
+      backgroundColor: tk.background,
+      body: StreamBuilder<QuerySnapshot>(
+        key: ValueKey(_retry),
+        stream: _washerStream,
+        builder: (context, snapshot) {
+          final washers = snapshot.data?.docs ?? const <QueryDocumentSnapshot>[];
+          final loading = snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData;
+          Widget? overlapChild;
+          if (loading) {
+            overlapChild = const WasherTileSkeleton();
+          } else if (!snapshot.hasError && washers.isNotEmpty) {
+            overlapChild = DormBookingCard(dormId: widget.dormId, dormName: widget.dormName, washers: washers).animate().fadeIn(duration: 400.ms);
+          }
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(child: _buildHeader(context, appProvider, overlapChild)),
+              ..._buildWasherSlivers(appProvider, snapshot, washers),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _buildAppBar(BuildContext context) {
-    return SliverAppBar(
-      expandedHeight: 240.0,
-      pinned: true,
-      elevation: 0,
-      backgroundColor: AppConstants.primaryOf(context),
-      leading: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: CircleAvatar(
-          backgroundColor: Colors.black.withValues(alpha: 0.3),
-          child: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 18),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
-      ),
-      flexibleSpace: FlexibleSpaceBar(
-        title: Text(
-          widget.dormName,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-            shadows: [Shadow(color: Colors.black45, blurRadius: 10)],
-          ),
-        ),
-        background: Stack(
+  /// หัวรูปหอ ~270 มุมล่าง 32 + การ์ดจองคิวทับขอบ 52 (mockup 11)
+  Widget _buildHeader(BuildContext context, AppProvider appProvider, Widget? overlapChild) {
+    final top = MediaQuery.paddingOf(context).top;
+    final h = _headerHeight + top;
+    final header = ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(32)),
+      child: SizedBox(
+        height: h,
+        width: double.infinity,
+        child: Stack(
           fit: StackFit.expand,
           children: [
             Hero(
               tag: 'dorm_image_${widget.dormId}',
               child: widget.imageUrl.isNotEmpty
-                  ? CachedNetworkImage(
-                      imageUrl: widget.imageUrl,
-                      fit: BoxFit.cover,
-                    )
+                  ? CachedNetworkImage(imageUrl: widget.imageUrl, fit: BoxFit.cover)
                   : Container(color: AppConstants.primaryOf(context)),
             ),
             DecoratedBox(
@@ -114,371 +130,411 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.4),
+                    Colors.black.withValues(alpha: 0.35),
                     Colors.transparent,
-                    Colors.black.withValues(alpha: 0.7),
+                    AppColors.ink.withValues(alpha: 0.88),
                   ],
+                  stops: const [0, 0.35, 1],
                 ),
               ),
             ),
-            // 🚩 Report Button
+            // ปุ่มแก้ว 44: ย้อนกลับ / ดาวบันทึก / แจ้งปัญหาหอพัก
             Positioned(
-              top: MediaQuery.of(context).padding.top + 10,
-              right: 15,
-              child: CircleAvatar(
-                radius: 20,
-                backgroundColor: Colors.black.withValues(alpha: 0.3),
-                child: IconButton(
-                  tooltip: 'Report',
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(Icons.flag_outlined, color: Colors.white, size: 19),
-                  onPressed: () async {
-                    final appProvider = Provider.of<AppProvider>(context, listen: false);
-                    
-                    final washerCheck = await FirebaseFirestore.instance
-                        .collection(AppConstants.colWasher)
-                        .where('Dormitory_ID', isEqualTo: widget.dormId)
-                        .limit(1)
-                        .get();
-
-                    if (washerCheck.docs.isEmpty) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(appProvider.translate('ไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines in this dormitory')),
-                            backgroundColor: Colors.orange,
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          ),
-                        );
-                      }
-                      return;
-                    }
-
-                    if (context.mounted) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ReportIssueScreen(
-                            washerId: 'DORMITORY',
-                            washerName: appProvider.translate('แจ้งปัญหาหอพัก / ทั่วไป', 'General / Dormitory Issue'),
-                            dormitoryId: widget.dormId,
-                          ),
-                        ),
+              top: top + 16,
+              left: 16,
+              right: 16,
+              child: Row(
+                children: [
+                  _GlassButton(
+                    icon: Icons.chevron_left_rounded,
+                    iconSize: 26,
+                    tooltip: appProvider.translate('ย้อนกลับ', 'Back'),
+                    onTap: () => Navigator.pop(context),
+                  ),
+                  const Spacer(),
+                  StreamBuilder<Set<String>>(
+                    stream: _savedStream,
+                    builder: (context, snap) {
+                      final saved = snap.data?.contains(widget.dormId) ?? false;
+                      final uid = _uid;
+                      return _GlassButton(
+                        icon: saved ? Icons.star_rounded : Icons.star_border_rounded,
+                        iconColor: saved ? AppColors.warm : Colors.white,
+                        tooltip: saved
+                            ? appProvider.translate('เลิกบันทึกหอพัก', 'Unsave dormitory')
+                            : appProvider.translate('บันทึกหอพัก', 'Save dormitory'),
+                        onTap: uid == null
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                SavedDormsService.toggle(uid, widget.dormId, save: !saved).catchError((Object e) {
+                                  debugPrint('save dorm: $e');
+                                });
+                              },
                       );
-                    }
-                  },
-                ),
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  _GlassButton(
+                    icon: Icons.error_outline_rounded,
+                    tooltip: appProvider.translate('แจ้งปัญหาหอพัก', 'Report a dormitory issue'),
+                    onTap: () => _reportDorm(context),
+                  ),
+                ],
+              ),
+            ),
+            // ชื่อหอ + ที่อยู่ · ระยะทาง
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: (overlapChild == null ? 0 : _overlap) + 18,
+              child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                stream: _dormStream,
+                builder: (context, snap) {
+                  final address = (snap.data?.data()?['Dormitory_address'] as String?) ?? '';
+                  final sub = [if (address.isNotEmpty) address, if (widget.distanceText != null) widget.distanceText!].join(' · ');
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(widget.dormName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
+                      if (sub.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(Icons.place_outlined, size: 16, color: AppColors.onPrimaryMuted),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(sub,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: AppColors.onPrimaryMuted, fontSize: 13, fontWeight: FontWeight.w500)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ],
         ),
       ),
     );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: overlapChild == null
+          ? header
+          : Stack(
+              children: [
+                header,
+                Padding(padding: EdgeInsets.fromLTRB(20, h - _overlap, 20, 0), child: overlapChild),
+              ],
+            ),
+    );
   }
 
-  Widget _buildWasherList(AppProvider appProvider) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection(AppConstants.colWasher)
-          .where('Dormitory_ID', isEqualTo: widget.dormId)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return SliverFillRemaining(
-            hasScrollBody: false,
-            child: StateView.error(
-              title: appProvider.translate('โหลดรายการเครื่องไม่สำเร็จ', 'Could not load machines'),
-              message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
-              retryLabel: appProvider.translate('ลองใหม่', 'Retry'),
-              onRetry: () => setState(() {}),
-            ),
-          );
-        }
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SliverSkeletonList(
-            item: WasherTileSkeleton(),
-            count: 3,
-            padding: EdgeInsets.fromLTRB(20, 20, 20, 32),
-          );
-        }
+  Future<void> _reportDorm(BuildContext context) async {
+    final appProvider = Provider.of<AppProvider>(context, listen: false);
+    final washerCheck = await FirebaseFirestore.instance
+        .collection(AppConstants.colWasher)
+        .where('Dormitory_ID', isEqualTo: widget.dormId)
+        .limit(1)
+        .get();
 
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return SliverFillRemaining(
-            hasScrollBody: false,
-            child: StateView(
-              icon: Icons.local_laundry_service_outlined,
-              title: appProvider.translate('ยังไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines yet'),
-              message: appProvider.translate('เครื่องซักผ้าของหอนี้จะแสดงที่นี่เมื่อเปิดให้บริการ', 'Machines will appear here once available'),
-            ),
-          );
-        }
-
-        final washers = snapshot.data!.docs;
-
-        return SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, i) {
-                // ช่องแรก = การ์ดจองคิวระดับหอ (ระบบเลือกเครื่องให้)
-                if (i == 0) {
-                  return DormBookingCard(dormId: widget.dormId, dormName: widget.dormName, washers: washers)
-                      .animate()
-                      .fadeIn(duration: 400.ms);
-                }
-                final index = i - 1;
-                var data = washers[index].data() as Map<String, dynamic>;
-                String name = data['Washer_name'] ?? 'Machine';
-                int status = AppConstants.washerStatusOf(data['Washer_status']);
-                int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
-                String location = data['Washer_location'] ?? widget.dormName;
-                String washerTypeId = (data['Washer_Type_ID'] as String?) ?? '';
-
-                bool isBusy = status == AppConstants.washerBusy;
-                bool isMaintenance = status == AppConstants.washerMaintenance;
-                bool isExplicitOffline = status == AppConstants.washerOffline;
-                Timestamp? finishTime = data['Washer_finish_time'];
-                Timestamp? lastSeen = data['Washer_last_seen'];
-
-                // 🚀 OFFLINE DETECTION: คำนวณอัตโนมัติจากเวลาที่เห็นล่าสุด
-                bool isCalculatedOffline = false;
-                if (lastSeen != null) {
-                  final difference = DateTime.now().difference(lastSeen.toDate());
-                  if (difference.inMinutes >= AppConstants.offlineThresholdMinutes) {
-                    isCalculatedOffline = true;
-                  }
-                }
-
-                // สรุปว่า Offline หรือไม่ (เป็น Offline ถ้า Database บอกว่าเป็น หรือ เวลาขาดหายนานเกินไป)
-                bool isOffline = isExplicitOffline || isCalculatedOffline;
-
-                // 🚀 LOCAL OVERRIDE (Timer Done)
-                if (isBusy && !isOffline && !isMaintenance && finishTime != null) {
-                  if (DateTime.now().isAfter(finishTime.toDate())) {
-                    isBusy = false;
-                    status = AppConstants.washerReady;
-                    // ไม่ต้องสั่งลบใน Database เพราะ Backend จัดการแล้ว
-                  }
-                }
-
-                
-                final int durationSeconds = AppConstants.washDurationSeconds(data['Washer_duration']);
-                final int durationMinutes = (durationSeconds / 60).ceil();
-
-                Color statusColor = AppConstants.successColor;
-                IconData statusIcon = Icons.local_laundry_service_rounded;
-
-                if (isMaintenance) {
-                  statusColor = AppConstants.errorColor;
-                  statusIcon = Icons.build_circle_rounded;
-                } else if (isOffline) {
-                  statusColor = AppConstants.offlineColor;
-                  statusIcon = Icons.cloud_off_rounded;
-                } else if (isBusy) {
-                  statusColor = Colors.orange;
-                  statusIcon = Icons.local_laundry_service_rounded;
-                }
-
-                final int queueCount = (data['Queue_count'] as num?)?.toInt() ?? 0;
-                final bool clothesDetected = data['Clothes_detected'] == true;
-
-                String statusLabel = isMaintenance
-                    ? appProvider.translate('ปิดปรับปรุง', 'Maintenance')
-                    : (isOffline
-                        ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
-                        : (isBusy
-                            ? appProvider.translate('กำลังทำงาน', 'In Use')
-                            : appProvider.translate('พร้อมใช้งาน', 'Ready')));
-                // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่ในเครื่อง
-                if (!isMaintenance && !isOffline && !isBusy && clothesDetected) {
-                  statusLabel += appProvider.translate(' · มีผ้าอยู่ในเครื่อง', ' · Laundry inside');
-                  statusColor = AppConstants.warningColor;
-                  statusIcon = Icons.checkroom_rounded;
-                }
-                // ☕ ใช้งานต่อเนื่องครบกำหนด → เครื่องพัก (lib/usage_limit.dart)
-                final DateTime? restUntil =
-                    (!isMaintenance && !isOffline && !isBusy) ? UsageLimit.restingUntil(data, DateTime.now()) : null;
-                if (restUntil != null) {
-                  final at = DateFormat('HH:mm').format(restUntil);
-                  statusLabel = appProvider.translate('พักเครื่อง · ถึง $at น.', 'Resting · until $at');
-                  statusColor = const Color(0xFF8D6E63);
-                  statusIcon = Icons.coffee_rounded;
-                }
-                final isUnavailable = isMaintenance || isOffline;
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: PressableScale(
-                    pressedScale: 0.98,
-                    child: Material(
-                      color: Theme.of(context).cardColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-                        side: BorderSide(color: AppConstants.borderOf(context)),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                      onTap: () {
-                        if (isMaintenance) {
-                          HapticFeedback.mediumImpact();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
-                              backgroundColor: AppConstants.errorColor,
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                            ),
-                          );
-                          return;
-                        }
-
-                        if (isOffline) {
-                          HapticFeedback.mediumImpact();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
-                              backgroundColor: AppConstants.offlineColor,
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                            ),
-                          );
-                          return;
-                        }
-
-                        final currentUid = FirebaseAuth.instance.currentUser?.uid;
-                        final washerUserId = data['Current_User_ID'];
-                      
-                        // เครื่องถูกใช้งานโดยคนอื่น หรือมีคิวรออยู่ → ไปหน้าคิว (ดูคิว / จองคิว / เริ่มซักเมื่อถึงคิว)
-                        if ((isBusy && washerUserId != currentUid) || (!isBusy && queueCount > 0) || restUntil != null) {
-                          HapticFeedback.selectionClick();
-                          _openQueue(context, washers[index].id, name, location, price, durationMinutes);
-                          return;
-                        }
-
-                        HapticFeedback.selectionClick();
-                        _navigateToWash(context, washers[index].id, name, location, price, status, finishTime);
-                      },
-                        child: Opacity(
-                          opacity: isUnavailable ? 0.6 : 1,
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Icon(statusIcon, color: statusColor, size: 22),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            name,
-                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Row(
-                                            children: [
-                                              Container(
-                                                width: 6, height: 6,
-                                                decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Flexible(
-                                                child: FutureBuilder<DocumentSnapshot?>(
-                                                  future: washerTypeId.isNotEmpty
-                                                      ? FirebaseFirestore.instance
-                                                          .collection(AppConstants.colWasherType)
-                                                          .doc(washerTypeId)
-                                                          .get()
-                                                      : Future<DocumentSnapshot?>.value(null),
-                                                  builder: (context, typeSnap) {
-                                                    String maxLoad = '10';
-                                                    if (typeSnap.hasData && typeSnap.data?.exists == true) {
-                                                      maxLoad = ((typeSnap.data!.data() as Map<String, dynamic>)['Capacity_kg'])?.toString() ?? '10';
-                                                    }
-                                                    return Text(
-                                                      '$statusLabel · $location · $maxLoad kg',
-                                                      style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
-                                                    );
-                                                  },
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    if (isBusy && !isOffline && !isMaintenance && finishTime != null)
-                                      BusyWasherTimer(
-                                        finishTime: finishTime,
-                                        appProvider: appProvider,
-                                        washerId: washers[index].id,
-                                        washerName: name,
-                                        userId: data['Current_User_ID'],
-                                      )
-                                    else if (!isUnavailable && !isBusy)
-                                      Text(
-                                        '฿$price',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 16,
-                                          fontFeatures: [FontFeature.tabularFigures()],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                if (isBusy && !isOffline && !isMaintenance && finishTime != null) ...[
-                                  const SizedBox(height: 12),
-                                  BusyWasherProgress(finishTime: finishTime, totalSeconds: durationSeconds),
-                                ],
-                                // 👥 จำนวนคิวของเครื่องนี้ (จองได้ที่การ์ด "จองคิวซักผ้า" ด้านบน)
-                                if (!isUnavailable) ...[
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    children: [
-                                      Icon(Icons.people_alt_outlined, size: 15, color: Theme.of(context).hintColor),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        queueCount > 0
-                                            ? appProvider.translate(
-                                                'คิว $queueCount/${AppConstants.maxQueuePerWasher}',
-                                                'Queue $queueCount/${AppConstants.maxQueuePerWasher}')
-                                            : appProvider.translate('ยังไม่มีคิว', 'No queue'),
-                                        style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ).animate().fadeIn(duration: 400.ms, delay: (index.clamp(0, 8) * 60).ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic);
-              },
-              childCount: washers.length + 1,
-            ),
+    if (washerCheck.docs.isEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(appProvider.translate('ไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines in this dormitory')),
+            backgroundColor: AppConstants.warningColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
-      },
-    );
+      }
+      return;
+    }
+
+    if (context.mounted) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ReportIssueScreen(
+            washerId: 'DORMITORY',
+            washerName: appProvider.translate('แจ้งปัญหาหอพัก / ทั่วไป', 'General / Dormitory Issue'),
+            dormitoryId: widget.dormId,
+          ),
+        ),
+      );
+    }
+  }
+
+  List<Widget> _buildWasherSlivers(AppProvider appProvider, AsyncSnapshot<QuerySnapshot> snapshot, List<QueryDocumentSnapshot> washers) {
+    final tk = context.sak;
+    if (snapshot.hasError) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: StateView.error(
+            title: appProvider.translate('โหลดรายการเครื่องไม่สำเร็จ', 'Could not load machines'),
+            message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
+            retryLabel: appProvider.translate('ลองใหม่', 'Retry'),
+            onRetry: () => setState(() => _retry++),
+          ),
+        ),
+      ];
+    }
+    if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+      return const [
+        SliverSkeletonList(item: WasherTileSkeleton(), count: 3, padding: EdgeInsets.fromLTRB(20, 20, 20, 32)),
+      ];
+    }
+    if (washers.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: StateView(
+            icon: Icons.local_laundry_service_outlined,
+            title: appProvider.translate('ยังไม่มีเครื่องซักผ้าในหอพักนี้', 'No washing machines yet'),
+            message: appProvider.translate('เครื่องซักผ้าของหอนี้จะแสดงที่นี่เมื่อเปิดให้บริการ', 'Machines will appear here once available'),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  appProvider.translate('เครื่องซักผ้า · ${washers.length} เครื่อง', 'Washers · ${washers.length}'),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: tk.ink),
+                ),
+              ),
+              Text(appProvider.translate('อัปเดตอัตโนมัติ', 'Live updates'), style: TextStyle(fontSize: 12, color: tk.text2)),
+            ],
+          ),
+        ),
+      ),
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => _buildWasherCard(appProvider, washers[index], index),
+            childCount: washers.length,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildWasherCard(AppProvider appProvider, QueryDocumentSnapshot doc, int index) {
+    final tk = context.sak;
+    var data = doc.data() as Map<String, dynamic>;
+    String name = data['Washer_name'] ?? 'Machine';
+    int status = AppConstants.washerStatusOf(data['Washer_status']);
+    int price = int.tryParse(data['Washer_price']?.toString() ?? '40') ?? 40;
+    String location = data['Washer_location'] ?? widget.dormName;
+    String washerTypeId = (data['Washer_Type_ID'] as String?) ?? '';
+
+    bool isBusy = status == AppConstants.washerBusy;
+    bool isMaintenance = status == AppConstants.washerMaintenance;
+    bool isExplicitOffline = status == AppConstants.washerOffline;
+    Timestamp? finishTime = data['Washer_finish_time'];
+    Timestamp? lastSeen = data['Washer_last_seen'];
+
+    // 🚀 OFFLINE DETECTION: คำนวณอัตโนมัติจากเวลาที่เห็นล่าสุด
+    bool isCalculatedOffline = false;
+    if (lastSeen != null) {
+      final difference = DateTime.now().difference(lastSeen.toDate());
+      if (difference.inMinutes >= AppConstants.offlineThresholdMinutes) {
+        isCalculatedOffline = true;
+      }
+    }
+    bool isOffline = isExplicitOffline || isCalculatedOffline;
+
+    // 🚀 LOCAL OVERRIDE (Timer Done)
+    if (isBusy && !isOffline && !isMaintenance && finishTime != null) {
+      if (DateTime.now().isAfter(finishTime.toDate())) {
+        isBusy = false;
+        status = AppConstants.washerReady;
+      }
+    }
+
+    final int durationSeconds = AppConstants.washDurationSeconds(data['Washer_duration']);
+    final int durationMinutes = (durationSeconds / 60).ceil();
+    final int queueCount = (data['Queue_count'] as num?)?.toInt() ?? 0;
+    final bool clothesDetected = data['Clothes_detected'] == true;
+
+    final freeColor = tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success;
+    final warnColor = tk.isDark ? tk.tone(StatusTone.warn).foreground : AppColors.onHighlight;
+    Color statusColor = freeColor;
+    String statusLabel = isMaintenance
+        ? appProvider.translate('ปิดปรับปรุง', 'Maintenance')
+        : (isOffline
+            ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
+            : (isBusy ? appProvider.translate('กำลังทำงาน', 'In use') : appProvider.translate('พร้อมใช้งาน', 'Ready')));
+    if (isMaintenance || isOffline) {
+      statusColor = tk.text2;
+    } else if (isBusy) {
+      statusColor = tk.primaryText;
+    }
+    // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่ในเครื่อง
+    if (!isMaintenance && !isOffline && !isBusy && clothesDetected) {
+      statusLabel += appProvider.translate(' · มีผ้าอยู่ในเครื่อง', ' · Laundry inside');
+      statusColor = warnColor;
+    }
+    // ☕ ใช้งานต่อเนื่องครบกำหนด → เครื่องพัก (lib/usage_limit.dart)
+    final DateTime? restUntil = (!isMaintenance && !isOffline && !isBusy) ? UsageLimit.restingUntil(data, DateTime.now()) : null;
+    if (restUntil != null) {
+      final at = DateFormat('HH:mm').format(restUntil);
+      statusLabel = appProvider.translate('พักเครื่อง · ถึง $at น.', 'Resting · until $at');
+      statusColor = warnColor;
+    }
+    final isUnavailable = isMaintenance || isOffline;
+    final showTimer = isBusy && !isOffline && !isMaintenance && finishTime != null;
+
+    void onTap() {
+      if (isMaintenance) {
+        HapticFeedback.mediumImpact();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(appProvider.translate('เครื่องนี้กำลังปิดปรับปรุง', 'This machine is under maintenance')),
+            backgroundColor: AppConstants.errorColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          ),
+        );
+        return;
+      }
+      if (isOffline) {
+        HapticFeedback.mediumImpact();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(appProvider.translate('เครื่องนี้ขาดการเชื่อมต่อ (Offline)', 'This machine is offline')),
+            backgroundColor: AppConstants.offlineColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          ),
+        );
+        return;
+      }
+      final currentUid = FirebaseAuth.instance.currentUser?.uid;
+      final washerUserId = data['Current_User_ID'];
+      // เครื่องถูกใช้งานโดยคนอื่น หรือมีคิวรออยู่ → ไปหน้าคิว (ดูคิว / จองคิว / เริ่มซักเมื่อถึงคิว)
+      if ((isBusy && washerUserId != currentUid) || (!isBusy && queueCount > 0) || restUntil != null) {
+        HapticFeedback.selectionClick();
+        _openQueue(context, doc.id, name, location, price, durationMinutes);
+        return;
+      }
+      HapticFeedback.selectionClick();
+      _navigateToWash(context, doc.id, name, location, price, status, finishTime);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SoftCard(
+        margin: EdgeInsets.zero,
+        radius: 20,
+        padding: const EdgeInsets.all(14),
+        onTap: onTap,
+        child: Opacity(
+          opacity: isUnavailable ? 0.6 : 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  SakArt.washer(size: 36, water: showTimer),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: tk.ink)),
+                        const SizedBox(height: 2),
+                        FutureBuilder<DocumentSnapshot?>(
+                          future: washerTypeId.isNotEmpty
+                              ? FirebaseFirestore.instance.collection(AppConstants.colWasherType).doc(washerTypeId).get()
+                              : Future<DocumentSnapshot?>.value(null),
+                          builder: (context, typeSnap) {
+                            String maxLoad = '10';
+                            if (typeSnap.hasData && typeSnap.data?.exists == true) {
+                              maxLoad = ((typeSnap.data!.data() as Map<String, dynamic>)['Capacity_kg'])?.toString() ?? '10';
+                            }
+                            return Row(
+                              children: [
+                                Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text.rich(
+                                    TextSpan(children: [
+                                      TextSpan(text: statusLabel, style: TextStyle(color: statusColor, fontWeight: FontWeight.w600)),
+                                      TextSpan(text: ' · $location · $maxLoad kg', style: TextStyle(color: tk.text2)),
+                                    ]),
+                                    style: const TextStyle(fontSize: 12.5),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (showTimer)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        BusyWasherTimer(
+                          finishTime: finishTime,
+                          appProvider: appProvider,
+                          washerId: doc.id,
+                          washerName: name,
+                          userId: data['Current_User_ID'],
+                        ),
+                        Text(appProvider.translate('เหลือ', 'left'), style: TextStyle(fontSize: 12, color: tk.text2)),
+                      ],
+                    )
+                  else if (!isUnavailable && !isBusy)
+                    Text('฿$price',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: tk.ink, fontFeatures: AppText.tabular)),
+                ],
+              ),
+              if (showTimer) ...[
+                const SizedBox(height: 12),
+                BusyWasherProgress(finishTime: finishTime, totalSeconds: durationSeconds),
+              ],
+              // จำนวนคิวของเครื่องนี้ (จองได้ที่การ์ดจองคิวด้านบน)
+              if (!isUnavailable) ...[
+                const SizedBox(height: 10),
+                Text(
+                  queueCount > 0
+                      ? appProvider.translate('คิว $queueCount/${AppConstants.maxQueuePerWasher}', 'Queue $queueCount/${AppConstants.maxQueuePerWasher}')
+                      : appProvider.translate('ยังไม่มีคิว', 'No queue'),
+                  style: TextStyle(color: tk.text2, fontSize: 12.5),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ).animate().fadeIn(duration: 400.ms, delay: (index.clamp(0, 8) * 60).ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic);
   }
 
   void _openQueue(BuildContext context, String id, String name, String loc, int price, int durationMinutes) {
@@ -570,11 +626,11 @@ class _BusyWasherTimerState extends State<BusyWasherTimer> {
   Widget build(BuildContext context) {
     return Text(
       _timeLeft,
-      style: const TextStyle(
-        color: Colors.orange,
-        fontWeight: FontWeight.w600,
-        fontSize: 16,
-        fontFeatures: [FontFeature.tabularFigures()],
+      style: TextStyle(
+        color: context.sak.primaryText,
+        fontWeight: FontWeight.w700,
+        fontSize: 17,
+        fontFeatures: AppText.tabular,
       ),
     );
   }
@@ -626,13 +682,42 @@ class _BusyWasherProgressState extends State<BusyWasherProgress> {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(AppRadius.chip),
       child: LinearProgressIndicator(
         value: _progress,
-        minHeight: 4,
-        backgroundColor: Colors.orange.withValues(alpha: 0.12),
-        valueColor: const AlwaysStoppedAnimation<Color>(Colors.orange),
+        minHeight: 6,
+        backgroundColor: context.sak.soft,
+        valueColor: AlwaysStoppedAnimation<Color>(context.sak.primaryText),
       ),
     );
   }
+}
+
+
+/// ปุ่มกลมแก้ว 44 บนรูปหอ
+class _GlassButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String tooltip;
+  final Color iconColor;
+  final double iconSize;
+  const _GlassButton({required this.icon, required this.onTap, required this.tooltip, this.iconColor = Colors.white, this.iconSize = 22});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: tooltip,
+        child: Tooltip(
+          message: tooltip,
+          child: Material(
+            color: Colors.black.withValues(alpha: 0.32),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: SizedBox(width: 44, height: 44, child: Icon(icon, size: iconSize, color: iconColor)),
+            ),
+          ),
+        ),
+      );
 }

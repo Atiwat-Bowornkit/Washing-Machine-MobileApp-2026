@@ -1,30 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'animations.dart';
 import 'app_provider.dart';
-import 'app_buttons.dart';
 import 'app_tokens.dart';
 import 'constants.dart';
+import 'dorm_status.dart';
+import 'hero_kit.dart';
+import 'sak_art.dart';
 import 'ui_kit.dart';
 import 'dorm_location.dart';
 import 'dormitory_detail_screen.dart';
 
+enum _Sort { nearest, freeFirst, used }
+
+/// 10 · หอพักทั้งหมด (และ "หอพักที่บันทึก" เมื่อ savedOnly = true)
 class AllDormitoriesScreen extends StatefulWidget {
   final Position? currentPosition;
+  final bool savedOnly;
 
-  const AllDormitoriesScreen({super.key, this.currentPosition});
+  const AllDormitoriesScreen({super.key, this.currentPosition, this.savedOnly = false});
 
   @override
   State<AllDormitoriesScreen> createState() => _AllDormitoriesScreenState();
 }
 
 class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
+  final String? _uid = FirebaseAuth.instance.currentUser?.uid;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  _Sort _sort = _Sort.nearest;
+  int _retry = 0;
+
+  late final Stream<Map<String, List<Map<String, dynamic>>>> _washers = DormStatusService.watchWashersByDorm();
+  late final Stream<Set<String>> _saved = _uid == null ? Stream.value(const <String>{}) : SavedDormsService.watch(_uid);
+  late final Stream<MyUsage> _usage = _uid == null ? Stream.value(const MyUsage([])) : MyUsage.watch(_uid);
 
   @override
   void dispose() {
@@ -34,312 +48,397 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final appProvider = Provider.of<AppProvider>(context);
+    final t = Provider.of<AppProvider>(context);
+    return HeroPage(
+      heroHeight: 214,
+      overlap: 22,
+      hero: Column(
+        children: [
+          HeroTopBar(
+            leading: HeroIconButton.back(context),
+            title: widget.savedOnly ? t.translate('หอพักที่บันทึก', 'Saved dormitories') : t.translate('หอพักทั้งหมด', 'All dormitories'),
+          ),
+          const SizedBox(height: 16),
+          _buildSearchField(t),
+        ],
+      ),
+      children: [
+        _buildSortChips(t),
+        _buildList(t),
+      ],
+    );
+  }
 
-    return Scaffold(
-      backgroundColor: context.sak.background,
-      appBar: AppBar(
-        leadingWidth: 64,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: AppSpace.lg),
-          child: Center(
-            child: RoundIconButton(
-              icon: Icons.chevron_left_rounded,
-              tooltip: appProvider.translate('ย้อนกลับ', 'Back'),
-              onPressed: () => Navigator.pop(context),
+  Widget _buildSearchField(AppProvider t) {
+    final tk = context.sak;
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(color: tk.surface, borderRadius: BorderRadius.circular(14)),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
+        style: TextStyle(color: tk.ink),
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: t.translate('ค้นหาชื่อหอพัก', 'Search dormitories'),
+          hintStyle: TextStyle(color: tk.text3, fontSize: 15),
+          prefixIcon: Icon(Icons.search_rounded, color: tk.text2, size: 20),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  tooltip: t.translate('ล้าง', 'Clear'),
+                  icon: Icon(Icons.close_rounded, size: 18, color: tk.text3),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSortChips(AppProvider t) {
+    final tk = context.sak;
+    Widget chip(_Sort s, String label) {
+      final selected = _sort == s;
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Semantics(
+          selected: selected,
+          button: true,
+          child: Material(
+            color: selected ? tk.ink : tk.surface,
+            shape: const StadiumBorder(),
+            elevation: 0,
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: () => setState(() => _sort = s),
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: tk.isDark || selected
+                    ? null
+                    : BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.chip), boxShadow: AppShadow.card),
+                child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: selected ? tk.surface : tk.ink)),
+              ),
             ),
           ),
         ),
-        title: Text(appProvider.translate('หอพักทั้งหมด', 'All Dormitories')),
-      ),
-      body: Column(
-        children: [
-          _buildSearchBar(appProvider),
-          Expanded(child: _buildDormList(appProvider)),
-        ],
-      ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(children: [
+        chip(_Sort.nearest, t.translate('ใกล้ที่สุด', 'Nearest')),
+        chip(_Sort.freeFirst, t.translate('ว่างก่อน', 'Free first')),
+        chip(_Sort.used, t.translate('ที่เคยใช้', 'Used before')),
+      ]),
     );
   }
 
-  Widget _buildSearchBar(AppProvider appProvider) {
-    final tk = context.sak;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(AppSpace.gutterOf(context), AppSpace.sm, AppSpace.gutterOf(context), AppSpace.md),
-      child: Container(
-        decoration: BoxDecoration(
-          color: tk.surface,
-          borderRadius: BorderRadius.circular(AppRadius.tab),
-          border: tk.isDark ? Border.all(color: tk.divider) : null,
-          boxShadow: AppShadow.cardOf(context),
-        ),
-        child: TextField(
-          controller: _searchController,
-          onChanged: (value) => setState(() => _searchQuery = value.trim().toLowerCase()),
-          style: TextStyle(color: tk.ink),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: appProvider.translate('ค้นหาชื่อหอพัก', 'Search dormitories'),
-            hintStyle: TextStyle(color: tk.text3),
-            prefixIcon: Icon(Icons.search_rounded, color: tk.primaryText, size: 22),
-            suffixIcon: _searchQuery.isNotEmpty
-                ? IconButton(
-                    tooltip: appProvider.translate('ล้าง', 'Clear'),
-                    icon: Icon(Icons.close_rounded, size: 18, color: tk.text3),
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                  )
-                : null,
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDormList(AppProvider appProvider) {
+  Widget _buildList(AppProvider t) {
     final tk = context.sak;
     return StreamBuilder<QuerySnapshot>(
+      key: ValueKey(_retry),
       stream: FirebaseFirestore.instance.collection(AppConstants.colDormitory).snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return StateView.error(
-            title: appProvider.translate('โหลดข้อมูลหอพักไม่สำเร็จ', 'Could not load dormitories'),
-            message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
-            retryLabel: appProvider.translate('ลองใหม่', 'Retry'),
-            onRetry: () => setState(() {}),
+          return Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: StateView.error(
+              title: t.translate('โหลดข้อมูลหอพักไม่สำเร็จ', 'Could not load dormitories'),
+              message: t.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
+              retryLabel: t.translate('ลองใหม่', 'Retry'),
+              onRetry: () => setState(() => _retry++),
+            ),
           );
         }
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SkeletonList(item: DormCardSkeleton(), count: 3, spacing: 12);
+          return const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Column(children: [DormRowSkeleton(), SizedBox(height: 10), DormRowSkeleton(), SizedBox(height: 10), DormRowSkeleton()]),
+          );
         }
-
-        var dorms = snapshot.data?.docs ?? [];
-
-        // กรองตามการค้นหา
-        var filteredDorms = dorms.where((doc) {
-          var name = (doc.data() as Map<String, dynamic>)['Dormitory_name']?.toString().toLowerCase() ?? '';
-          return name.contains(_searchQuery);
-        }).toList();
-
-        if (filteredDorms.isEmpty) {
-          return _searchQuery.isNotEmpty
-              ? StateView(
-                  icon: Icons.search_off_rounded,
-                  title: appProvider.translate('ไม่พบหอพักที่คุณค้นหา', 'No dormitories found'),
-                  message: appProvider.translate('ลองค้นหาด้วยชื่ออื่นอีกครั้ง', 'Try a different name'),
-                )
-              : StateView(
-                  icon: Icons.domain_disabled_rounded,
-                  title: appProvider.translate('ยังไม่มีหอพักในระบบ', 'No dormitories yet'),
-                  message: appProvider.translate('หอพักที่เปิดให้บริการจะแสดงที่นี่', 'Dormitories using the service will appear here'),
+        final dorms = snapshot.data?.docs ?? [];
+        return StreamBuilder<Map<String, List<Map<String, dynamic>>>>(
+          stream: _washers,
+          builder: (context, wSnap) {
+            final byDorm = wSnap.data ?? const {};
+            return StreamBuilder<Set<String>>(
+              stream: _saved,
+              builder: (context, sSnap) {
+                final saved = sSnap.data ?? const <String>{};
+                return StreamBuilder<MyUsage>(
+                  stream: _usage,
+                  builder: (context, uSnap) {
+                    final usage = uSnap.data ?? const MyUsage([]);
+                    return _buildRows(t, tk, dorms, byDorm, saved, usage);
+                  },
                 );
-        }
-
-        final hasPosition = widget.currentPosition != null;
-        if (hasPosition) {
-          double distanceTo(QueryDocumentSnapshot doc) {
-            final loc = DormLocation.fromDoc(doc.data() as Map<String, dynamic>);
-            return Geolocator.distanceBetween(
-              widget.currentPosition!.latitude,
-              widget.currentPosition!.longitude,
-              loc.lat,
-              loc.lng,
+              },
             );
-          }
-
-          filteredDorms.sort((a, b) => distanceTo(a).compareTo(distanceTo(b)));
-        }
-
-        return ListView.builder(
-          padding: EdgeInsets.fromLTRB(AppSpace.gutterOf(context), 0, AppSpace.gutterOf(context), AppSpace.xxl),
-          // +1 = หัวรายการ (จำนวนผลลัพธ์)
-          itemCount: filteredDorms.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(AppSpace.xs, 0, AppSpace.xs, AppSpace.md),
-                child: Text(
-                  hasPosition
-                      ? appProvider.translate(
-                          '${filteredDorms.length} หอพัก · เรียงจากใกล้ที่สุด', '${filteredDorms.length} dormitories · nearest first')
-                      : appProvider.translate('${filteredDorms.length} หอพัก', '${filteredDorms.length} dormitories'),
-                  style: AppText.caption.copyWith(color: tk.text2),
-                ),
-              );
-            }
-
-            final i = index - 1;
-            var dormData = filteredDorms[i].data() as Map<String, dynamic>;
-            String dormId = filteredDorms[i].id;
-            String dormName = dormData['Dormitory_name'] ?? 'Unknown';
-            String imageUrl = dormData['Dormitory_image_url'] ?? '';
-            final dormLoc = DormLocation.fromDoc(dormData);
-            double lat = dormLoc.lat;
-            double lng = dormLoc.lng;
-
-            String distanceText = '';
-            if (hasPosition && lat != 0 && lng != 0) {
-              double dist = Geolocator.distanceBetween(widget.currentPosition!.latitude, widget.currentPosition!.longitude, lat, lng);
-              distanceText = appProvider.translate(
-                '${(dist / 1000).toStringAsFixed(1)} กม.',
-                '${(dist / 1000).toStringAsFixed(1)} km',
-              );
-            }
-            final isNearest = i == 0 && hasPosition && _searchQuery.isEmpty && distanceText.isNotEmpty;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpace.md),
-              child: PressableScale(
-                pressedScale: 0.98,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    boxShadow: AppShadow.cardOf(context),
-                  ),
-                  child: Material(
-                    color: tk.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.card),
-                      side: tk.isDark ? BorderSide(color: tk.divider) : BorderSide.none,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => Navigator.push(
-                        context,
-                        smoothRoute(DormitoryDetailScreen(
-                          dormName: dormName,
-                          dormId: dormId,
-                          lat: lat,
-                          lng: lng,
-                          imageUrl: imageUrl,
-                        )),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Stack(
-                            children: [
-                              Hero(
-                                tag: 'dorm_image_$dormId',
-                                child: AspectRatio(
-                                  aspectRatio: 3.4,
-                                  child: Container(
-                                    width: double.infinity,
-                                    color: tk.soft,
-                                    child: imageUrl.isNotEmpty
-                                        ? CachedNetworkImage(
-                                            imageUrl: imageUrl,
-                                            fit: BoxFit.cover,
-                                            placeholder: (context, url) => const SizedBox.shrink(),
-                                            errorWidget: (context, url, error) => Icon(Icons.domain_rounded, size: 40, color: tk.primaryText),
-                                          )
-                                        : Icon(Icons.domain_rounded, size: 40, color: tk.primaryText),
-                                  ),
-                                ),
-                              ),
-                              // ไล่สีจางด้านบน ให้ป้ายอ่านออกบนรูปทุกแบบ
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.center,
-                                        colors: [Colors.black.withValues(alpha: 0.28), Colors.transparent],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (distanceText.isNotEmpty)
-                                Positioned(
-                                  top: AppSpace.md,
-                                  left: AppSpace.md,
-                                  child: _OverlayChip(icon: Icons.near_me_rounded, label: distanceText),
-                                ),
-                              if (isNearest)
-                                Positioned(
-                                  top: AppSpace.md,
-                                  right: AppSpace.md,
-                                  child: _OverlayChip(
-                                    icon: Icons.bolt_rounded,
-                                    label: appProvider.translate('ใกล้ที่สุด', 'Nearest'),
-                                    filled: true,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.md, AppSpace.sm),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        dormName,
-                                        style: AppText.title.copyWith(color: tk.ink),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpace.sm),
-                                Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(shape: BoxShape.circle, color: tk.soft),
-                                  child: Icon(Icons.arrow_forward_rounded, size: 16, color: tk.onSoft),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ).animate().fadeIn(duration: 400.ms, delay: (i.clamp(0, 8) * 60).ms).slideY(begin: 0.1, end: 0, curve: Curves.easeOutCubic);
           },
         );
       },
     );
   }
+
+  Widget _buildRows(
+    AppProvider t,
+    SakTokens tk,
+    List<QueryDocumentSnapshot> dorms,
+    Map<String, List<Map<String, dynamic>>> byDorm,
+    Set<String> saved,
+    MyUsage usage,
+  ) {
+    final now = DateTime.now();
+    final pos = widget.currentPosition;
+
+    var rows = dorms.where((doc) {
+      if (widget.savedOnly && !saved.contains(doc.id)) return false;
+      final name = (doc.data() as Map<String, dynamic>)['Dormitory_name']?.toString().toLowerCase() ?? '';
+      return name.contains(_searchQuery);
+    }).map((doc) {
+      final data = doc.data() as Map<String, dynamic>;
+      final loc = DormLocation.fromDoc(data);
+      double? dist;
+      if (pos != null && loc.lat != 0 && loc.lng != 0) {
+        dist = Geolocator.distanceBetween(pos.latitude, pos.longitude, loc.lat, loc.lng);
+      }
+      return _Row(
+        id: doc.id,
+        data: data,
+        lat: loc.lat,
+        lng: loc.lng,
+        distance: dist,
+        avail: DormAvailability.compute(byDorm[doc.id] ?? const [], now),
+      );
+    }).toList();
+
+    if (rows.isEmpty) {
+      final Widget empty;
+      if (_searchQuery.isNotEmpty) {
+        empty = StateView(
+          icon: Icons.search_off_rounded,
+          title: t.translate('ไม่พบหอพักที่คุณค้นหา', 'No dormitories found'),
+          message: t.translate('ลองค้นหาด้วยชื่ออื่นอีกครั้ง', 'Try a different name'),
+        );
+      } else if (widget.savedOnly) {
+        empty = StateView(
+          icon: Icons.star_border_rounded,
+          title: t.translate('ยังไม่มีหอพักที่บันทึก', 'No saved dormitories yet'),
+          message: t.translate('แตะดาวในหน้ารายละเอียดหอพักเพื่อบันทึก', 'Tap the star on a dormitory page to save it'),
+        );
+      } else {
+        empty = StateView(
+          icon: Icons.domain_disabled_rounded,
+          title: t.translate('ยังไม่มีหอพักในระบบ', 'No dormitories yet'),
+          message: t.translate('หอพักที่เปิดให้บริการจะแสดงที่นี่', 'Dormitories using the service will appear here'),
+        );
+      }
+      return Padding(padding: const EdgeInsets.only(top: 32), child: empty);
+    }
+
+    // เรียงลำดับ
+    int byDistance(_Row a, _Row b) => (a.distance ?? double.infinity).compareTo(b.distance ?? double.infinity);
+    switch (_sort) {
+      case _Sort.nearest:
+        rows.sort(byDistance);
+      case _Sort.freeFirst:
+        rows.sort((a, b) {
+          final f = b.avail.free.compareTo(a.avail.free);
+          if (f != 0) return f;
+          final ea = a.avail.earliestStart ?? DateTime(2100);
+          final eb = b.avail.earliestStart ?? DateTime(2100);
+          final e = ea.compareTo(eb);
+          return e != 0 ? e : byDistance(a, b);
+        });
+      case _Sort.used:
+        final usedWashers = usage.washerIds;
+        int usedCount(_Row r) => (byDorm[r.id] ?? const []).where((w) => usedWashers.contains(w['id'])).length;
+        rows.sort((a, b) {
+          final u = usedCount(b).compareTo(usedCount(a));
+          return u != 0 ? u : byDistance(a, b);
+        });
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+          child: Text(t.translate('${rows.length} หอพัก', '${rows.length} dormitories'),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tk.text2)),
+        ),
+        for (var i = 0; i < rows.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: _DormCard(row: rows[i], saved: saved.contains(rows[i].id), t: t, now: now),
+          ).animate().fadeIn(duration: 300.ms, delay: (i.clamp(0, 8) * 50).ms),
+      ],
+    );
+  }
 }
 
-/// ป้ายลอยบนรูปหอพัก (ระยะทาง / ใกล้ที่สุด)
-class _OverlayChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool filled; // true = พื้นฟ้า ตัวอักษรขาว, false = พื้นขาว ตัวอักษรเข้ม
-  const _OverlayChip({required this.icon, required this.label, this.filled = false});
+class _Row {
+  final String id;
+  final Map<String, dynamic> data;
+  final double lat;
+  final double lng;
+  final double? distance;
+  final DormAvailability avail;
+  const _Row({required this.id, required this.data, required this.lat, required this.lng, required this.distance, required this.avail});
+}
+
+class _DormCard extends StatelessWidget {
+  final _Row row;
+  final bool saved;
+  final AppProvider t;
+  final DateTime now;
+  const _DormCard({required this.row, required this.saved, required this.t, required this.now});
 
   @override
   Widget build(BuildContext context) {
-    final bg = filled ? AppColors.primary : Colors.white;
-    final fg = filled ? Colors.white : AppColors.accent;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppRadius.chip),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+    final tk = context.sak;
+    final name = (row.data['Dormitory_name'] as String?) ?? t.translate('ไม่ระบุ', 'Unknown');
+    final imageUrl = (row.data['Dormitory_image_url'] as String?) ?? '';
+    final a = row.avail;
+
+    final parts = <String>[];
+    if (row.distance != null) {
+      final km = (row.distance! / 1000).toStringAsFixed(1);
+      parts.add(t.translate('$km กม.', '$km km'));
+    }
+    final String state;
+    final Color stateColor;
+    if (a.total == 0) {
+      parts.add(t.translate('ยังไม่มีเครื่อง', 'No machines yet'));
+      state = t.translate('ไม่มี', 'None');
+      stateColor = tk.text2;
+    } else if (a.allClosed) {
+      parts.add(t.translate('ปิดปรับปรุง', 'Under maintenance'));
+      state = t.translate('ปิด', 'Closed');
+      stateColor = tk.text2;
+    } else if (a.free > 0) {
+      parts.add(t.translate('ซักได้ทันที', 'Wash now'));
+      state = t.translate('ว่าง', 'Free');
+      stateColor = tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success;
+    } else {
+      if (a.earliestStart != null) {
+        parts.add(t.translate('ซักได้เร็วสุด ~${thaiTime(a.earliestStart!, t)}', 'Earliest ~${thaiTime(a.earliestStart!, t)}'));
+      }
+      state = t.translate('เต็ม', 'Full');
+      stateColor = tk.text2;
+    }
+
+    return SoftCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      onTap: () => Navigator.push(
+        context,
+        smoothRoute(DormitoryDetailScreen(dormName: name, dormId: row.id, lat: row.lat, lng: row.lng, imageUrl: imageUrl)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: fg),
-          const SizedBox(width: 5),
-          Text(label, style: AppText.small.copyWith(color: fg, fontWeight: FontWeight.w600)),
+          Hero(
+            tag: 'dorm_image_${row.id}',
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 44,
+                height: 44,
+                color: tk.soft,
+                alignment: Alignment.center,
+                child: imageUrl.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        width: 44,
+                        height: 44,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, _, _) => SakArt.building(size: 34),
+                      )
+                    : SakArt.building(size: 34),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
+                    ),
+                    if (saved) ...[const SizedBox(width: 6), SakArt.star(size: 16, semanticLabel: t.translate('บันทึกไว้', 'Saved'))],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(parts.join(' · '),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: tk.text2)),
+                if (a.slots.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  WasherSlotBar(slots: a.slots),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            label: t.translate('${a.free} จาก ${a.total} เครื่อง $state', '${a.free} of ${a.total} machines $state'),
+            child: ExcludeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${a.free}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: stateColor)),
+                      TextSpan(text: '/${a.total}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: tk.text2)),
+                    ]),
+                    style: const TextStyle(fontFeatures: AppText.tabular),
+                  ),
+                  Text(state, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: stateColor)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// แถบจุดสถานะเครื่อง (ว่าง เขียว · ซัก ฟ้า · พัก/รอคิว เหลือง · ปิด เทา)
+class WasherSlotBar extends StatelessWidget {
+  final List<WasherSlot> slots;
+  const WasherSlotBar({super.key, required this.slots});
+
+  @override
+  Widget build(BuildContext context) {
+    final tk = context.sak;
+    Color c(WasherSlot s) => switch (s) {
+          WasherSlot.free => tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success,
+          WasherSlot.busy => tk.primaryText,
+          WasherSlot.resting => AppColors.warm,
+          WasherSlot.off => tk.ring,
+        };
+    return ExcludeSemantics(
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        children: [
+          for (final s in slots.take(12))
+            Container(width: 22, height: 6, decoration: BoxDecoration(color: c(s), borderRadius: BorderRadius.circular(AppRadius.chip))),
         ],
       ),
     );

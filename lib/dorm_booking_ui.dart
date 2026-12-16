@@ -8,10 +8,13 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'animations.dart';
+import 'app_buttons.dart';
 import 'app_provider.dart';
+import 'app_tokens.dart';
 import 'constants.dart';
 import 'dorm_booking_service.dart';
 import 'dorm_booking_screen.dart';
+import 'hero_kit.dart';
 import 'queue_screen.dart';
 import 'queue_service.dart';
 import 'usage_limit.dart';
@@ -75,12 +78,7 @@ class DormBookingCard extends StatelessWidget {
       final est = UsageLimit.project(w, c + 1, now).last;
       if (earliest == null || est.start.isBefore(earliest.start)) earliest = est;
     }
-    final String? earliestText = earliest == null
-        ? null
-        : earliest.start.difference(now).inMinutes < 1
-            ? t.translate('ซักได้ทันที', 'Wash right now')
-            : t.translate('ซักได้เร็วสุดประมาณ ${DateFormat('HH:mm').format(earliest.start)} น.${earliest.restBefore ? ' ☕' : ''}',
-                'Earliest wash ~${DateFormat('HH:mm').format(earliest.start)}${earliest.restBefore ? ' ☕' : ''}');
+    final QueueSlotEstimate? best = earliest;
     final waiting = usable.fold<int>(0, (s, w) => s + DormBookingService.queueCountOf(w));
     final allFull = usable.isNotEmpty && usable.every((w) => DormBookingService.queueCountOf(w) >= AppConstants.maxQueuePerWasher);
     final limit = DormBookingService.enabledCount(data);
@@ -108,77 +106,69 @@ class DormBookingCard extends StatelessWidget {
           enabled = true;
         }
 
-        return Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: LinearGradient(
-              colors: [AppConstants.primaryTextOf(context).withValues(alpha: 0.14), AppConstants.primaryTextOf(context).withValues(alpha: 0.04)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: AppConstants.primaryTextOf(context).withValues(alpha: 0.22)),
-          ),
+        final tk = context.sak;
+        final immediate = best != null && best.start.difference(now).inMinutes < 1;
+        final freeColor = tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success;
+        return OverlapCard(
+          margin: EdgeInsets.zero,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: AppConstants.primaryOf(context), borderRadius: BorderRadius.circular(12)),
-                    child: const Icon(Icons.event_available_rounded, color: Colors.white, size: 22),
-                  ),
-                  const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(t.translate('จองคิวซักผ้า', 'Book a washer'),
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                        Text(
-                          t.translate('ว่าง $free เครื่อง · รอคิว $waiting คน', '$free free · $waiting waiting'),
-                          style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12.5),
-                        ),
-                        if (earliestText != null && !reachedLimit)
-                          Text(
-                            earliestText,
-                            style: TextStyle(
-                                color: AppConstants.primaryTextOf(context), fontSize: 12.5, fontWeight: FontWeight.w600),
-                          ),
-                      ],
+                    child: Text(
+                      free > 0
+                          ? t.translate('มีเครื่องว่าง ไม่ต้องรอคิว', 'A machine is free — no waiting')
+                          : (usable.isEmpty
+                              ? t.translate('ยังไม่มีเครื่องที่เปิดใช้งาน', 'No machine available')
+                              : t.translate('รอคิว $waiting คน', '$waiting waiting')),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tk.text2),
                     ),
                   ),
-                  if (mine > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppConstants.primaryTextOf(context).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        t.translate('จองแล้ว $mine/$limit', 'Booked $mine/$limit'),
-                        style: TextStyle(color: AppConstants.primaryTextOf(context), fontWeight: FontWeight.w600, fontSize: 12),
-                      ),
-                    ),
+                  StatusPill(
+                    t.translate('ว่าง $free / ${data.length} เครื่อง', '$free / ${data.length} free'),
+                    tone: free > 0 ? StatusTone.free : StatusTone.maint,
+                  ),
                 ],
               ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: ElevatedButton.icon(
-                  onPressed: enabled
-                      ? () {
-                          HapticFeedback.selectionClick();
-                          openDormBooking(context, dormId: dormId, dormName: dormName);
-                        }
-                      : null,
-                  icon: const Icon(Icons.add_task_rounded, size: 20),
-                  label: Text(buttonText),
+              if (best != null && !reachedLimit) ...[
+                const SizedBox(height: 10),
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                      text: immediate ? t.translate('ซักได้ ', 'Wash ') : t.translate('ซักได้ประมาณ ', 'Earliest ~'),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: tk.text2),
+                    ),
+                    TextSpan(
+                      text: immediate
+                          ? t.translate('ทันที', 'now')
+                          : '${t.translate('${DateFormat('HH:mm').format(best.start)} น.', DateFormat('HH:mm').format(best.start))}${best.restBefore ? ' ☕' : ''}',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: immediate ? freeColor : tk.primaryText,
+                        fontFeatures: AppText.tabular,
+                      ),
+                    ),
+                  ]),
                 ),
+              ],
+              if (mine > 0) ...[
+                const SizedBox(height: 6),
+                Text(t.translate('คุณจองแล้ว $mine/$limit เครื่อง', 'You booked $mine/$limit machines'),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tk.primaryText)),
+              ],
+              const SizedBox(height: 14),
+              PrimaryButton(
+                label: enabled && free > 0 ? t.translate('จองคิว · ได้เครื่องทันที', 'Book · get a machine now') : buttonText,
+                icon: Icons.calendar_today_outlined,
+                onPressed: enabled
+                    ? () {
+                        HapticFeedback.selectionClick();
+                        openDormBooking(context, dormId: dormId, dormName: dormName);
+                      }
+                    : null,
               ),
             ],
           ),
@@ -192,7 +182,12 @@ class DormBookingCard extends StatelessWidget {
 // "คิวของฉัน" ในหน้าแรก
 // ============================================================
 class MyQueuesSection extends StatefulWidget {
-  const MyQueuesSection({super.key});
+  /// แสดงเมื่อไม่มีคิว (หน้า MyQueuesScreen) — null = ซ่อนทั้งส่วน
+  final Widget? emptyState;
+
+  /// แสดงหัวข้อ "คิวของฉัน" (หน้าแรกเดิม) — หน้า MyQueuesScreen มีหัวข้อใน Hero แล้ว
+  final bool showTitle;
+  const MyQueuesSection({super.key, this.emptyState, this.showTitle = true});
 
   @override
   State<MyQueuesSection> createState() => _MyQueuesSectionState();
@@ -323,7 +318,7 @@ class _MyQueuesSectionState extends State<MyQueuesSection> {
         restingUntil: resting,
       ));
     }
-    if (items.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty) return widget.emptyState ?? const SizedBox.shrink();
     // ถึงคิวแล้วขึ้นก่อน แล้วเรียงตามเวลาที่จะได้ซัก
     items.sort((a, b) {
       if (a.active != b.active) return a.active ? -1 : 1;
@@ -334,12 +329,14 @@ class _MyQueuesSectionState extends State<MyQueuesSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 12, 4),
+          padding: EdgeInsets.fromLTRB(20, widget.showTitle ? 20 : 0, 12, 4),
           child: Row(
             children: [
               Expanded(
-                child: Text(t.translate('คิวของฉัน', 'My queue'),
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.2)),
+                child: widget.showTitle
+                    ? Text(t.translate('คิวของฉัน', 'My queue'),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.2))
+                    : const SizedBox.shrink(),
               ),
               if (items.length > 1)
                 TextButton.icon(
