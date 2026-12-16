@@ -44,7 +44,7 @@ class SakArt {
   static Widget washerClothes({required bool hasClothes, double size = 52, String? semanticLabel}) =>
       _svg(hasClothes ? 'washer_clothes' : 'washer_empty', size, size * 60 / 52, semanticLabel);
 
-  /// เหรียญ ฿ (ตัวอักษร ฿ ซ้อนด้วย Text เพราะ flutter_svg วาด <text> ภาษาไทยไม่แน่นอน)
+  /// เหรียญ ฿ (ตัวอักษร ฿ ซ้อนด้วย Text เพราะ flutter_svg วาดแท็ก `text` ภาษาไทยไม่แน่นอน)
   static Widget coin({double size = 40, String? semanticLabel}) => SizedBox(
         width: size,
         height: size,

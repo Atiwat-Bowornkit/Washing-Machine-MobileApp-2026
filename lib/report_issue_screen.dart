@@ -116,7 +116,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
         'Report_name': _titleController.text.trim(),
         'Report_detail': _detailController.text.trim(),
         'Report_status': 'pending',
-        if (imageUrl != null) 'Report_image': imageUrl,
+        'Report_image': ?imageUrl,
         'created_at': FieldValue.serverTimestamp(),
       });
 

@@ -70,8 +70,10 @@ Future<bool> checkQueueAccess(BuildContext context, String washerId, String wash
   if (action == _AccessAction.myQueues) {
     nav.push(smoothRoute(const MyQueuesScreen()));
   } else if (action == _AccessAction.book && dormId.isNotEmpty) {
+    final navContext = nav.context;
     final dormName = await _dormName(dormId);
-    if (nav.context.mounted) await openDormBooking(nav.context, dormId: dormId, dormName: dormName);
+    if (!navContext.mounted) return false;
+    await openDormBooking(navContext, dormId: dormId, dormName: dormName);
   }
   return false;
 }

@@ -467,7 +467,7 @@ class CardTitle extends StatelessWidget {
   Widget build(BuildContext context) => Row(
         children: [
           Expanded(child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.sak.ink))),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       );
 }

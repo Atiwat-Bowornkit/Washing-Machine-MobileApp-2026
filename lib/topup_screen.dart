@@ -408,7 +408,7 @@ class _PromptPayScreenState extends State<PromptPayScreen> {
             until: expiresAt,
             builder: (context, now) {
               final expired = !isSuccess && expiresAt != null && !now.isBefore(expiresAt);
-              final left = expiresAt == null ? null : expiresAt.difference(now);
+              final left = expiresAt?.difference(now);
               return HeroPage(
                 heroHeight: 250,
                 overlap: 40,

@@ -126,7 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: context.sak.ink)),
           ),
-          if (trailing != null) trailing,
+          ?trailing,
         ],
       ),
     );
@@ -1083,7 +1083,7 @@ class _DormRow extends StatelessWidget {
                               Text(distanceText, style: TextStyle(color: tk.primaryText, fontSize: 13, fontWeight: FontWeight.w700)),
                               const SizedBox(width: 8),
                             ],
-                            if (pill != null) pill,
+                            ?pill,
                           ],
                         ),
                       ],
