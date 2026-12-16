@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'constants.dart';
 import 'app_provider.dart';
+import 'app_tokens.dart';
+import 'hero_kit.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -16,83 +18,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final appProvider = Provider.of<AppProvider>(context);
+    final tk = context.sak;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(appProvider.translate('การตั้งค่า', 'Settings')),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+    return HeroPage(
+      heroHeight: 176,
+      overlap: 40,
+      hero: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildSectionLabel(appProvider.translate('การแสดงผล', 'Appearance')),
-          _buildGroup([
-            _buildOptionPicker<bool>(
-              icon: Icons.contrast_rounded,
-              title: appProvider.translate('ธีม', 'Theme'),
-              value: appProvider.isDarkMode,
-              options: [
-                (false, Icons.light_mode_outlined, appProvider.translate('สว่าง', 'Light')),
-                (true, Icons.dark_mode_outlined, appProvider.translate('มืด', 'Dark')),
+          HeroTopBar(leading: HeroIconButton.back(context), title: appProvider.translate('การตั้งค่า', 'Settings')),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                const Icon(Icons.wb_sunny_outlined, size: 22, color: AppColors.warm),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(appProvider.translate('ปรับแอปให้เหมาะกับการใช้งานของคุณ', 'Make the app work the way you like'),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted)),
+                ),
               ],
-              onChanged: appProvider.setDarkMode,
             ),
-            _buildOptionPicker<String>(
-              icon: Icons.translate_rounded,
-              title: appProvider.translate('ภาษา', 'Language'),
-              value: appProvider.language,
-              options: const [
-                ('th', null, 'ภาษาไทย'),
-                ('en', null, 'English'),
-              ],
-              onChanged: appProvider.setLanguage,
-            ),
-          ]).animate().fadeIn(duration: 300.ms),
-
-          _buildSectionLabel(appProvider.translate('การแจ้งเตือน', 'Notifications')),
-          _buildGroup([
-            _buildRow(
-              icon: Icons.notifications_none_rounded,
-              title: appProvider.translate('แจ้งเตือนเมื่อซักผ้าเสร็จ', 'Notify when washing is done'),
-              subtitle: appProvider.translate('แสดงการแจ้งเตือนบนเครื่องเมื่อครบเวลาซัก', 'Show a notification on this device when the cycle ends'),
-              onTap: () => appProvider.setNotificationsEnabled(!appProvider.notificationsEnabled),
-              trailing: Switch.adaptive(
-                value: appProvider.notificationsEnabled,
-                activeThumbColor: AppConstants.primaryTextOf(context),
-                onChanged: appProvider.setNotificationsEnabled,
-              ),
-            ),
-          ]).animate().fadeIn(duration: 300.ms, delay: 60.ms),
-
-          _buildSectionLabel(appProvider.translate('เกี่ยวกับแอป', 'About')),
-          _buildGroup([
-            _buildRow(
-              icon: Icons.description_outlined,
-              title: appProvider.translate('ข้อกำหนดและเงื่อนไข', 'Terms and Conditions'),
-              onTap: () => _showComingSoon(appProvider),
-              showChevron: true,
-            ),
-            _buildRow(
-              icon: Icons.privacy_tip_outlined,
-              title: appProvider.translate('นโยบายความเป็นส่วนตัว', 'Privacy Policy'),
-              onTap: () => _showComingSoon(appProvider),
-              showChevron: true,
-            ),
-            _buildRow(
-              icon: Icons.info_outline_rounded,
-              title: appProvider.translate('เวอร์ชัน', 'Version'),
-              trailing: Text(
-                '1.0.0 (20260501)',
-                style: TextStyle(fontSize: 13.5, color: Theme.of(context).hintColor, fontFeatures: const [FontFeature.tabularFigures()]),
-              ),
-            ),
-          ]).animate().fadeIn(duration: 300.ms, delay: 120.ms),
+          ),
         ],
       ),
+      children: [
+        _buildGroup(appProvider.translate('การแสดงผล', 'Appearance'), [
+          _buildOptionPicker<bool>(
+            title: appProvider.translate('ธีม', 'Theme'),
+            value: appProvider.isDarkMode,
+            options: [
+              (false, Icons.light_mode_outlined, appProvider.translate('สว่าง', 'Light')),
+              (true, Icons.dark_mode_outlined, appProvider.translate('มืด', 'Dark')),
+            ],
+            onChanged: appProvider.setDarkMode,
+          ),
+          _buildOptionPicker<String>(
+            title: appProvider.translate('ภาษา', 'Language'),
+            value: appProvider.language,
+            options: const [
+              ('th', null, 'ไทย'),
+              ('en', null, 'English'),
+            ],
+            onChanged: appProvider.setLanguage,
+          ),
+        ], overlap: true)
+            .animate()
+            .fadeIn(duration: 300.ms),
+        const SizedBox(height: 14),
+        _buildGroup(appProvider.translate('การแจ้งเตือน', 'Notifications'), [
+          _buildRow(
+            icon: Icons.notifications_none_rounded,
+            title: appProvider.translate('แจ้งเตือนเมื่อซักผ้าเสร็จ', 'Notify when washing is done'),
+            subtitle: appProvider.translate('แสดงการแจ้งเตือนบนเครื่องเมื่อครบเวลาซัก', 'Show a notification on this device when the cycle ends'),
+            onTap: () => appProvider.setNotificationsEnabled(!appProvider.notificationsEnabled),
+            trailing: Switch.adaptive(
+              value: appProvider.notificationsEnabled,
+              activeThumbColor: Colors.white,
+              activeTrackColor: tk.primaryFill,
+              onChanged: appProvider.setNotificationsEnabled,
+            ),
+          ),
+        ]).animate().fadeIn(duration: 300.ms, delay: 60.ms),
+        const SizedBox(height: 14),
+        _buildGroup(appProvider.translate('เกี่ยวกับแอป', 'About'), [
+          _buildRow(
+            icon: Icons.description_outlined,
+            title: appProvider.translate('ข้อกำหนดและเงื่อนไข', 'Terms and Conditions'),
+            onTap: () => _showComingSoon(appProvider),
+            showChevron: true,
+          ),
+          _buildRow(
+            icon: Icons.shield_outlined,
+            title: appProvider.translate('นโยบายความเป็นส่วนตัว', 'Privacy Policy'),
+            onTap: () => _showComingSoon(appProvider),
+            showChevron: true,
+          ),
+          _buildRow(
+            icon: Icons.info_outline_rounded,
+            title: appProvider.translate('เวอร์ชัน', 'Version'),
+            trailing: Text(
+              AppConstants.appVersion,
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: tk.text2, fontFeatures: AppText.tabular),
+            ),
+          ),
+        ]).animate().fadeIn(duration: 300.ms, delay: 120.ms),
+      ],
     );
   }
 
@@ -104,32 +116,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ));
   }
 
-  Widget _buildSectionLabel(String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor, letterSpacing: 0.2),
+  Widget _buildGroup(String title, List<Widget> rows, {bool overlap = false}) {
+    final tk = context.sak;
+    final children = <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+        child: Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tk.text2)),
       ),
-    );
-  }
-
-  Widget _buildGroup(List<Widget> rows) {
-    final children = <Widget>[];
+    ];
     for (var i = 0; i < rows.length; i++) {
-      if (i > 0) children.add(Divider(height: 1, indent: 50, color: AppConstants.borderOf(context)));
+      if (i > 0) children.add(Divider(height: 1, indent: 16, endIndent: 16, color: tk.divider));
       children.add(rows[i]);
     }
-
-    return Material(
-      color: Theme.of(context).cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-        side: BorderSide(color: AppConstants.borderOf(context)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(children: children),
-    );
+    final column = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+    return overlap ? OverlapCard(padding: EdgeInsets.zero, child: column) : SoftCard(padding: EdgeInsets.zero, child: column);
   }
 
   Widget _buildRow({
@@ -151,13 +151,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: subtitle != null ? 12 : 14),
         child: Row(
           children: [
-            Icon(icon, size: 21, color: Theme.of(context).hintColor),
+            Icon(icon, size: 22, color: context.sak.primaryText),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
+                  Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.sak.ink)),
                   if (subtitle != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -176,7 +176,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// แถวที่มีหัวข้อด้านบน และตัวเลือกแบบแบ่งช่องด้านล่าง
   Widget _buildOptionPicker<T>({
-    required IconData icon,
     required String title,
     required T value,
     required List<(T, IconData?, String)> options,
@@ -187,20 +186,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(icon, size: 21, color: Theme.of(context).hintColor),
-              const SizedBox(width: 14),
-              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-            ],
-          ),
-          const SizedBox(height: 12),
+          Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.sak.ink)),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: Theme.of(context).scaffoldBackgroundColor,
+              color: context.sak.isDark ? context.sak.soft : AppColors.neutralSoft,
               borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
-              border: Border.all(color: AppConstants.borderOf(context)),
             ),
             child: Row(
               children: [
@@ -215,13 +207,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
                         curve: Curves.easeOutCubic,
-                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        height: 44,
                         decoration: BoxDecoration(
-                          color: optionValue == value ? Theme.of(context).cardColor : Colors.transparent,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: optionValue == value ? AppConstants.borderOf(context) : Colors.transparent,
-                          ),
+                          color: optionValue == value ? context.sak.surface : Colors.transparent,
+                          borderRadius: BorderRadius.circular(11),
+                          boxShadow: optionValue == value && !context.sak.isDark ? AppShadow.card : null,
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -230,7 +220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               Icon(
                                 optionIcon,
                                 size: 17,
-                                color: optionValue == value ? AppConstants.primaryTextOf(context) : Theme.of(context).hintColor,
+                                color: optionValue == value ? context.sak.ink : context.sak.text2,
                               ),
                               const SizedBox(width: 6),
                             ],
@@ -238,8 +228,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               label,
                               style: TextStyle(
                                 fontSize: 13.5,
-                                fontWeight: optionValue == value ? FontWeight.w600 : FontWeight.w500,
-                                color: optionValue == value ? AppConstants.primaryTextOf(context) : Theme.of(context).hintColor,
+                                fontWeight: optionValue == value ? FontWeight.w700 : FontWeight.w500,
+                                color: optionValue == value ? context.sak.ink : context.sak.text2,
                               ),
                             ),
                           ],

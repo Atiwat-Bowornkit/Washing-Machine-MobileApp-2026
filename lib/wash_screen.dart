@@ -371,7 +371,7 @@ class _WashScreenState extends State<WashScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('ข้อผิดพลาด: $e'), 
+              content: Text('${appProvider.translate('ข้อผิดพลาด', 'Error')}: $e'),
               backgroundColor: AppConstants.errorColor,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),

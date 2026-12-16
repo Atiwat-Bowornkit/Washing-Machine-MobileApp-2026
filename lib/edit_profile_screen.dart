@@ -2,11 +2,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // 🌟 ใช้ Supabase
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, FileOptions; // 🌟 ใช้ Supabase
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:provider/provider.dart';
+import 'app_buttons.dart';
+import 'app_provider.dart';
+import 'app_tokens.dart';
 import 'constants.dart';
 import 'birthdate_field.dart';
+import 'hero_kit.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final String currentName;
@@ -134,14 +139,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('อัปเดตข้อมูลสำเร็จ'), backgroundColor: Colors.green),
+          SnackBar(content: Text(Provider.of<AppProvider>(context, listen: false).translate('อัปเดตข้อมูลสำเร็จ', 'Profile updated')), backgroundColor: AppConstants.successColor),
         );
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('เกิดข้อผิดพลาด: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('${Provider.of<AppProvider>(context, listen: false).translate('เกิดข้อผิดพลาด', 'Error')}: $e'), backgroundColor: AppConstants.errorColor),
         );
       }
     } finally {
@@ -151,157 +156,163 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(
-          'แก้ไขข้อมูลส่วนตัว', 
-          style: TextStyle(
-            color: Theme.of(context).textTheme.titleLarge?.color, 
-            fontWeight: FontWeight.bold
-          )
-        ),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios, color: Theme.of(context).iconTheme.color),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(25),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            children: [
-              Center(
+    final t = Provider.of<AppProvider>(context);
+    final tk = context.sak;
+    final email = FirebaseAuth.instance.currentUser?.email ?? '';
+    final name = _nameController.text.trim();
+    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    final ImageProvider? image =
+        _pickedImage != null ? FileImage(_pickedImage!) : (_currentImageUrl != null ? CachedNetworkImageProvider(_currentImageUrl!) : null);
+
+    return HeroPage(
+      heroHeight: 262,
+      overlap: 40,
+      hero: Column(
+        children: [
+          HeroTopBar(leading: HeroIconButton.back(context), title: t.translate('แก้ไขข้อมูลส่วนตัว', 'Edit profile')),
+          const SizedBox(height: 8),
+          Semantics(
+            button: true,
+            label: t.translate('เปลี่ยนรูปโปรไฟล์', 'Change profile photo'),
+            child: GestureDetector(
+              onTap: _pickImage,
+              child: SizedBox(
+                width: 104,
+                height: 104,
                 child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
                     Container(
+                      width: 104,
+                      height: 104,
                       padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppConstants.primaryTextOf(context), width: 3),
-                      ),
-                      child: CircleAvatar(
-                        radius: 60,
-                        backgroundColor: Theme.of(context).dividerColor.withValues(alpha: 0.1),
-                        backgroundImage: _pickedImage != null
-                            ? FileImage(_pickedImage!)
-                            : (_currentImageUrl != null
-                                ? CachedNetworkImageProvider(_currentImageUrl!)
-                                : null) as ImageProvider?,
-                        child: (_pickedImage == null && _currentImageUrl == null)
-                            ? Icon(Icons.person, size: 60, color: Theme.of(context).dividerColor)
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.22)),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.warm,
+                          image: image == null ? null : DecorationImage(image: image, fit: BoxFit.cover),
+                        ),
+                        alignment: Alignment.center,
+                        child: image == null
+                            ? Text(initial, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: AppColors.onWarm))
                             : null,
                       ),
                     ),
                     Positioned(
-                      bottom: 0,
                       right: 0,
-                      child: GestureDetector(
-                        onTap: _pickImage,
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppConstants.primaryOf(context),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
-                        ),
+                      bottom: 2,
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: AppColors.primary, width: 2)),
+                        child: const Icon(Icons.photo_camera_outlined, size: 18, color: AppColors.primary),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 40),
-              _buildTextField(
-                controller: _nameController,
-                label: 'ชื่อ-นามสกุล',
-                icon: Icons.person_outline,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return 'กรุณากรอกชื่อ';
-                  if (value.trim().length < 3) return 'ชื่อต้องมีความยาวอย่างน้อย 3 ตัวอักษร';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              _buildTextField(
-                controller: _phoneController,
-                label: 'เบอร์โทรศัพท์',
-                hintText: 'เช่น 0812345678',
-                icon: Icons.phone_android_outlined,
-                keyboardType: TextInputType.phone,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return 'กรุณากรอกเบอร์โทรศัพท์';
-                  if (!RegExp(r'^[0-9]{10}$').hasMatch(value.trim())) {
-                    return 'กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              BirthdateField(
-                value: _birthdate,
-                label: 'วันเกิด',
-                required: true,
-                requiredMessage: 'กรุณาเลือกวันเกิด',
-                onChanged: (d) => setState(() => _birthdate = d),
-              ),
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppConstants.primaryOf(context),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                  ),
-                  onPressed: _isLoading ? null : _updateProfile,
-                  child: _isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('บันทึกข้อมูล', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(t.translate('แตะเพื่อเปลี่ยนรูป', 'Tap to change photo'),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted)),
+        ],
+      ),
+      bottom: BottomCta(children: [
+        PrimaryButton(label: t.translate('บันทึกข้อมูล', 'Save'), busy: _isLoading, onPressed: _isLoading ? null : _updateProfile),
+      ]),
+      children: [
+        OverlapCard(
+          padding: const EdgeInsets.all(20),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FieldLabel(t.translate('ชื่อที่แสดง', 'Display name')),
+                _buildTextField(
+                  controller: _nameController,
+                  hintText: t.translate('ชื่อ-นามสกุล หรือชื่อเล่น', 'Your name'),
+                  icon: Icons.person_outline_rounded,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) return t.translate('กรุณากรอกชื่อ', 'Enter your name');
+                    if (value.trim().length < 3) return t.translate('ชื่อต้องมีความยาวอย่างน้อย 3 ตัวอักษร', 'At least 3 characters');
+                    return null;
+                  },
                 ),
-              ),
-            ],
+                const SizedBox(height: 14),
+                FieldLabel(t.translate('อีเมล', 'Email')),
+                TextFormField(
+                  initialValue: email,
+                  readOnly: true,
+                  enabled: false,
+                  style: TextStyle(color: tk.text2),
+                  decoration: InputDecoration(
+                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 20, color: tk.text2),
+                    suffixIcon: Icon(Icons.lock_outline_rounded, size: 18, color: tk.text3),
+                    filled: true,
+                    fillColor: tk.isDark ? tk.soft : AppColors.neutralSoft,
+                    disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(AppRadius.button), borderSide: BorderSide(color: tk.divider)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 2),
+                  child: Text(t.translate('เปลี่ยนอีเมลได้ที่ศูนย์ช่วยเหลือ', 'Change your email via the Help Center'),
+                      style: TextStyle(fontSize: 12, color: tk.text2)),
+                ),
+                const SizedBox(height: 14),
+                FieldLabel(t.translate('เบอร์โทรศัพท์', 'Phone number')),
+                _buildTextField(
+                  controller: _phoneController,
+                  hintText: t.translate('เช่น 0812345678', 'e.g. 0812345678'),
+                  icon: Icons.phone_outlined,
+                  keyboardType: TextInputType.phone,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) return t.translate('กรุณากรอกเบอร์โทรศัพท์', 'Enter your phone number');
+                    if (!RegExp(r'^[0-9]{10}$').hasMatch(value.trim())) {
+                      return t.translate('กรุณากรอกเบอร์โทรศัพท์ให้ครบ 10 หลัก', 'Phone number must be 10 digits');
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                FieldLabel(t.translate('วันเกิด', 'Birthdate')),
+                BirthdateField(
+                  value: _birthdate,
+                  label: t.translate('วันเกิด', 'Birthdate'),
+                  hint: t.translate('เลือกวันเกิด', 'Select your birthdate'),
+                  required: true,
+                  requiredMessage: t.translate('กรุณาเลือกวันเกิด', 'Select your birthdate'),
+                  onChanged: (d) => setState(() => _birthdate = d),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
   Widget _buildTextField({
     required TextEditingController controller,
-    required String label,
     required IconData icon,
     String? hintText,
     TextInputType? keyboardType,
     String? Function(String?)? validator,
   }) {
+    final tk = context.sak;
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       validator: validator,
+      style: TextStyle(color: tk.ink),
+      autovalidateMode: AutovalidateMode.onUnfocus,
+      onChanged: (_) => setState(() {}),
       decoration: InputDecoration(
-        labelText: label,
         hintText: hintText,
-        labelStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: Theme.of(context).hintColor),
-        prefixIcon: Icon(icon, color: AppConstants.primaryTextOf(context)),
-        filled: true,
-        fillColor: Theme.of(context).cardColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15), 
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.1))
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15), 
-          borderSide: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.1))
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15), 
-          borderSide: BorderSide(color: AppConstants.primaryTextOf(context), width: 2)
-        ),
+        hintStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: tk.text3),
+        prefixIcon: Icon(icon, size: 20, color: tk.text2),
       ),
     );
   }

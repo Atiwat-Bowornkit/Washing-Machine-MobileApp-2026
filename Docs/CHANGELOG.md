@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-16 — UI ใหม่ "Hero A" + ชุดสี A (ฟ้าสด + แดดเหลือง) ⚠️
+
+ทำตาม `Docs/UI/CLAUDE_UI_TASK.md` ทุก Phase · รายละเอียด/จุดที่ต่างจาก mockup: `Docs/UI/UI_Implementation_Notes.md`
+**ยังไม่ได้รัน `flutter pub get` / `flutter analyze` / ทดสอบบนเครื่อง** (เครื่องที่เขียนโค้ดไม่มี Flutter SDK)
+
+- ชุดสี A ใน `app_tokens.dart` (+ warm / highlight / success) · Android splash = พื้นฟ้า
+- package ใหม่ `flutter_svg` · ภาพวาด/มาสคอตใน `assets/svg/` (`lib/sak_art.dart`)
+- component กลาง `lib/hero_kit.dart` · แถบล่างปุ่มสแกนกลาง (`navbar.dart`) · demo `lib/dev/hero_kit_gallery_main.dart`
+- แก้หน้า 01–05, 10–16, 18, 20–29 · ตัดทางเข้าหน้า "ตรวจผ้าในเครื่อง" (ไฟล์ยังอยู่)
+- ⚠️ Firestore: `USER.Saved_dorm_ids` (array ของ Dormitory_ID) — หอพักที่บันทึก
+- ⚠️ REPORT: `Report_image` (URL) เมื่อแนบรูป → อัปโหลดไป **Supabase Storage bucket `reports`** (ต้องสร้าง bucket + policy ก่อน)
+- หน้าใหม่: รายการคิวของฉัน (`my_queues_screen.dart`) · PromptPay หน้าเต็ม · เติมเงินสำเร็จ
+
+---
+
 ## 2026-12-07 — ESP32: ตั้งโหมดซักเร็วที่สุดตอนเริ่มซัก
 
 ### ESP32 — ต้อง upload ใหม่ · ยังไม่ได้ทดสอบกับบอร์ด

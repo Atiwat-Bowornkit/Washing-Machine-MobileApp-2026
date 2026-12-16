@@ -8,6 +8,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'app_provider.dart';
 import 'app_tokens.dart';
 import 'constants.dart';
+import 'hero_kit.dart';
+import 'sak_art.dart';
 import 'ui_kit.dart';
 
 class NotificationListScreen extends StatelessWidget {
@@ -36,32 +38,6 @@ class NotificationListScreen extends StatelessWidget {
     if (diff == 1) return appProvider.translate('เมื่อวาน', 'Yesterday');
     if (diff < 7) return appProvider.translate('สัปดาห์นี้', 'This week');
     return DateFormat('MMMM yyyy').format(dt);
-  }
-
-  IconData _getIcon(String type) {
-    switch (type) {
-      case 'topup': return Icons.account_balance_wallet_outlined;
-      case 'wash': return Icons.local_laundry_service_outlined;
-      case 'queue': return Icons.people_alt_outlined;
-      case 'queue_soon': return Icons.alarm_rounded; // อีกประมาณ 10 นาทีจะถึงคิว
-      case 'wash_soon': return Icons.timer_outlined; // อีกประมาณ 10 นาทีจะซักเสร็จ
-      case 'clothes_left': return Icons.checkroom_outlined;
-      case 'system': return Icons.campaign_outlined;
-      default: return Icons.notifications_none_rounded;
-    }
-  }
-
-  Color _getIconColor(BuildContext context, String type) {
-    switch (type) {
-      case 'topup': return AppConstants.successColor;
-      case 'wash': return AppConstants.primaryTextOf(context);
-      case 'queue': return AppConstants.primaryTextOf(context);
-      case 'queue_soon': return AppConstants.primaryTextOf(context);
-      case 'wash_soon': return AppConstants.primaryTextOf(context);
-      case 'clothes_left': return AppConstants.warningColor;
-      case 'system': return AppConstants.warningColor;
-      default: return AppConstants.offlineColor;
-    }
   }
 
   Future<void> _markAllRead(List<QueryDocumentSnapshot> docs) async {
@@ -115,31 +91,37 @@ class NotificationListScreen extends StatelessWidget {
         final docs = snapshot.data?.docs ?? [];
         final unreadCount = docs.where((d) => (d.data() as Map<String, dynamic>)['is_unread'] == true).length;
 
-        return Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-              onPressed: () => Navigator.pop(context),
-            ),
-            title: Text(appProvider.translate('การแจ้งเตือน', 'Notifications')),
-            actions: [
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: unreadCount > 0 ? 1 : 0,
-                child: TextButton(
-                  onPressed: unreadCount > 0 ? () => _markAllRead(docs) : null,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppConstants.primaryTextOf(context),
-                    textStyle: const TextStyle(fontFamily: AppConstants.fontFamily, fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
-                  child: Text(appProvider.translate('อ่านทั้งหมด', 'Mark all read')),
+        return HeroPage(
+          heroHeight: 214,
+          overlap: 36,
+          hero: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              HeroTopBar(
+                leading: HeroIconButton.back(context),
+                title: appProvider.translate('การแจ้งเตือน', 'Notifications'),
+                trailing: unreadCount > 0
+                    ? HeroTextButton(appProvider.translate('อ่านทั้งหมด', 'Mark all read'), onTap: () => _markAllRead(docs))
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text('$unreadCount',
+                        style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700, color: Colors.white, height: 1.1, fontFeatures: AppText.tabular)),
+                    const SizedBox(width: 10),
+                    Text(appProvider.translate('รายการที่ยังไม่อ่าน', 'unread'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted)),
+                  ],
                 ),
               ),
-              const SizedBox(width: 4),
             ],
           ),
-          body: _buildBody(context, snapshot, docs, unreadCount, appProvider),
+          children: [_buildBody(context, snapshot, docs, unreadCount, appProvider)],
         );
       },
     );
@@ -154,168 +136,199 @@ class NotificationListScreen extends StatelessWidget {
   ) {
     if (snapshot.hasError) {
       debugPrint('Notification stream error: ${snapshot.error}');
-      return StateView.error(
-        title: appProvider.translate('โหลดการแจ้งเตือนไม่สำเร็จ', 'Could not load notifications'),
-        message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
-      );
-    }
-
-    if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-      return const SkeletonList(item: ListTileSkeleton(), count: 5, spacing: 8);
-    }
-
-    if (docs.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 60),
-        child: StateView(
-          icon: Icons.notifications_none_rounded,
-          title: appProvider.translate('ยังไม่มีการแจ้งเตือน', 'No notifications yet'),
-          message: appProvider.translate(
-              'การซักผ้า คิว และการเติมเงินจะแสดงที่นี่', 'Washing, queue and top-up updates will appear here'),
+        padding: const EdgeInsets.only(top: 56),
+        child: StateView.error(
+          title: appProvider.translate('โหลดการแจ้งเตือนไม่สำเร็จ', 'Could not load notifications'),
+          message: appProvider.translate('ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง', 'Check your connection and try again'),
         ),
       );
     }
 
-    // แทรกหัวข้อวันระหว่างรายการ
-    final children = <Widget>[];
-    String? lastDay;
+    if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(20, 48, 20, 0),
+        child: Column(children: [ListTileSkeleton(), SizedBox(height: 8), ListTileSkeleton(), SizedBox(height: 8), ListTileSkeleton()]),
+      );
+    }
+
+    if (docs.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 56),
+        child: StateView(
+          icon: Icons.notifications_none_rounded,
+          title: appProvider.translate('ยังไม่มีการแจ้งเตือน', 'No notifications yet'),
+          message: appProvider.translate('การซักผ้า คิว และการเติมเงินจะแสดงที่นี่', 'Washing, queue and top-up updates will appear here'),
+        ),
+      );
+    }
+
+    // จัดกลุ่มตามวัน: หัวกลุ่ม + การ์ดรวมรายการ
+    final groups = <(String, List<QueryDocumentSnapshot>)>[];
     for (final doc in docs) {
       final data = doc.data() as Map<String, dynamic>;
       final day = _dayLabel(data['created_at'] as Timestamp?, appProvider);
-      if (day != lastDay) {
-        children.add(_buildDayHeader(context, day, isFirst: lastDay == null, unreadCount: unreadCount, appProvider: appProvider));
-        lastDay = day;
+      if (groups.isEmpty || groups.last.$1 != day) {
+        groups.add((day, [doc]));
+      } else {
+        groups.last.$2.add(doc);
       }
-      children.add(_buildItem(context, doc, appProvider));
     }
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+    final tk = context.sak;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < children.length; i++)
-          children[i].animate().fadeIn(duration: 300.ms, delay: (i.clamp(0, 10) * 30).ms),
+        for (var g = 0; g < groups.length; g++) ...[
+          Padding(
+            padding: EdgeInsets.fromLTRB(24, g == 0 ? 0 : 18, 24, 8),
+            child: Text(
+              groups[g].$1,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: g == 0 ? Colors.white : tk.text2),
+            ),
+          ),
+          SoftCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                for (var i = 0; i < groups[g].$2.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: tk.divider),
+                  _buildItem(context, groups[g].$2[i], appProvider),
+                ],
+              ],
+            ),
+          ).animate().fadeIn(duration: 300.ms, delay: (g.clamp(0, 6) * 60).ms),
+        ],
       ],
     );
   }
 
-  Widget _buildDayHeader(BuildContext context, String label, {required bool isFirst, required int unreadCount, required AppProvider appProvider}) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(2, isFirst ? 8 : 20, 2, 8),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).hintColor, letterSpacing: 0.2),
-          ),
-          const Spacer(),
-          if (isFirst && unreadCount > 0)
-            Text(
-              appProvider.translate('ยังไม่อ่าน $unreadCount', '$unreadCount unread'),
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConstants.primaryTextOf(context)),
-            ),
-        ],
-      ),
-    );
+  /// ภาพวาดนำรายการตามชนิดการแจ้งเตือน (ไม่ใช้ไอคอนในกล่องสี)
+  Widget _buildArt(BuildContext context, String type, Map<String, dynamic> data, AppProvider appProvider) {
+    final washerId = (data['Washer_ID'] as String?) ?? '';
+    final title = (data['title'] ?? '').toString();
+    final aheadMin = AppConstants.notifyAhead.inMinutes;
+    switch (type) {
+      case 'queue':
+        // "ถึงคิวของคุณแล้ว" = เครื่อง + เลขเครื่อง · อื่น ๆ (ยกเลิก / เครื่องพัก) = ตั๋วคิว
+        return title.contains('ถึงคิว') ? _WasherNumberArt(washerId: washerId) : SakArt.ticket(size: 40);
+      case 'wash_soon':
+        return SakArt.washer(
+          water: true,
+          badge: aheadMin > 0 ? appProvider.translate('$aheadMinน.', '${aheadMin}m') : '!',
+          badgeColor: AppColors.primary,
+          badgeTextColor: Colors.white,
+        );
+      case 'wash':
+        // "การซักผ้าเสร็จสิ้น" = ป้ายเขียว "เสร็จ" · "เริ่มการซักผ้า" = เครื่องมีน้ำ
+        return title.contains('เสร็จ')
+            ? SakArt.washer(badge: appProvider.translate('เสร็จ', 'Done'), badgeColor: AppColors.success, badgeTextColor: Colors.white)
+            : SakArt.washer(water: true);
+      case 'clothes_left':
+        return SakArt.washerClothes(hasClothes: true, size: 40);
+      case 'queue_soon':
+        return SakArt.ticket(size: 40);
+      case 'topup':
+        return SakArt.coin(size: 40);
+      default:
+        return Icon(Icons.campaign_outlined, size: 28, color: context.sak.primaryText);
+    }
   }
 
   Widget _buildItem(BuildContext context, QueryDocumentSnapshot doc, AppProvider appProvider) {
+    final tk = context.sak;
     final data = doc.data() as Map<String, dynamic>;
     final type = (data['type'] ?? '').toString();
     final isUnread = data['is_unread'] == true;
-    final color = _getIconColor(context, type);
     final subtitle = _clean(data['subtitle'] ?? '');
     final time = data['created_at'] != null
         ? _formatTime(data['created_at'] as Timestamp, appProvider)
         : appProvider.translate('ไม่ระบุเวลา', 'Unknown time');
 
-    return Padding(
-      key: ValueKey(doc.id),
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Dismissible(
-        key: ValueKey('dismiss_${doc.id}'),
-        direction: DismissDirection.endToStart,
-        onDismissed: (_) => _delete(context, doc, appProvider),
-        background: Container(
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 20),
-          decoration: BoxDecoration(
-            color: AppConstants.errorColor.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-          ),
-          child: const Icon(Icons.delete_outline_rounded, color: AppConstants.errorColor),
-        ),
-        child: Material(
-          color: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-            side: BorderSide(color: isUnread ? AppConstants.primaryTextOf(context).withValues(alpha: 0.35) : AppConstants.borderOf(context)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              if (isUnread) {
-                HapticFeedback.selectionClick();
-                doc.reference.update({'is_unread': false});
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                    child: Icon(_getIcon(type), color: color, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _clean(data['title'] ?? appProvider.translate('การแจ้งเตือน', 'Notification')),
-                                style: TextStyle(
-                                  fontWeight: isUnread ? FontWeight.w600 : FontWeight.w500,
-                                  fontSize: 15,
-                                  color: isUnread ? null : Theme.of(context).textTheme.bodyLarge?.color?.withValues(alpha: 0.75),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(time, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12)),
-                          ],
-                        ),
-                        if (subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13.5, height: 1.4),
-                          ),
-                        ],
-                      ],
+    return Dismissible(
+      key: ValueKey('dismiss_${doc.id}'),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => _delete(context, doc, appProvider),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 8),
+        color: tk.tone(StatusTone.offline).background,
+        child: Icon(Icons.delete_outline_rounded, color: tk.tone(StatusTone.offline).foreground),
+      ),
+      child: InkWell(
+        onTap: () {
+          if (isUnread) {
+            HapticFeedback.selectionClick();
+            doc.reference.update({'is_unread': false});
+          }
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 46, child: Padding(padding: const EdgeInsets.only(top: 2), child: Center(child: _buildArt(context, type, data, appProvider)))),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _clean(data['title'] ?? appProvider.translate('การแจ้งเตือน', 'Notification')),
+                      style: TextStyle(fontWeight: isUnread ? FontWeight.w700 : FontWeight.w500, fontSize: 15, color: tk.ink),
                     ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    margin: const EdgeInsets.only(left: 8, top: 6),
-                    width: isUnread ? 8 : 0,
-                    height: 8,
-                    decoration: const BoxDecoration(color: AppColors.warm, shape: BoxShape.circle), // badge ยังไม่อ่าน = สีอุ่น
-                  ),
-                ],
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: TextStyle(color: tk.text2, fontSize: 13, height: 1.45)),
+                    ],
+                    const SizedBox(height: 2),
+                    Text(time, style: TextStyle(color: tk.text3, fontSize: 12)),
+                  ],
+                ),
               ),
-            ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.only(left: 8, top: 6),
+                width: isUnread ? 10 : 0,
+                height: 10,
+                decoration: BoxDecoration(color: tk.primaryText, shape: BoxShape.circle),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// เครื่องซักผ้า + ป้ายเหลืองเลขเครื่อง (อ่าน Washer_number / เลขท้าย Washer_name — 1 ครั้งต่อเครื่อง แล้วเก็บไว้)
+class _WasherNumberArt extends StatelessWidget {
+  final String washerId;
+  const _WasherNumberArt({required this.washerId});
+
+  static final Map<String, Future<String?>> _cache = {};
+
+  static Future<String?> _number(String id) => _cache.putIfAbsent(id, () async {
+        try {
+          final d = await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(id).get();
+          final data = d.data() ?? const {};
+          final raw = (data['Washer_number'] ?? '').toString().trim();
+          if (raw.isNotEmpty) return raw.length == 1 ? '0$raw' : raw;
+          final m = RegExp(r'(\d+)\s*$').firstMatch((data['Washer_name'] ?? '').toString());
+          final n = m?.group(1);
+          if (n == null) return null;
+          return n.length == 1 ? '0$n' : n;
+        } catch (_) {
+          return null;
+        }
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    if (washerId.isEmpty) return SakArt.washer(badge: '!');
+    return FutureBuilder<String?>(
+      future: _number(washerId),
+      builder: (context, snap) => SakArt.washer(badge: snap.data ?? '!'),
     );
   }
 }

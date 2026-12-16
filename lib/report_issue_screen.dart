@@ -1,14 +1,26 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, FileOptions;
+import 'app_buttons.dart';
+import 'app_tokens.dart';
 import 'constants.dart';
-import 'ui_kit.dart';
+import 'hero_kit.dart';
+import 'sak_art.dart';
 import 'app_provider.dart';
 import 'animations.dart';
 
+/// 27 · แจ้งปัญหา
+///
+/// - washerId = เครื่องที่เปิดมาจากหน้าเครื่อง (ล็อกไว้) · 'DORMITORY' = ให้ผู้ใช้เลือกเครื่องในหอ
+/// - dormitoryId ว่าง (เปิดจากหน้าแรก / ศูนย์ช่วยเหลือ) = เลือกได้ทุกเครื่องในระบบ แล้วใช้หอของเครื่องนั้น
+/// - แนบรูปไม่บังคับ → Supabase Storage bucket `reports` แล้วเขียน REPORT.Report_image (URL)
 class ReportIssueScreen extends StatefulWidget {
   final String washerId;
   final String washerName;
@@ -16,9 +28,9 @@ class ReportIssueScreen extends StatefulWidget {
 
   const ReportIssueScreen({
     super.key,
-    required this.washerId,
-    required this.washerName,
-    required this.dormitoryId,
+    this.washerId = 'DORMITORY',
+    this.washerName = '',
+    this.dormitoryId = '',
   });
 
   @override
@@ -32,16 +44,54 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   bool _isLoading = false;
 
   String? _selectedWasherId;
+  String? _selectedDormId;
+  String _selectedLabel = '';
+  File? _image;
+
+  bool get _locked => widget.washerId != 'DORMITORY';
 
   @override
   void initState() {
     super.initState();
     _selectedWasherId = widget.washerId;
+    _selectedDormId = widget.dormitoryId.isEmpty ? null : widget.dormitoryId;
+    _selectedLabel = widget.washerName;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _detailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final XFile? x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1280, maxHeight: 1280, imageQuality: 75);
+      if (x != null && mounted) setState(() => _image = File(x.path));
+    } catch (e) {
+      debugPrint('Error picking image: $e');
+    }
+  }
+
+  /// อัปโหลดรูปไป Supabase (bucket `reports`) — ล้มเหลว = คืน null (ยังส่งรายงานได้)
+  Future<String?> _uploadImage(String uid) async {
+    final file = _image;
+    if (file == null) return null;
+    try {
+      final supabase = Supabase.instance.client;
+      final path = '$uid/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await supabase.storage.from('reports').upload(path, file, fileOptions: const FileOptions(upsert: false));
+      return supabase.storage.from('reports').getPublicUrl(path);
+    } catch (e) {
+      debugPrint('Report image upload error: $e');
+      return null;
+    }
   }
 
   Future<void> _submitReport(AppProvider appProvider) async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     if (_selectedWasherId == null || _selectedWasherId == 'DORMITORY') {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -58,21 +108,26 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     final user = FirebaseAuth.instance.currentUser;
 
     try {
+      final imageUrl = user == null ? null : await _uploadImage(user.uid);
       await FirebaseFirestore.instance.collection(AppConstants.colReport).add({
-        'Dormitory_ID': widget.dormitoryId,
+        'Dormitory_ID': _selectedDormId ?? widget.dormitoryId,
         'Washer_ID': _selectedWasherId,
         'User_ID': user?.uid ?? 'anonymous',
         'Report_name': _titleController.text.trim(),
         'Report_detail': _detailController.text.trim(),
         'Report_status': 'pending',
+        if (imageUrl != null) 'Report_image': imageUrl,
         'created_at': FieldValue.serverTimestamp(),
       });
 
       if (mounted) {
+        final imageFailed = _image != null && imageUrl == null;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(appProvider.translate('ส่งรายงานปัญหาเรียบร้อยแล้ว ขอบคุณที่แจ้งให้ทราบครับ', 'Report submitted successfully. Thank you for letting us know.')),
-            backgroundColor: AppConstants.successColor,
+            content: Text(imageFailed
+                ? appProvider.translate('ส่งรายงานแล้ว แต่แนบรูปไม่สำเร็จ', 'Report sent, but the photo could not be attached')
+                : appProvider.translate('ส่งรายงานปัญหาเรียบร้อยแล้ว ขอบคุณครับ', 'Report submitted. Thank you!')),
+            backgroundColor: imageFailed ? AppConstants.warningColor : AppConstants.successColor,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
           ),
@@ -97,110 +152,144 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final appProvider = Provider.of<AppProvider>(context);
+    final t = Provider.of<AppProvider>(context);
+    final tk = context.sak;
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(appProvider.translate('แจ้งปัญหา', 'Report an Issue')),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: GestureDetector(
-        onTap: () => FocusScope.of(context).unfocus(),
-        behavior: HitTestBehavior.translucent,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            children: [
-              _buildWasherSelector(appProvider).animate().fadeIn(duration: 300.ms),
-
-              _buildSectionTitle(appProvider.translate('ปัญหาที่พบ', 'What went wrong?')),
-              _buildQuickIssues(appProvider).animate().fadeIn(duration: 300.ms, delay: 60.ms),
-              const SizedBox(height: 12),
-              _buildTextField(
-                controller: _titleController,
-                hint: appProvider.translate('หัวข้อปัญหา', 'Issue title'),
-                validator: (value) => value == null || value.trim().isEmpty
-                  ? appProvider.translate('กรุณาระบุหัวข้อปัญหา', 'Please enter issue title')
-                  : null,
-                onChanged: (_) => setState(() {}),
-              ).animate().fadeIn(duration: 300.ms, delay: 100.ms),
-
-              _buildSectionTitle(appProvider.translate('รายละเอียด', 'Details')),
-              _buildTextField(
-                controller: _detailController,
-                hint: appProvider.translate(
-                  'อธิบายสิ่งที่เกิดขึ้น เช่น เวลาที่พบ อาการของเครื่อง',
-                  'Describe what happened, e.g. when it occurred and what the machine did',
-                ),
-                maxLines: 5,
-                maxLength: 500,
-                validator: (value) => value == null || value.trim().isEmpty
-                  ? appProvider.translate('กรุณาระบุรายละเอียด', 'Please enter details')
-                  : null,
-              ).animate().fadeIn(duration: 300.ms, delay: 140.ms),
-
-              const SizedBox(height: 4),
-              Row(
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      behavior: HitTestBehavior.translucent,
+      child: HeroPage(
+        heroHeight: 196,
+        overlap: 36,
+        hero: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HeroTopBar(leading: HeroIconButton.back(context), title: t.translate('แจ้งปัญหา', 'Report a problem')),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline_rounded, size: 16, color: Theme.of(context).hintColor),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      appProvider.translate(
-                        'ทีมงานจะตรวจสอบและแจ้งผลให้ทราบผ่านการแจ้งเตือน',
-                        'Our team will review it and update you via notifications.',
-                      ),
-                      style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor, height: 1.4),
-                    ),
-                  ),
+                  Text(t.translate('เกิดอะไรขึ้น?', 'What happened?'),
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Colors.white)),
+                  Text(t.translate('ทีมงานจะตรวจสอบและแจ้งกลับภายใน 24 ชม.', 'Our team will review and reply within 24 hours'),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted)),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+        bottom: BottomCta(children: [
+          PrimaryButton(
+            label: t.translate('ส่งรายงาน', 'Submit report'),
+            icon: Icons.send_rounded,
+            busy: _isLoading,
+            onPressed: _isLoading ? null : () => _submitReport(t),
+          ),
+        ]),
+        children: [
+          OverlapCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FieldLabel(t.translate('เครื่องที่พบปัญหา', 'Machine with the problem')),
+                _buildWasherButton(t),
+              ],
+            ),
+          ).animate().fadeIn(duration: 300.ms),
+          const SizedBox(height: 14),
+          SoftCard(
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FieldLabel(t.translate('ปัญหาที่พบ', 'What went wrong?')),
+                  const SizedBox(height: 4),
+                  _buildQuickIssues(t),
+                  // หัวข้อปัญหา (ชิปเติมให้ — แก้เองได้)
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _titleController,
+                    style: TextStyle(color: tk.ink),
+                    onChanged: (_) => setState(() {}),
+                    validator: (value) =>
+                        value == null || value.trim().isEmpty ? t.translate('กรุณาเลือกหรือระบุปัญหา', 'Please pick or type the problem') : null,
+                    decoration: InputDecoration(
+                      hintText: t.translate('หรือพิมพ์หัวข้อปัญหาเอง', 'Or type the problem'),
+                      hintStyle: TextStyle(color: tk.text3),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  FieldLabel(t.translate('รายละเอียด', 'Details')),
+                  TextFormField(
+                    controller: _detailController,
+                    maxLines: 4,
+                    maxLength: 500,
+                    style: TextStyle(color: tk.ink, fontSize: 15),
+                    textInputAction: TextInputAction.newline,
+                    validator: (value) =>
+                        value == null || value.trim().isEmpty ? t.translate('กรุณาระบุรายละเอียด', 'Please enter details') : null,
+                    decoration: InputDecoration(
+                      hintText: t.translate('อธิบายสิ่งที่เกิดขึ้น เช่น เวลาที่พบ อาการของเครื่อง', 'Describe what happened, e.g. when and what the machine did'),
+                      hintStyle: TextStyle(color: tk.text3, fontSize: 14.5),
+                      counterStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: tk.text3, fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  _buildImagePicker(t),
+                ],
+              ),
+            ),
+          ).animate().fadeIn(duration: 300.ms, delay: 60.ms),
+        ],
       ),
-      bottomNavigationBar: _buildSubmitButton(appProvider),
     );
   }
 
-  Widget _buildSubmitButton(AppProvider appProvider) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.of(context).padding.bottom),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(top: BorderSide(color: AppConstants.borderOf(context))),
-      ),
-      child: PressableScale(
-        enabled: !_isLoading,
-        pressedScale: 0.97,
-        child: SizedBox(
-          height: 52,
-          child: ElevatedButton(
-            onPressed: _isLoading ? null : () => _submitReport(appProvider),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: _isLoading
-                  ? const SizedBox(
-                      key: ValueKey('loading'),
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                    )
-                  : Text(appProvider.translate('ส่งรายงาน', 'Submit Report'), key: const ValueKey('label')),
+  Widget _buildImagePicker(AppProvider t) {
+    final tk = context.sak;
+    final img = _image;
+    return Row(
+      children: [
+        Semantics(
+          button: true,
+          label: t.translate('แนบรูปประกอบ', 'Attach a photo'),
+          child: GestureDetector(
+            onTap: _pickImage,
+            child: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: tk.background,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: tk.ring),
+                image: img == null ? null : DecorationImage(image: FileImage(img), fit: BoxFit.cover),
+              ),
+              child: img == null ? Icon(Icons.add_photo_alternate_outlined, color: tk.text2, size: 26) : null,
             ),
           ),
         ),
-      ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            img == null ? t.translate('แนบรูปประกอบ (ไม่บังคับ)', 'Attach a photo (optional)') : t.translate('แนบรูปแล้ว · แตะเพื่อเปลี่ยน', 'Photo attached · tap to change'),
+            style: TextStyle(fontSize: 13, color: tk.text2),
+          ),
+        ),
+        if (img != null)
+          IconButton(
+            tooltip: t.translate('ลบรูป', 'Remove photo'),
+            icon: Icon(Icons.close_rounded, color: tk.text2),
+            onPressed: () => setState(() => _image = null),
+          ),
+      ],
     );
   }
 
   Widget _buildQuickIssues(AppProvider appProvider) {
+    final tk = context.sak;
     final issues = [
       appProvider.translate('เครื่องไม่ทำงาน', 'Machine won\'t start'),
       appProvider.translate('ตัดเงินแต่เครื่องไม่ทำงาน', 'Charged but not started'),
@@ -215,30 +304,32 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
       runSpacing: 8,
       children: issues.map((issue) {
         final selected = _titleController.text == issue;
-        return PressableScale(
-          pressedScale: 0.94,
-          child: GestureDetector(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              setState(() => _titleController.text = selected ? '' : issue);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: selected ? AppConstants.primaryTextOf(context).withValues(alpha: 0.08) : Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: selected ? AppConstants.primaryTextOf(context) : AppConstants.borderOf(context),
-                  width: selected ? 1.5 : 1,
+        return Semantics(
+          selected: selected,
+          button: true,
+          child: PressableScale(
+            pressedScale: 0.94,
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() => _titleController.text = selected ? '' : issue);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                constraints: const BoxConstraints(minHeight: 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: selected ? tk.soft : tk.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                  border: Border.all(color: selected ? tk.primaryText : tk.ring, width: selected ? 2 : 1),
                 ),
-              ),
-              child: Text(
-                issue,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? AppConstants.primaryTextOf(context) : Theme.of(context).textTheme.bodyLarge?.color,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected) ...[Icon(Icons.check_rounded, size: 16, color: tk.primaryText), const SizedBox(width: 4)],
+                    Text(issue,
+                        style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? tk.primaryText : tk.ink)),
+                  ],
                 ),
               ),
             ),
@@ -248,132 +339,112 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     );
   }
 
-  Widget _buildWasherSelector(AppProvider appProvider) {
-    if (widget.washerId != 'DORMITORY') {
-      return Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-          border: Border.all(color: AppConstants.borderOf(context)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppConstants.primaryTextOf(context).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(Icons.local_laundry_service_outlined, color: AppConstants.primaryTextOf(context), size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.washerName,
-                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    'ID ${widget.washerId}',
-                    style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+  /// ปุ่มเลือกเครื่อง (ภาพเครื่อง + ชื่อ + ลูกศรลง) — เครื่องที่ล็อกไว้กดไม่ได้
+  Widget _buildWasherButton(AppProvider t) {
+    final tk = context.sak;
+    final label = _selectedLabel.isNotEmpty ? _selectedLabel : t.translate('เลือกเครื่องซักผ้า', 'Select a machine');
+    return Material(
+      color: tk.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button), side: BorderSide(color: tk.ring)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _locked ? null : () => _openPicker(t),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              SakArt.washer(size: 28),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _selectedLabel.isNotEmpty ? tk.ink : tk.text3)),
               ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
-          child: Text(
-            appProvider.translate('เครื่องที่พบปัญหา', 'Machine'),
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              if (!_locked) Icon(Icons.keyboard_arrow_down_rounded, color: tk.text2),
+            ],
           ),
         ),
-        StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection(AppConstants.colWasher)
-              .where('Dormitory_ID', isEqualTo: widget.dormitoryId)
-              .snapshots(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox(height: 52, child: Center(child: AppLoader(size: 28)));
-            }
+      ),
+    );
+  }
 
-            var washers = snapshot.data?.docs ?? [];
+  Future<void> _openPicker(AppProvider t) async {
+    final db = FirebaseFirestore.instance;
+    Query<Map<String, dynamic>> q = db.collection(AppConstants.colWasher);
+    if (widget.dormitoryId.isNotEmpty) q = q.where('Dormitory_ID', isEqualTo: widget.dormitoryId);
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> washers;
+    Map<String, String> dormNames = {};
+    try {
+      washers = (await q.get()).docs;
+      if (widget.dormitoryId.isEmpty) {
+        final dorms = await db.collection(AppConstants.colDormitory).get();
+        dormNames = {for (final d in dorms.docs) d.id: (d.data()['Dormitory_name'] as String?) ?? ''};
+      }
+    } catch (e) {
+      debugPrint('Load washers error: $e');
+      return;
+    }
+    if (!mounted) return;
+    String labelOf(Map<String, dynamic> w) {
+      final name = (w['Washer_name'] as String?) ?? 'Machine';
+      final dorm = dormNames[(w['Dormitory_ID'] as String?) ?? ''] ?? '';
+      final loc = (w['Washer_location'] as String?) ?? '';
+      if (dorm.isNotEmpty) return '$dorm · $name';
+      return loc.isNotEmpty ? '$name · $loc' : name;
+    }
 
-            return DropdownButtonFormField<String>(
-              initialValue: _selectedWasherId == 'DORMITORY' ? null : _selectedWasherId,
-              hint: Text(appProvider.translate('เลือกเครื่องซักผ้า', 'Select a machine')),
-              isExpanded: true,
-              icon: Icon(Icons.keyboard_arrow_down_rounded, color: Theme.of(context).hintColor),
-              borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.local_laundry_service_outlined, size: 20),
+    washers.sort((a, b) => labelOf(a.data()).compareTo(labelOf(b.data())));
+    final picked = await showModalBottomSheet<QueryDocumentSnapshot<Map<String, dynamic>>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        final tk = ctx.sak;
+        return Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+          padding: EdgeInsets.fromLTRB(12, 10, 12, 12 + MediaQuery.paddingOf(ctx).bottom),
+          decoration: BoxDecoration(color: tk.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: tk.ring, borderRadius: BorderRadius.circular(2))),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(t.translate('เลือกเครื่องซักผ้า', 'Select a machine'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: tk.ink)),
               ),
-              items: washers.map((doc) {
-                var data = doc.data() as Map<String, dynamic>;
-                String name = data['Washer_name'] ?? 'Machine';
-                String location = data['Washer_location'] ?? '';
-                return DropdownMenuItem<String>(
-                  value: doc.id,
-                  child: Text(location.isNotEmpty ? '$name · $location' : name, overflow: TextOverflow.ellipsis),
-                );
-              }).toList(),
-              onChanged: (val) {
-                if (val != null) {
-                  setState(() => _selectedWasherId = val);
-                }
-              },
-            );
-          },
-        ),
-      ],
+              if (washers.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(t.translate('ยังไม่มีเครื่องซักผ้า', 'No machines yet'), style: TextStyle(color: tk.text2)),
+                )
+              else
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final w in washers)
+                        ListTile(
+                          minTileHeight: 56,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          leading: SakArt.washer(size: 26),
+                          title: Text(labelOf(w.data()), style: TextStyle(color: tk.ink, fontWeight: FontWeight.w600)),
+                          trailing: w.id == _selectedWasherId ? Icon(Icons.check_rounded, color: tk.primaryText) : null,
+                          onTap: () => Navigator.pop(ctx, w),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 24, 2, 10),
-      child: Text(
-        title,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hint,
-    int maxLines = 1,
-    int? maxLength,
-    String? Function(String?)? validator,
-    ValueChanged<String>? onChanged,
-  }) {
-    return TextFormField(
-      controller: controller,
-      maxLines: maxLines,
-      maxLength: maxLength,
-      validator: validator,
-      onChanged: onChanged,
-      textInputAction: maxLines > 1 ? TextInputAction.newline : TextInputAction.next,
-      style: const TextStyle(fontSize: 15),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(color: Theme.of(context).hintColor.withValues(alpha: 0.7), fontSize: 14.5),
-        counterStyle: TextStyle(fontFamily: AppConstants.fontFamily, color: Theme.of(context).hintColor, fontSize: 12),
-      ),
-    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _selectedWasherId = picked.id;
+      _selectedDormId = (picked.data()['Dormitory_ID'] as String?) ?? _selectedDormId;
+      _selectedLabel = labelOf(picked.data());
+    });
   }
 }
