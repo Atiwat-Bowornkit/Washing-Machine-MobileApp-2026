@@ -713,7 +713,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             color: Theme.of(context).scaffoldBackgroundColor,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           ),
-          padding: const EdgeInsets.all(30),
+          // เผื่อแถบนำทางของระบบด้านล่าง ไม่ให้ปุ่ม "ปิด" ตกขอบ
+          padding: EdgeInsets.fromLTRB(30, 30, 30, 30 + MediaQuery.paddingOf(context).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

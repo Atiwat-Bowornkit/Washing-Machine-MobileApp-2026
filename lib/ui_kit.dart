@@ -188,17 +188,10 @@ class DormCardSkeleton extends StatelessWidget {
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AspectRatio(aspectRatio: 2.2, child: SkeletonBox(height: double.infinity, radius: 0)),
+            AspectRatio(aspectRatio: 3.4, child: SkeletonBox(height: double.infinity, radius: 0)),
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonBox(width: 170, height: 15),
-                  SizedBox(height: 8),
-                  SkeletonBox(width: 100, height: 11),
-                ],
-              ),
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: SkeletonBox(width: 170, height: 15),
             ),
           ],
         ),

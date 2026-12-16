@@ -10,6 +10,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'dormitory_detail_screen.dart';
 import 'navbar.dart';
 import 'constants.dart';
+import 'app_tokens.dart';
+import 'app_buttons.dart';
 import 'dorm_location.dart';
 import 'app_provider.dart';
 
@@ -65,13 +67,14 @@ class _MapScreenState extends State<MapScreen> {
 
       if (lat != 0 && lng != 0) {
         // Create custom marker icon with name
-        final markerIcon = await _getCustomMarker(name);
+        final marker = await _getCustomMarker(name);
 
         _markers.add(
           Marker(
             markerId: MarkerId(doc.id),
             position: LatLng(lat, lng),
-            icon: markerIcon,
+            icon: marker.icon,
+            anchor: marker.anchor,
             onTap: () {
               _showDormitoryDetail(data, doc.id);
             }
@@ -82,58 +85,81 @@ class _MapScreenState extends State<MapScreen> {
     if (mounted) setState(() {});
   }
 
-  // 🎨 Function to create a beautiful marker with text
-  Future<BitmapDescriptor> _getCustomMarker(String title) async {
-    final ui.PictureRecorder pictureRecorder = ui.PictureRecorder();
-    final Canvas canvas = Canvas(pictureRecorder);
-    
-    const double width = 300.0;
-    const double height = 120.0;
-    const double radius = 20.0;
-    
-    // Draw Background Label (Rounded Rect)
-    final Paint paint = Paint()..color = AppConstants.primaryColor;
-    final RRect rrect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(0, 0, width, 80),
-      const Radius.circular(radius),
-    );
-    canvas.drawRRect(rrect, paint);
+  // 🎨 หมุดหอพัก: ป้ายสีขาวมีวงกลมไอคอนเครื่องซักผ้า (กรมท่า) + ชื่อหอ + หางชี้ตำแหน่ง
+  // วาดที่ 3 เท่าแล้วบอก imagePixelRatio เพื่อให้คมบนทุกหน้าจอ
+  Future<({BitmapDescriptor icon, Offset anchor})> _getCustomMarker(String title) async {
+    const double s = 3.0; // สเกลพิกเซล
+    const double h = 40; // ความสูงป้าย
+    const double badge = 28; // เส้นผ่านศูนย์กลางวงกลมไอคอน
+    const double padL = 6;
+    const double padR = 14;
+    const double gap = 8;
+    const double pointer = 9; // ความสูงหาง
+    const double pad = 8; // พื้นที่เผื่อเงา
+    const double maxText = 150;
 
-    // Draw triangle pointer at bottom
-    final Path path = Path();
-    path.moveTo(width / 2 - 15, 80);
-    path.lineTo(width / 2, 105);
-    path.lineTo(width / 2 + 15, 80);
-    path.close();
-    canvas.drawPath(path, paint);
-
-    // Add Text (Dormitory Name)
-    final TextPainter textPainter = TextPainter(
+    final textPainter = TextPainter(
       textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
       maxLines: 1,
-      ellipsis: '...',
-    );
-    
-    textPainter.text = TextSpan(
-      text: title,
-      style: const TextStyle(
-        fontFamily: AppConstants.fontFamily,
-        fontSize: 32.0,
-        fontWeight: FontWeight.bold,
-        color: Colors.white,
+      ellipsis: '…',
+      text: TextSpan(
+        text: title,
+        style: const TextStyle(
+          fontFamily: AppConstants.fontFamily,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
+        ),
       ),
-    );
-    
-    textPainter.layout(minWidth: 0, maxWidth: width - 40);
-    textPainter.paint(
-      canvas,
-      Offset((width - textPainter.width) / 2, (80 - textPainter.height) / 2),
-    );
+    )..layout(maxWidth: maxText);
 
-    final ui.Image image = await pictureRecorder.endRecording().toImage(width.toInt(), height.toInt());
+    final double pillW = padL + badge + gap + textPainter.width + padR;
+    final double totalW = pillW + pad * 2;
+    final double totalH = h + pointer + pad * 2;
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(s)
+      ..translate(pad, pad);
+
+    // รูปทรงป้าย + หาง (วาดเป็น path เดียวเพื่อให้เงาต่อเนื่อง)
+    final shape = Path()
+      ..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, pillW, h), const Radius.circular(h / 2)))
+      ..moveTo(pillW / 2 - 8, h - 1)
+      ..lineTo(pillW / 2, h + pointer)
+      ..lineTo(pillW / 2 + 8, h - 1)
+      ..close();
+    canvas.drawShadow(shape, const Color(0x99000000), 4, true);
+    canvas.drawPath(shape, Paint()..color = Colors.white);
+
+    // วงกลมไอคอน
+    const center = Offset(padL + badge / 2, h / 2);
+    canvas.drawCircle(center, badge / 2, Paint()..color = AppColors.primary);
+    final icon = Icons.local_laundry_service_rounded;
+    final iconPainter = TextPainter(
+      textDirection: TextDirection.ltr,
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: 17,
+          color: Colors.white,
+        ),
+      ),
+    )..layout();
+    iconPainter.paint(canvas, center - Offset(iconPainter.width / 2, iconPainter.height / 2));
+
+    // ชื่อหอ
+    textPainter.paint(canvas, Offset(padL + badge + gap, (h - textPainter.height) / 2));
+
+    final ui.Image image = await recorder.endRecording().toImage((totalW * s).ceil(), (totalH * s).ceil());
     final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return BitmapDescriptor.bytes(byteData!.buffer.asUint8List(), bitmapScaling: MapBitmapScaling.none);
+    return (
+      icon: BitmapDescriptor.bytes(byteData!.buffer.asUint8List(), imagePixelRatio: s),
+      // ปลายหางอยู่ที่ pad + h + pointer จากด้านบน → ให้ตรงพิกัดหอพัก
+      anchor: Offset(0.5, (pad + h + pointer) / totalH),
+    );
   }
 
   void _showDormitoryDetail(Map<String, dynamic> data, String docId) {
@@ -156,74 +182,81 @@ class _MapScreenState extends State<MapScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        margin: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 20, offset: const Offset(0, -5))
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              children: [
-                Hero(
-                  tag: 'dorm_image_$docId',
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                    child: SizedBox(
-                      height: 150,
-                      width: double.infinity,
-                      child: imageUrl.isNotEmpty
-                          ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover)
-                          : Container(color: AppConstants.primaryTextOf(context).withValues(alpha: 0.1), child: const Icon(Icons.domain, size: 50, color: Colors.grey)),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 15, right: 15,
-                  child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: CircleAvatar(
-                      backgroundColor: Colors.black.withValues(alpha: 0.3),
-                      radius: 15,
-                      child: const Icon(Icons.close, color: Colors.white, size: 18),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (sheetContext) {
+        final tk = sheetContext.sak;
+        return Container(
+          // เผื่อแถบนำทางของระบบด้านล่าง ไม่ให้การ์ดตกขอบจอ
+          margin: EdgeInsets.fromLTRB(
+            AppSpace.gutterOf(sheetContext),
+            0,
+            AppSpace.gutterOf(sheetContext),
+            AppSpace.xl + MediaQuery.paddingOf(sheetContext).bottom,
+          ),
+          decoration: BoxDecoration(
+            color: tk.surface,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: tk.isDark ? Border.all(color: tk.divider) : null,
+            boxShadow: AppShadow.cardOf(sheetContext),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
                 children: [
-                  Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, letterSpacing: -0.5)),
-                  const SizedBox(height: 8),
-                  if (distanceText.isNotEmpty)
-                    Row(
-                      children: [
-                        Icon(Icons.location_on_rounded, size: 16, color: AppConstants.primaryTextOf(context)),
-                        const SizedBox(width: 4),
-                        Text(distanceText, style: TextStyle(color: Colors.grey.shade600, fontSize: 14)),
-                      ],
-                    ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppConstants.primaryOf(context),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        elevation: 0,
+                  Hero(
+                    tag: 'dorm_image_$docId',
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+                      child: SizedBox(
+                        height: 150,
+                        width: double.infinity,
+                        child: imageUrl.isNotEmpty
+                            ? CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover)
+                            : Container(
+                                color: tk.soft,
+                                child: Icon(Icons.domain_rounded, size: 48, color: tk.primaryText),
+                              ),
                       ),
+                    ),
+                  ),
+                  Positioned(
+                    top: AppSpace.md,
+                    right: AppSpace.md,
+                    child: RoundIconButton(
+                      icon: Icons.close_rounded,
+                      tooltip: appProvider.translate('ปิด', 'Close'),
+                      onPressed: () => Navigator.pop(sheetContext),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: AppText.h2.copyWith(color: tk.ink)),
+                    if (distanceText.isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.md, vertical: 6),
+                        decoration: BoxDecoration(color: tk.soft, borderRadius: BorderRadius.circular(AppRadius.chip)),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.near_me_rounded, size: 15, color: tk.primaryText),
+                            const SizedBox(width: 6),
+                            Text(distanceText, style: AppText.caption.copyWith(color: tk.primaryText)),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpace.xl),
+                    PrimaryButton(
+                      label: appProvider.translate('ดูรายละเอียดเครื่องซักผ้า', 'View Washing Machines'),
+                      icon: Icons.local_laundry_service_rounded,
                       onPressed: () {
-                        Navigator.pop(context);
+                        Navigator.pop(sheetContext);
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -237,18 +270,14 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                         );
                       },
-                      child: Text(
-                        appProvider.translate('ดูรายละเอียดเครื่องซักผ้า', 'View Washing Machines'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 

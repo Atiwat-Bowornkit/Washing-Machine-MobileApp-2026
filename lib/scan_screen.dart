@@ -131,7 +131,9 @@ class _ScanScreenState extends State<ScanScreen> {
             },
           ),
           // QR Frame Overlay
-          Center(
+          // ยกกรอบให้สูงกว่ากึ่งกลางจอ (-0.3) เพราะส่วนล่างมีข้อความ/ปุ่ม และสายตาอยู่ช่วงบน
+          Align(
+            alignment: const Alignment(0, -0.3),
             child: Container(
               width: 250, height: 250,
               decoration: BoxDecoration(

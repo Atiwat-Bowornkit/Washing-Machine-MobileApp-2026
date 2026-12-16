@@ -6,14 +6,17 @@ import 'package:supabase_flutter/supabase_flutter.dart'; // 🌟 ใช้ Supab
 import 'package:image_picker/image_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'constants.dart';
+import 'birthdate_field.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final String currentName;
   final String currentPhone;
   final String? currentImageUrl;
+  final DateTime? currentBirthdate;
 
   const EditProfileScreen({
     super.key,
+    this.currentBirthdate,
     required this.currentName,
     required this.currentPhone,
     this.currentImageUrl,
@@ -30,6 +33,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   
   File? _pickedImage;
   String? _currentImageUrl;
+  DateTime? _birthdate;
   bool _isLoading = false;
 
   @override
@@ -42,6 +46,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _phoneController = TextEditingController(text: isNotSpecified ? '' : widget.currentPhone);
     
     _currentImageUrl = widget.currentImageUrl;
+    _birthdate = widget.currentBirthdate;
 
     _nameController.selection = TextSelection.fromPosition(TextPosition(offset: _nameController.text.length));
     _phoneController.selection = TextSelection.fromPosition(TextPosition(offset: _phoneController.text.length));
@@ -124,6 +129,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'User_name': _nameController.text.trim(),
         'User_phone': _phoneController.text.trim(),
         'User_image_url': imageUrl,
+        'User_birthdate': Timestamp.fromDate(_birthdate!), // validator การันตีว่าไม่ว่าง
       });
 
       if (mounted) {
@@ -234,6 +240,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   }
                   return null;
                 },
+              ),
+              const SizedBox(height: 20),
+              BirthdateField(
+                value: _birthdate,
+                label: 'วันเกิด',
+                required: true,
+                requiredMessage: 'กรุณาเลือกวันเกิด',
+                onChanged: (d) => setState(() => _birthdate = d),
               ),
               const SizedBox(height: 40),
               SizedBox(

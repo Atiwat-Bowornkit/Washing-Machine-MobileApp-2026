@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'notification_service.dart';
 import 'push_service.dart';
 import 'edit_profile_screen.dart'; 
@@ -15,6 +16,7 @@ import 'help_center_screen.dart';
 import 'auth_gate.dart';
 import 'navbar.dart';
 import 'constants.dart';
+import 'app_tokens.dart';
 import 'ui_kit.dart';
 import 'app_provider.dart';
 import 'app_drawer.dart';
@@ -29,10 +31,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final User? currentUser = FirebaseAuth.instance.currentUser;
-  late final Stream<QuerySnapshot> _usageStream = FirebaseFirestore.instance
-      .collection(AppConstants.colUsageHistory)
-      .where('User_ID', isEqualTo: currentUser?.uid)
-      .snapshots();
 
   Future<void> _signOut() async {
     try {
@@ -76,6 +74,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           String balance = '0';
           String phone = appProvider.translate('ไม่ระบุเบอร์โทรศัพท์', 'No phone number');
           String? imageUrl;
+          DateTime? birthdate;
 
           if (snapshot.hasData && snapshot.data!.exists) {
             var data = snapshot.data!.data() as Map<String, dynamic>;
@@ -83,16 +82,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
             balance = data['User_balance']?.toString() ?? '0';
             phone = data['User_phone'] ?? phone;
             imageUrl = data['User_image_url'];
+            final b = data['User_birthdate'];
+            if (b is Timestamp) birthdate = b.toDate();
           }
 
           void openEdit() => Navigator.push(context, smoothRoute(EditProfileScreen(
-            currentName: userName, currentPhone: phone, currentImageUrl: imageUrl,
+            currentName: userName, currentPhone: phone, currentImageUrl: imageUrl, currentBirthdate: birthdate,
           )));
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
-              _buildProfileCard(appProvider, userName, email, phone, imageUrl, openEdit)
+              _buildProfileCard(appProvider, userName, email, phone, imageUrl, birthdate, openEdit)
                   .animate().fadeIn(duration: 300.ms),
               const SizedBox(height: 12),
               _buildStats(appProvider, balance).animate().fadeIn(duration: 300.ms, delay: 60.ms),
@@ -160,7 +161,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildProfileCard(AppProvider appProvider, String name, String email, String phone, String? imageUrl, VoidCallback onEdit) {
+  Widget _buildProfileCard(AppProvider appProvider, String name, String email, String phone, String? imageUrl, DateTime? birthdate, VoidCallback onEdit) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -200,6 +201,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (birthdate != null)
+                  Text(
+                    '${appProvider.translate('วันเกิด', 'Birthday')}: ${DateFormat('d MMM y').format(birthdate)}',
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
@@ -223,79 +231,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildStats(AppProvider appProvider, String balance) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: _usageStream,
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
-        int spent = 0;
-        for (final doc in docs) {
-          final raw = (doc.data() as Map<String, dynamic>)['UsageHistory_price'] ?? 0;
-          spent += raw is num ? raw.toInt() : (int.tryParse(raw.toString()) ?? 0);
-        }
-
-        Widget cell(String label, String value, {VoidCallback? onTap, Color? color}) {
-          return Expanded(
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppConstants.buttonRadius),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+    return Material(
+      color: Theme.of(context).cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
+        side: BorderSide(color: AppConstants.borderOf(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.push(context, smoothRoute(const TopupScreen())),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: AppConstants.primaryTextOf(context).withValues(alpha: 0.12)),
+                child: Icon(Icons.account_balance_wallet_rounded, size: 19, color: AppConstants.primaryTextOf(context)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      value,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: color,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      appProvider.translate('ยอดเงินคงเหลือ', 'Balance'),
+                      style: TextStyle(fontSize: 12, height: 1.2, color: Theme.of(context).hintColor),
+                    ),
+                    Text(
+                      '฿$balance',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
                   ],
                 ),
               ),
-            ),
-          );
-        }
-
-        Widget divider() => Container(width: 1, height: 32, color: AppConstants.borderOf(context));
-
-        return Material(
-          color: Theme.of(context).cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
-            side: BorderSide(color: AppConstants.borderOf(context)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AppConstants.primaryOf(context),
+                  borderRadius: BorderRadius.circular(AppRadius.chip),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.add_rounded, size: 16, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Text(
+                      appProvider.translate('เติมเงิน', 'Top up'),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Row(
-              children: [
-                cell(
-                  appProvider.translate('ยอดเงิน', 'Balance'),
-                  '฿$balance',
-                  color: AppConstants.primaryTextOf(context),
-                  onTap: () => Navigator.push(context, smoothRoute(const TopupScreen())),
-                ),
-                divider(),
-                cell(
-                  appProvider.translate('ซักไปแล้ว', 'Washes'),
-                  '${docs.length} ${appProvider.translate('ครั้ง', '')}'.trim(),
-                  onTap: () => Navigator.pushReplacement(context, fadeRoute(const HistoryScreen(initialFilter: HistoryFilter.wash))),
-                ),
-                divider(),
-                cell(
-                  appProvider.translate('ใช้ไปทั้งหมด', 'Total spent'),
-                  '฿$spent',
-                  onTap: () => Navigator.pushReplacement(context, fadeRoute(const HistoryScreen(initialFilter: HistoryFilter.wash))),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+        ),
+      ),
     );
   }
 
