@@ -376,7 +376,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     List<QueryDocumentSnapshot<Map<String, dynamic>>> washers;
     Map<String, String> dormNames = {};
     try {
-      washers = (await q.get()).docs;
+      washers = (await q.get()).docs.toList();
       if (widget.dormitoryId.isEmpty) {
         final dorms = await db.collection(AppConstants.colDormitory).get();
         dormNames = {for (final d in dorms.docs) d.id: (d.data()['Dormitory_name'] as String?) ?? ''};
