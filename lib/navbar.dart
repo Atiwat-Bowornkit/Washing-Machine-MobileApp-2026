@@ -28,7 +28,10 @@ class CustomNavbar extends StatelessWidget {
         color: tk.surface,
         border: Border(top: BorderSide(color: tk.divider)),
       ),
-      child: Row(
+      // ความสูงคงที่ 62 — ถ้าไม่จำกัด Center ของปุ่มสแกนจะขยายเต็มจอ
+      child: SizedBox(
+        height: 62,
+        child: Row(
         children: [
           _item(context, 0, Icons.home_outlined, Icons.home_rounded, t.translate('หน้าแรก', 'Home')),
           _item(context, 1, Icons.map_outlined, Icons.map_rounded, t.translate('แผนที่', 'Map')),
@@ -36,6 +39,7 @@ class CustomNavbar extends StatelessWidget {
           _item(context, 2, Icons.schedule_outlined, Icons.schedule_rounded, t.translate('ประวัติ', 'History')),
           _item(context, 4, Icons.person_outline_rounded, Icons.person_rounded, t.translate('โปรไฟล์', 'Profile')),
         ],
+      ),
       ),
     );
   }
