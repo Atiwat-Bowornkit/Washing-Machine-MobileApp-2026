@@ -50,7 +50,14 @@ class AppColors {
   static const Color heroDot = Color(0xFF7DE3A0); // จุดเขียวบน Hero (ซัก/เสร็จ)
   static const Color success = Color(0xFF15803D); // ตัวอักษร/ป้าย "ว่าง · ทันที · เสร็จ" (ขาวบนนี้ 5.0:1)
   static const Color successSoft = Color(0xFFDCFCE7); // พื้นป้าย "ว่าง"
-  static const Color neutralSoft = Color(0xFFEEF2F7); // พื้นป้าย "เต็ม"
+  static const Color neutralSoft = Color(0xFFEEF2F7); // พื้นป้าย "ปิด"
+
+  // ---- ไอคอน duotone (assets/svg/icon_*.svg · SakIcon) — เส้น ink + พื้นฟ้าอ่อน + จุดเหลือง 1 จุด ----
+  static const Color iconFill = Color(0xFFCFE2FA); // พื้นไอคอนปกติ
+  static const Color iconFillActive = Color(0xFFBFD8F7); // พื้นไอคอนแท็บที่เลือก
+  static const Color iconFillMuted = neutralSoft; // พื้นไอคอนแท็บที่ไม่เลือก / แจ้งเตือนที่อ่านแล้ว
+  static const Color iconDotMuted = Color(0xFFCBD6E2); // จุดของแท็บที่ไม่เลือก
+  static const Color iconDotRead = Color(0xFFFFE08A); // จุดของแจ้งเตือนที่อ่านแล้ว
 
   // ---- อันตราย ----
   static const Color danger = Color(0xFFB91C1C);
@@ -64,6 +71,18 @@ class ToneColors {
   final Color background;
   final Color foreground;
   const ToneColors(this.background, this.foreground);
+}
+
+/// แบบสีของไอคอน duotone: ปกติ · แท็บที่เลือก · แท็บที่ไม่เลือก · แจ้งเตือนที่อ่านแล้ว
+enum DuoIconVariant { normal, active, inactive, read }
+
+/// สีที่ใช้แทนสีเดิมในไฟล์ SVG ของไอคอน duotone
+class DuoIconColors {
+  final Color stroke; // แทน #13304F (เส้น + จุดทึบเล็ก)
+  final Color fill; // แทน #CFE2FA (พื้นฟ้าอ่อน)
+  final Color dot; // แทน #FFC93C (จุดเหลือง)
+  final Color inner; // แทน #FFFFFF (ช่องขาวด้านใน เช่น ประตูเครื่องซัก)
+  const DuoIconColors({required this.stroke, required this.fill, required this.dot, required this.inner});
 }
 
 /// ขนาดตัวอักษร (ฟอนต์มาจาก ThemeData.fontFamily)
@@ -189,6 +208,32 @@ class SakTokens extends ThemeExtension<SakTokens> {
   );
 
   static SakTokens of(Brightness b) => b == Brightness.dark ? dark : light;
+
+  /// สีไอคอน duotone (SakIcon) — dark mode ไม่มีใน mockup: เส้นสว่าง + พื้นการ์ดฟ้าเข้ม + จุดเหลืองคงเดิม
+  DuoIconColors duoIcon(DuoIconVariant v) {
+    if (isDark) {
+      return switch (v) {
+        DuoIconVariant.normal =>
+          const DuoIconColors(stroke: AppColors.darkInk, fill: AppColors.darkPrimaryCard, dot: AppColors.warm, inner: AppColors.darkSurface),
+        DuoIconVariant.active =>
+          const DuoIconColors(stroke: AppColors.darkAccent, fill: AppColors.darkPrimaryCard, dot: AppColors.warm, inner: AppColors.darkSurface),
+        DuoIconVariant.inactive =>
+          const DuoIconColors(stroke: AppColors.darkText3, fill: Color(0x14FFFFFF), dot: AppColors.darkText3, inner: AppColors.darkSurface),
+        DuoIconVariant.read =>
+          const DuoIconColors(stroke: AppColors.darkText3, fill: Color(0x14FFFFFF), dot: Color(0x99FFC93C), inner: AppColors.darkSurface),
+      };
+    }
+    return switch (v) {
+      DuoIconVariant.normal =>
+        const DuoIconColors(stroke: AppColors.ink, fill: AppColors.iconFill, dot: AppColors.warm, inner: AppColors.surface),
+      DuoIconVariant.active =>
+        const DuoIconColors(stroke: AppColors.primary, fill: AppColors.iconFillActive, dot: AppColors.warm, inner: AppColors.surface),
+      DuoIconVariant.inactive =>
+        const DuoIconColors(stroke: AppColors.text2, fill: AppColors.iconFillMuted, dot: AppColors.iconDotMuted, inner: AppColors.surface),
+      DuoIconVariant.read =>
+        const DuoIconColors(stroke: AppColors.text2, fill: AppColors.iconFillMuted, dot: AppColors.iconDotRead, inner: AppColors.surface),
+    };
+  }
 
   /// สีชิปสถานะ (ค่าตาม Queue_UI_5_Concepts.html `.c-*`)
   ToneColors tone(StatusTone t) {
