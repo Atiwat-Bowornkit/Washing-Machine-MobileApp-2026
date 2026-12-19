@@ -218,7 +218,7 @@ class SakTokens extends ThemeExtension<SakTokens> {
         DuoIconVariant.active =>
           const DuoIconColors(stroke: AppColors.darkAccent, fill: AppColors.darkPrimaryCard, dot: AppColors.warm, inner: AppColors.darkSurface),
         DuoIconVariant.inactive =>
-          const DuoIconColors(stroke: AppColors.darkText3, fill: Color(0x14FFFFFF), dot: AppColors.darkText3, inner: AppColors.darkSurface),
+          const DuoIconColors(stroke: AppColors.darkText3, fill: Color(0x14FFFFFF), dot: AppColors.darkBorder, inner: AppColors.darkSurface), // จุดต้องต่างจากเส้น (เหรียญ ฿)
         DuoIconVariant.read =>
           const DuoIconColors(stroke: AppColors.darkText3, fill: Color(0x14FFFFFF), dot: Color(0x99FFC93C), inner: AppColors.darkSurface),
       };

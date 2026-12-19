@@ -220,3 +220,91 @@ class Mascot extends StatelessWidget {
         : Semantics(label: semanticLabel, image: true, child: ExcludeSemantics(child: circle));
   }
 }
+
+// ============================================================
+// SakIcon — ไอคอน duotone (assets/svg/icon_*.svg)
+// เส้นมน 1.9 สี ink + พื้นฟ้าอ่อน + จุดเหลือง 1 จุด · ห้ามใส่ในกล่องสี
+// ใช้กับหน้า 05 · 25 · แถบล่าง (CLAUDE_UI_TASK.md Phase 2)
+// ============================================================
+
+/// ชื่อไอคอน = ชื่อไฟล์ `assets/svg/icon_<name>.svg`
+enum SakIconName {
+  bell,
+  home,
+  map,
+  history,
+  user,
+  ticket, // คิวของฉัน
+  dormstar, // หอพักที่บันทึก
+  keypad, // กรอกรหัสเครื่อง
+  report, // แจ้งปัญหา
+  building, // หอที่ไม่มีรูป
+  star, // หอที่บันทึก
+  pin,
+  plus,
+  chev,
+  washer,
+  timer,
+  coin,
+  shirt,
+}
+
+/// ไอคอน duotone เปลี่ยนสีตาม [variant] และ light/dark (`SakTokens.duoIcon`)
+/// สี 3 สีในไฟล์ถูกแทนตอนอ่าน SVG ด้วย [ColorMapper] ของ flutter_svg (colorFilter ใช้ไม่ได้เพราะมีหลายสี)
+class SakIcon extends StatelessWidget {
+  final SakIconName name;
+  final double size;
+  final DuoIconVariant variant;
+
+  /// ใส่เมื่อไอคอนสื่อความหมายเอง (ไม่มีข้อความข้าง ๆ) · ไม่ใส่ = ภาพตกแต่ง
+  final String? semanticLabel;
+
+  const SakIcon(this.name, {super.key, this.size = 24, this.variant = DuoIconVariant.normal, this.semanticLabel});
+
+  /// ไอคอนสแกนบนปุ่มสีฟ้า (เส้นขาว + เส้นสแกนเหลือง) — ไม่เปลี่ยนสี
+  static Widget scanOnPrimary({double size = 26, String? semanticLabel}) {
+    final pic = SvgPicture.asset('${SakArt._dir}/icon_scan_on_primary.svg', width: size, height: size);
+    return semanticLabel == null ? ExcludeSemantics(child: pic) : Semantics(label: semanticLabel, image: true, child: pic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pic = SvgPicture.asset(
+      '${SakArt._dir}/icon_${name.name}.svg',
+      width: size,
+      height: size,
+      colorMapper: _DuoColorMapper(context.sak.duoIcon(variant)),
+    );
+    return semanticLabel == null ? ExcludeSemantics(child: pic) : Semantics(label: semanticLabel, image: true, child: pic);
+  }
+}
+
+/// แทนสีต้นฉบับของชุดไอคอน → สีตาม variant (มี == / hashCode เพื่อให้ cache ของ flutter_svg แยกตามสี)
+@immutable
+class _DuoColorMapper extends ColorMapper {
+  final DuoIconColors c;
+  const _DuoColorMapper(this.c);
+
+  static const int _ink = 0xFF13304F;
+  static const int _fill = 0xFFCFE2FA;
+  static const int _dot = 0xFFFFC93C;
+  static const int _white = 0xFFFFFFFF;
+
+  @override
+  Color substitute(String? id, String elementName, String attributeName, Color color) {
+    return switch (color.toARGB32()) {
+      _ink => c.stroke,
+      _fill => c.fill,
+      _dot => c.dot,
+      _white => c.inner,
+      _ => color,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DuoColorMapper && other.c.stroke == c.stroke && other.c.fill == c.fill && other.c.dot == c.dot && other.c.inner == c.inner;
+
+  @override
+  int get hashCode => Object.hash(c.stroke, c.fill, c.dot, c.inner);
+}

@@ -64,3 +64,4 @@
 
 ## ความคืบหน้า
 - Phase 1 · `c3c24c4` token สีไอคอน duotone (`DuoIconVariant`, `SakTokens.duoIcon`) · analyze ผ่าน · test 71/72 (ตัวที่ไม่ผ่าน = `widget_test.dart` ตัวอย่างนับเลขของ Flutter ที่พังมาตั้งแต่สร้างโปรเจกต์)
+- Phase 2 · ไอคอน duotone 19 ไฟล์ใน `assets/svg/icon_*.svg` (คัดลอกจาก mockup ไม่แก้) · `SakIcon(SakIconName, size, variant)` + `SakIcon.scanOnPrimary()` ใน `lib/sak_art.dart` แทนสีด้วย `ColorMapper` ของ flutter_svg · test ใหม่ `test/sak_icon_test.dart` · ตรวจภาพจริงครบ 4 variant × light/dark แล้ว (dark inactive: จุดใช้ `darkBorder` ไม่งั้น ฿ บนเหรียญหาย)
