@@ -73,8 +73,8 @@ class ToneColors {
   const ToneColors(this.background, this.foreground);
 }
 
-/// แบบสีของไอคอน duotone: ปกติ · แท็บที่เลือก · แท็บที่ไม่เลือก · แจ้งเตือนที่อ่านแล้ว
-enum DuoIconVariant { normal, active, inactive, read }
+/// แบบสีของไอคอน duotone: ปกติ · แท็บที่เลือก · แท็บที่ไม่เลือก · แจ้งเตือนที่อ่านแล้ว · เส้นอย่างเดียว (ดาว "ยังไม่บันทึก")
+enum DuoIconVariant { normal, active, inactive, read, outline }
 
 /// สีที่ใช้แทนสีเดิมในไฟล์ SVG ของไอคอน duotone
 class DuoIconColors {
@@ -221,6 +221,8 @@ class SakTokens extends ThemeExtension<SakTokens> {
           const DuoIconColors(stroke: AppColors.darkText3, fill: Color(0x14FFFFFF), dot: AppColors.darkBorder, inner: AppColors.darkSurface), // จุดต้องต่างจากเส้น (เหรียญ ฿)
         DuoIconVariant.read =>
           const DuoIconColors(stroke: AppColors.darkText3, fill: Color(0x14FFFFFF), dot: Color(0x99FFC93C), inner: AppColors.darkSurface),
+        DuoIconVariant.outline =>
+          const DuoIconColors(stroke: AppColors.darkText3, fill: Colors.transparent, dot: Colors.transparent, inner: Colors.transparent),
       };
     }
     return switch (v) {
@@ -232,6 +234,9 @@ class SakTokens extends ThemeExtension<SakTokens> {
         const DuoIconColors(stroke: AppColors.text2, fill: AppColors.iconFillMuted, dot: AppColors.iconDotMuted, inner: AppColors.surface),
       DuoIconVariant.read =>
         const DuoIconColors(stroke: AppColors.text2, fill: AppColors.iconFillMuted, dot: AppColors.iconDotRead, inner: AppColors.surface),
+      // mockup ใช้ #8CA0B8 (บนขาว 2.7:1) → ใช้ text3 ให้ผ่าน 3:1 ของ UI component
+      DuoIconVariant.outline =>
+        const DuoIconColors(stroke: AppColors.text3, fill: Colors.transparent, dot: Colors.transparent, inner: Colors.transparent),
     };
   }
 

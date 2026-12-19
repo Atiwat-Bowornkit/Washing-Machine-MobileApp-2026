@@ -57,6 +57,19 @@ class _HomeScreenState extends State<HomeScreen> {
     _getUserLocation();
   }
 
+  /// ดาวบันทึกหอในการ์ด (USER.Saved_dorm_ids) — ล้มเหลวแจ้ง SnackBar
+  void _toggleSave(String dormId, bool save, AppProvider t) {
+    if (_uid.isEmpty) return;
+    HapticFeedback.selectionClick();
+    SavedDormsService.toggle(_uid, dormId, save: save).catchError((Object e) {
+      debugPrint('save dorm: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.translate('บันทึกหอพักไม่สำเร็จ ลองใหม่อีกครั้ง', 'Could not save the dormitory. Try again.'))),
+      );
+    });
+  }
+
   Future<void> _getUserLocation() async {
     bool serviceEnabled;
     LocationPermission permission;
@@ -430,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(Icons.notifications_none_rounded, color: tk.ink, size: 22),
+                  const SakIcon(SakIconName.bell, size: 24),
                   StreamBuilder<QuerySnapshot>(
                     stream: FirebaseFirestore.instance
                         .collection(AppConstants.colUser)
@@ -630,7 +643,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         final byDorm = wSnap.data ?? const {};
                         final freeDorms = saved.where((id) => DormAvailability.compute(byDorm[id] ?? const [], now).free > 0).length;
                         return _ShortcutTile(
-                          art: SakArt.savedBuilding(size: 34),
+                          art: const SakIcon(SakIconName.dormstar, size: 36),
                           title: appProvider.translate('หอพักที่บันทึก', 'Saved dorms'),
                           subtitle: saved.isEmpty
                               ? appProvider.translate('แตะดาวเพื่อบันทึก', 'Tap a star to save')
@@ -652,7 +665,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(
                 child: _ShortcutTile(
-                  art: SakArt.tagCode(size: 36),
+                  art: const SakIcon(SakIconName.keypad, size: 36),
                   title: appProvider.translate('กรอกรหัสเครื่อง', 'Enter machine code'),
                   subtitle: appProvider.translate('ใช้แทนสแกน QR', 'Instead of scanning QR'),
                   onTap: () => Navigator.push(context, smoothRoute(const ManualEntryScreen())),
@@ -661,7 +674,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: _ShortcutTile(
-                  art: SakArt.washer(size: 30, badge: '!', badgeColor: AppColors.danger, badgeTextColor: Colors.white),
+                  art: const SakIcon(SakIconName.report, size: 36),
                   title: appProvider.translate('แจ้งปัญหา', 'Report a problem'),
                   subtitle: appProvider.translate('เครื่องเสีย / เงินไม่เข้า', 'Broken machine / payment'),
                   onTap: () => Navigator.push(context, smoothRoute(const ReportIssueScreen())),
@@ -776,6 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             saved: saved.contains(doc.id),
                             avail: avail,
                             t: appProvider,
+                            onToggleSave: _uid.isEmpty ? null : () => _toggleSave(doc.id, !saved.contains(doc.id), appProvider),
                             onTap: () => Navigator.push(
                               context,
                               smoothRoute(DormitoryDetailScreen(
@@ -958,7 +972,7 @@ class _MyQueueShortcutState extends State<_MyQueueShortcut> {
       subtitle = t.translate('ยังไม่มีคิว', 'No queue yet');
     }
     return _ShortcutTile(
-      art: SakArt.ticket(size: 40, number: count > 0 ? '$count' : null),
+      art: const SakIcon(SakIconName.ticket, size: 36),
       title: t.translate('คิวของฉัน', 'My queue'),
       subtitle: subtitle,
       highlight: expiry != null,
@@ -988,6 +1002,7 @@ class _DormRow extends StatelessWidget {
   final DormAvailability? avail;
   final AppProvider t;
   final VoidCallback onTap;
+  final VoidCallback? onToggleSave;
   const _DormRow({
     required this.dormId,
     required this.name,
@@ -998,35 +1013,16 @@ class _DormRow extends StatelessWidget {
     required this.avail,
     required this.t,
     required this.onTap,
+    required this.onToggleSave,
   });
 
   @override
   Widget build(BuildContext context) {
     final tk = context.sak;
     final a = avail;
-    Widget? pill;
-    if (a != null && a.total > 0) {
-      final free = a.free > 0;
-      pill = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: free ? (tk.isDark ? tk.tone(StatusTone.free).background : AppColors.successSoft) : (tk.isDark ? tk.tone(StatusTone.maint).background : AppColors.neutralSoft),
-          borderRadius: BorderRadius.circular(AppRadius.chip),
-        ),
-        child: Text(
-          free
-              ? t.translate('ว่าง ${a.free}/${a.total}', '${a.free}/${a.total} free')
-              : (a.allClosed ? t.translate('ปิด 0/${a.total}', 'Closed 0/${a.total}') : t.translate('เต็ม 0/${a.total}', 'Full 0/${a.total}')),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: free ? (tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success) : tk.text2,
-            fontFeatures: AppText.tabular,
-          ),
-        ),
-      );
-    }
-    return PressableScale(
+    // ป้ายว่าง/เต็ม/ปิด ใช้ร่วมกับหน้า 10 (เต็ม = เหลือง ตาม style guide)
+    final Widget? pill = a == null ? null : DormAvailPill.of(a, t, withCount: true)?.widget;
+    final card = PressableScale(
       pressedScale: 0.98,
       child: Material(
         color: tk.surface,
@@ -1035,7 +1031,7 @@ class _DormRow extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 48, 12),
             child: Row(
               children: [
                 Hero(
@@ -1053,9 +1049,9 @@ class _DormRow extends StatelessWidget {
                               width: 76,
                               height: 76,
                               fit: BoxFit.cover,
-                              errorWidget: (_, _, _) => SakArt.building(size: 44),
+                              errorWidget: (_, _, _) => const SakIcon(SakIconName.building, size: 44),
                             )
-                          : SakArt.building(size: 44),
+                          : const SakIcon(SakIconName.building, size: 44),
                     ),
                   ),
                 ),
@@ -1064,15 +1060,7 @@ class _DormRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(name,
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: tk.ink)),
-                          ),
-                          if (saved) ...[const SizedBox(width: 6), SakArt.star(size: 18, semanticLabel: t.translate('บันทึกไว้', 'Saved'))],
-                        ],
-                      ),
+                      Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: tk.ink)),
                       const SizedBox(height: 2),
                       Text(address, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: tk.text2, fontSize: 13)),
                       if (distanceText.isNotEmpty || pill != null) ...[
@@ -1090,12 +1078,27 @@ class _DormRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 20, color: tk.text3),
               ],
             ),
           ),
         ),
       ),
+    );
+    // ดาว toggle มุมขวาบน (จุดแตะ 44) · การ์ดเว้นขวา 48 ไม่ให้ข้อความทับดาว · ไม่มีลูกศร >
+    return Stack(
+      children: [
+        card,
+        Positioned(
+          right: 4,
+          top: 4,
+          child: SaveStarButton(
+            saved: saved,
+            onTap: onToggleSave,
+            saveLabel: t.translate('บันทึกหอพัก $name', 'Save $name'),
+            unsaveLabel: t.translate('เลิกบันทึกหอพัก $name', 'Unsave $name'),
+          ),
+        ),
+      ],
     );
   }
 }

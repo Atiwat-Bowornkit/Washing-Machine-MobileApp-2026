@@ -279,6 +279,48 @@ class SakIcon extends StatelessWidget {
   }
 }
 
+/// ปุ่มดาวบันทึกหอ (หน้า 05 · 10) — จุดแตะ 44 · บันทึกแล้ว = ดาวเหลืองเส้นเข้ม · ยังไม่บันทึก = ดาวเส้นเทาโปร่ง
+/// บอกสถานะผ่าน Semantics(toggled) ไม่ใช้สีอย่างเดียว
+class SaveStarButton extends StatelessWidget {
+  final bool saved;
+  final VoidCallback? onTap;
+
+  /// ข้อความสำหรับ screen reader/tooltip เช่น "บันทึกหอพัก" / "เลิกบันทึกหอพัก"
+  final String saveLabel;
+  final String unsaveLabel;
+  final double size;
+  const SaveStarButton({
+    super.key,
+    required this.saved,
+    required this.onTap,
+    required this.saveLabel,
+    required this.unsaveLabel,
+    this.size = 24,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final label = saved ? unsaveLabel : saveLabel;
+    return Semantics(
+      button: true,
+      toggled: saved,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 22,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(child: SakIcon(SakIconName.star, size: size, variant: saved ? DuoIconVariant.normal : DuoIconVariant.outline)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// แทนสีต้นฉบับของชุดไอคอน → สีตาม variant (มี == / hashCode เพื่อให้ cache ของ flutter_svg แยกตามสี)
 @immutable
 class _DuoColorMapper extends ColorMapper {

@@ -158,8 +158,10 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                       final saved = snap.data?.contains(widget.dormId) ?? false;
                       final uid = _uid;
                       return _GlassButton(
-                        icon: saved ? Icons.star_rounded : Icons.star_border_rounded,
-                        iconColor: saved ? AppColors.warm : Colors.white,
+                        icon: Icons.star_border_rounded,
+                        // บันทึกแล้ว = ดาวเหลืองเส้นเข้ม (ชุด duotone) · ยังไม่บันทึก = ดาวเส้นขาวบนแก้ว
+                        content: saved ? const SakIcon(SakIconName.star, size: 24) : null,
+                        toggled: saved,
                         tooltip: saved
                             ? appProvider.translate('เลิกบันทึกหอพัก', 'Unsave dormitory')
                             : appProvider.translate('บันทึกหอพัก', 'Save dormitory'),
@@ -375,30 +377,31 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
     final int queueCount = (data['Queue_count'] as num?)?.toInt() ?? 0;
     final bool clothesDetected = data['Clothes_detected'] == true;
 
-    final freeColor = tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success;
-    final warnColor = tk.isDark ? tk.tone(StatusTone.warn).foreground : AppColors.onHighlight;
-    Color statusColor = freeColor;
+    // ป้ายสถานะมีพื้นสี (style guide): พร้อมใช้งาน free · กำลังทำงาน washing · พัก/มีผ้า warn · ปิดปรับปรุง maint · ขาดการเชื่อมต่อ offline
+    StatusTone statusTone = StatusTone.free;
     String statusLabel = isMaintenance
         ? appProvider.translate('ปิดปรับปรุง', 'Maintenance')
         : (isOffline
             ? appProvider.translate('ขาดการเชื่อมต่อ', 'Offline')
             : (isBusy ? appProvider.translate('กำลังทำงาน', 'In use') : appProvider.translate('พร้อมใช้งาน', 'Ready')));
-    if (isMaintenance || isOffline) {
-      statusColor = tk.text2;
+    if (isMaintenance) {
+      statusTone = StatusTone.maint;
+    } else if (isOffline) {
+      statusTone = StatusTone.offline;
     } else if (isBusy) {
-      statusColor = tk.primaryText;
+      statusTone = StatusTone.washing;
     }
     // 👕 เครื่องว่าง/ซักเสร็จแล้ว แต่ยังมีผ้าอยู่ในเครื่อง
     if (!isMaintenance && !isOffline && !isBusy && clothesDetected) {
-      statusLabel += appProvider.translate(' · มีผ้าอยู่ในเครื่อง', ' · Laundry inside');
-      statusColor = warnColor;
+      statusLabel = appProvider.translate('มีผ้าอยู่ในเครื่อง', 'Laundry inside');
+      statusTone = StatusTone.warn;
     }
     // ☕ ใช้งานต่อเนื่องครบกำหนด → เครื่องพัก (lib/usage_limit.dart)
     final DateTime? restUntil = (!isMaintenance && !isOffline && !isBusy) ? UsageLimit.restingUntil(data, DateTime.now()) : null;
     if (restUntil != null) {
       final at = DateFormat('HH:mm').format(restUntil);
-      statusLabel = appProvider.translate('พักเครื่อง · ถึง $at น.', 'Resting · until $at');
-      statusColor = warnColor;
+      statusLabel = appProvider.translate('พักเครื่องถึง $at น.', 'Resting until $at');
+      statusTone = StatusTone.warn;
     }
     final isUnavailable = isMaintenance || isOffline;
     final showTimer = isBusy && !isOffline && !isMaintenance && finishTime != null;
@@ -476,18 +479,11 @@ class _DormitoryDetailScreenState extends State<DormitoryDetailScreen> {
                             }
                             return Row(
                               children: [
-                                Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
-                                const SizedBox(width: 6),
+                                Flexible(child: StatusPill(statusLabel, tone: statusTone)),
+                                const SizedBox(width: 8),
                                 Flexible(
-                                  child: Text.rich(
-                                    TextSpan(children: [
-                                      TextSpan(text: statusLabel, style: TextStyle(color: statusColor, fontWeight: FontWeight.w600)),
-                                      TextSpan(text: ' · $location · $maxLoad kg', style: TextStyle(color: tk.text2)),
-                                    ]),
-                                    style: const TextStyle(fontSize: 12.5),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                  child: Text('$location · $maxLoad kg',
+                                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: tk.text2)),
                                 ),
                               ],
                             );
@@ -699,13 +695,26 @@ class _GlassButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onTap;
   final String tooltip;
-  final Color iconColor;
   final double iconSize;
-  const _GlassButton({required this.icon, required this.onTap, required this.tooltip, this.iconColor = Colors.white, this.iconSize = 22});
+
+  /// ใช้แทน [icon] (เช่น ดาวเหลืองตอนบันทึกแล้ว)
+  final Widget? content;
+
+  /// ปุ่มสลับสถานะ (ดาว) → Semantics.toggled
+  final bool? toggled;
+  const _GlassButton({
+    required this.icon,
+    required this.onTap,
+    required this.tooltip,
+    this.iconSize = 22,
+    this.content,
+    this.toggled,
+  });
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
+        toggled: toggled,
         label: tooltip,
         child: Tooltip(
           message: tooltip,
@@ -715,7 +724,7 @@ class _GlassButton extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
-              child: SizedBox(width: 44, height: 44, child: Icon(icon, size: iconSize, color: iconColor)),
+              child: SizedBox(width: 44, height: 44, child: Center(child: content ?? Icon(icon, size: iconSize, color: Colors.white))),
             ),
           ),
         ),

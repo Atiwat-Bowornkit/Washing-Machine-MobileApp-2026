@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -44,6 +45,20 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  /// ดาวบันทึกหอ (USER.Saved_dorm_ids) — ล้มเหลวแจ้ง SnackBar (stream จะคงสถานะเดิม)
+  void _toggleSave(String dormId, bool save, AppProvider t) {
+    final uid = _uid;
+    if (uid == null) return;
+    HapticFeedback.selectionClick();
+    SavedDormsService.toggle(uid, dormId, save: save).catchError((Object e) {
+      debugPrint('save dorm: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t.translate('บันทึกหอพักไม่สำเร็จ ลองใหม่อีกครั้ง', 'Could not save the dormitory. Try again.'))),
+      );
+    });
   }
 
   @override
@@ -236,7 +251,7 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
         empty = StateView(
           icon: Icons.star_border_rounded,
           title: t.translate('ยังไม่มีหอพักที่บันทึก', 'No saved dormitories yet'),
-          message: t.translate('แตะดาวในหน้ารายละเอียดหอพักเพื่อบันทึก', 'Tap the star on a dormitory page to save it'),
+          message: t.translate('แตะดาวที่การ์ดหอพักเพื่อบันทึก', 'Tap the star on a dormitory to save it'),
         );
       } else {
         empty = StateView(
@@ -282,7 +297,13 @@ class _AllDormitoriesScreenState extends State<AllDormitoriesScreen> {
         for (var i = 0; i < rows.length; i++)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: _DormCard(row: rows[i], saved: saved.contains(rows[i].id), t: t, now: now),
+            child: _DormCard(
+              row: rows[i],
+              saved: saved.contains(rows[i].id),
+              t: t,
+              now: now,
+              onToggleSave: _uid == null ? null : () => _toggleSave(rows[i].id, !saved.contains(rows[i].id), t),
+            ),
           ).animate().fadeIn(duration: 300.ms, delay: (i.clamp(0, 8) * 50).ms),
       ],
     );
@@ -304,7 +325,8 @@ class _DormCard extends StatelessWidget {
   final bool saved;
   final AppProvider t;
   final DateTime now;
-  const _DormCard({required this.row, required this.saved, required this.t, required this.now});
+  final VoidCallback? onToggleSave;
+  const _DormCard({required this.row, required this.saved, required this.t, required this.now, required this.onToggleSave});
 
   @override
   Widget build(BuildContext context) {
@@ -318,27 +340,17 @@ class _DormCard extends StatelessWidget {
       final km = (row.distance! / 1000).toStringAsFixed(1);
       parts.add(t.translate('$km กม.', '$km km'));
     }
-    final String state;
-    final Color stateColor;
     if (a.total == 0) {
       parts.add(t.translate('ยังไม่มีเครื่อง', 'No machines yet'));
-      state = t.translate('ไม่มี', 'None');
-      stateColor = tk.text2;
     } else if (a.allClosed) {
       parts.add(t.translate('ปิดปรับปรุง', 'Under maintenance'));
-      state = t.translate('ปิด', 'Closed');
-      stateColor = tk.text2;
     } else if (a.free > 0) {
       parts.add(t.translate('ซักได้ทันที', 'Wash now'));
-      state = t.translate('ว่าง', 'Free');
-      stateColor = tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success;
-    } else {
-      if (a.earliestStart != null) {
-        parts.add(t.translate('ซักได้เร็วสุด ~${thaiTime(a.earliestStart!, t)}', 'Earliest ~${thaiTime(a.earliestStart!, t)}'));
-      }
-      state = t.translate('เต็ม', 'Full');
-      stateColor = tk.text2;
+    } else if (a.earliestStart != null) {
+      parts.add(t.translate('ซักได้เร็วสุด ~${thaiTime(a.earliestStart!, t)}', 'Earliest ~${thaiTime(a.earliestStart!, t)}'));
     }
+    final pill = DormAvailPill.of(a, t);
+    final countColor = a.free > 0 ? (tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success) : tk.text2;
 
     return SoftCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -363,9 +375,9 @@ class _DormCard extends StatelessWidget {
                         width: 44,
                         height: 44,
                         fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => SakArt.building(size: 34),
+                        errorWidget: (_, _, _) => const SakIcon(SakIconName.building, size: 26),
                       )
-                    : SakArt.building(size: 34),
+                    : const SakIcon(SakIconName.building, size: 26),
               ),
             ),
           ),
@@ -374,40 +386,36 @@ class _DormCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
-                    ),
-                    if (saved) ...[const SizedBox(width: 6), SakArt.star(size: 16, semanticLabel: t.translate('บันทึกไว้', 'Saved'))],
-                  ],
-                ),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: tk.ink)),
                 const SizedBox(height: 2),
                 Text(parts.join(' · '),
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: tk.text2)),
-                if (a.slots.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  WasherSlotBar(slots: a.slots),
-                ],
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          // ดาวบันทึกหอ (ผู้ใช้สั่งเพิ่ม — ภาพหน้า 10 ไม่มี)
+          SaveStarButton(
+            saved: saved,
+            onTap: onToggleSave,
+            saveLabel: t.translate('บันทึกหอพัก $name', 'Save $name'),
+            unsaveLabel: t.translate('เลิกบันทึกหอพัก $name', 'Unsave $name'),
+          ),
+          const SizedBox(width: 4),
           Semantics(
-            label: t.translate('${a.free} จาก ${a.total} เครื่อง $state', '${a.free} of ${a.total} machines $state'),
+            label: t.translate('${a.free} จาก ${a.total} เครื่อง ${pill?.text ?? ''}', '${a.free} of ${a.total} machines ${pill?.text ?? ''}'),
             child: ExcludeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: '${a.free}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: stateColor)),
+                      TextSpan(text: '${a.free}', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: countColor)),
                       TextSpan(text: '/${a.total}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: tk.text2)),
                     ]),
-                    style: const TextStyle(fontFeatures: AppText.tabular),
+                    style: const TextStyle(fontFeatures: AppText.tabular, height: 1.1),
                   ),
-                  Text(state, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: stateColor)),
+                  const SizedBox(height: 4),
+                  pill?.widget ?? StatusPill(t.translate('ไม่มี', 'None'), tone: StatusTone.maint),
                 ],
               ),
             ),
@@ -418,29 +426,21 @@ class _DormCard extends StatelessWidget {
   }
 }
 
-/// แถบจุดสถานะเครื่อง (ว่าง เขียว · ซัก ฟ้า · พัก/รอคิว เหลือง · ปิด เทา)
-class WasherSlotBar extends StatelessWidget {
-  final List<WasherSlot> slots;
-  const WasherSlotBar({super.key, required this.slots});
+/// ป้ายสถานะหอ (หน้า 05 · 10): ว่าง = เขียว · เต็ม = เหลือง (style guide) · ปิด = เทา
+/// [withCount] = แสดง "ว่าง 2/4" (หน้า 05) · ไม่แสดง = "ว่าง" (หน้า 10 มีตัวเลขใหญ่อยู่แล้ว)
+class DormAvailPill {
+  final String text;
+  final StatusTone tone;
+  const DormAvailPill._(this.text, this.tone);
 
-  @override
-  Widget build(BuildContext context) {
-    final tk = context.sak;
-    Color c(WasherSlot s) => switch (s) {
-          WasherSlot.free => tk.isDark ? tk.tone(StatusTone.free).foreground : AppColors.success,
-          WasherSlot.busy => tk.primaryText,
-          WasherSlot.resting => AppColors.warm,
-          WasherSlot.off => tk.ring,
-        };
-    return ExcludeSemantics(
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 4,
-        children: [
-          for (final s in slots.take(12))
-            Container(width: 22, height: 6, decoration: BoxDecoration(color: c(s), borderRadius: BorderRadius.circular(AppRadius.chip))),
-        ],
-      ),
-    );
+  Widget get widget => StatusPill(text, tone: tone);
+
+  /// null = หอนี้ยังไม่มีเครื่อง
+  static DormAvailPill? of(DormAvailability a, AppProvider t, {bool withCount = false}) {
+    if (a.total == 0) return null;
+    final n = withCount ? ' ${a.free}/${a.total}' : '';
+    if (a.allClosed) return DormAvailPill._(t.translate('ปิด$n', 'Closed$n'), StatusTone.maint);
+    if (a.free > 0) return DormAvailPill._(t.translate('ว่าง$n', 'Free$n'), StatusTone.free);
+    return DormAvailPill._(t.translate('เต็ม$n', 'Full$n'), StatusTone.warn);
   }
 }
