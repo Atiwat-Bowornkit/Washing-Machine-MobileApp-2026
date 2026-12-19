@@ -62,7 +62,6 @@ class _WashScreenState extends State<WashScreen> {
   
   int _totalSeconds = 1800; // Default 30 minutes
   int _remainingSeconds = 1800; 
-  String _brand = '-';
   String _maxLoad = '-';
   String _dormName = '';
   DateTime? _finishAt; // เวลาซักเสร็จของรอบที่กำลังซัก
@@ -113,21 +112,7 @@ class _WashScreenState extends State<WashScreen> {
         var data = doc.data() as Map<String, dynamic>;
         final int durationSeconds = AppConstants.washDurationSeconds(data['Washer_duration']);
         
-        // Fetch WASHER_BRAND using Washer_Brand_ID
-        String brandName = 'Unknown Brand';
-        final brandId = data['Washer_Brand_ID'] as String?;
-        if (brandId != null && brandId.isNotEmpty) {
-          try {
-            final brandDoc = await FirebaseFirestore.instance
-                .collection(AppConstants.colWasherBrand)
-                .doc(brandId)
-                .get();
-            if (brandDoc.exists) {
-              brandName = (brandDoc.data() as Map<String, dynamic>)['Brand_name']?.toString() ?? brandName;
-            }
-          } catch (_) {}
-        }
-
+        // (ยี่ห้อเครื่องไม่แสดงแล้วตั้งแต่ UI รอบ 2 → ไม่ต้องอ่าน WASHER_BRAND)
         // Fetch WASHER_TYPE using Washer_Type_ID
         String maxLoad = '10.5';
         final typeId = data['Washer_Type_ID'] as String?;
@@ -145,7 +130,6 @@ class _WashScreenState extends State<WashScreen> {
 
         setState(() {
           _totalSeconds = durationSeconds;
-          _brand = brandName;
           _maxLoad = maxLoad;
           
           if (!_isWashing) {
@@ -601,48 +585,57 @@ class _WashScreenState extends State<WashScreen> {
   // ---------------------------------------------------------------
   // 14 · ถึงคิว / เริ่มซัก
   // ---------------------------------------------------------------
+  /// 14 = มาจากคิว (มี turnAt) · 14b = เริ่มซักทันทีไม่ผ่านคิว (QR / รหัสเครื่อง / แตะเครื่องว่าง) — widget เดียวกัน
+  bool get _fromQueue => widget.turnAt != null;
+
   Widget _buildReady(AppProvider t) {
     final tk = context.sak;
     final exp = _turnExpiry;
-    const sub = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted);
+    final fromQueue = _fromQueue;
     return HeroPage(
-      heroHeight: 370,
+      heroHeight: fromQueue ? 418 : 366,
       overlap: 44,
       hero: Column(
         children: [
           _topBar(t),
-          const SizedBox(height: 12),
-          const StepBar4(current: 2),
+          if (fromQueue) ...[
+            const SizedBox(height: 14),
+            const StepBar4(current: 2),
+          ],
           const SizedBox(height: 14),
-          HeroChip(widget.turnAt != null ? t.translate('ถึงคิวแล้ว', "It's your turn") : t.translate('เครื่องพร้อมใช้งาน', 'Machine ready'),
-              dotColor: widget.turnAt != null ? AppColors.warm : AppColors.heroDot),
+          HeroChip(
+            fromQueue
+                ? t.translate('ถึงคิวแล้ว · ${widget.washerName}', "It's your turn · ${widget.washerName}")
+                : t.translate('พร้อมใช้งาน · ไม่มีคิว', 'Ready · no queue'),
+            dotColor: fromQueue ? AppColors.warm : AppColors.heroDot,
+          ),
           const SizedBox(height: 14),
-          if (exp != null && exp.isAfter(DateTime.now())) ...[
-            Text(t.translate('เริ่มซักภายใน', 'Start within'), style: sub),
-            CountdownText(
-              until: exp,
-              onDone: () {
-                if (mounted) setState(() {});
-              },
-              style: const TextStyle(fontSize: 64, fontWeight: FontWeight.w700, color: AppColors.warm, height: 1.05, letterSpacing: -1),
-              semanticsLabel: (d) => t.translate('เหลือเวลาเริ่มซักประมาณ ${d.inMinutes} นาที', 'About ${d.inMinutes} min left to start'),
+          // ตัวใหญ่ = เวลาที่ใช้ซัก (ไม่มีนับถอยหลัง mm:ss แล้ว) · เวลาเสร็จเลื่อนตามนาฬิกา
+          SecondTicker(
+            builder: (_, now) => BigDuration(
+              seconds: _totalSeconds,
+              label: t.translate('ใช้เวลาซัก', 'Wash time'),
+              caption: t.translate('ถ้าเริ่มตอนนี้ เสร็จประมาณ ${_atLabel(t, now.add(Duration(seconds: _totalSeconds)))}',
+                  'Start now, done ~${_atLabel(t, now.add(Duration(seconds: _totalSeconds)))}'),
             ),
-            const SizedBox(height: 4),
-            Text(t.translate('ก่อน ${_atLabel(t, exp)} ไม่งั้นคิวจะส่งต่อให้คนถัดไป', 'Before ${_atLabel(t, exp)} or your spot passes on'),
-                textAlign: TextAlign.center, style: sub.copyWith(fontSize: 13)),
-          ] else ...[
-            Text(t.translate('ใช้เวลาซัก', 'Wash time'), style: sub),
-            CountdownBig(_formatTime(_totalSeconds), color: Colors.white),
-            const SizedBox(height: 4),
+          ),
+          const SizedBox(height: 14),
+          if (!fromQueue)
+            HeroNote(
+              icon: Icons.check_rounded,
+              tone: HeroNoteTone.glass,
+              text: t.translate('ไม่ต้องจองคิว ใส่ผ้า ปิดฝา แล้วกดเริ่มได้เลย', 'No booking needed — load, close the lid and start'),
+            )
+          else if (exp != null)
+            // เส้นตายของคิว (queueTurn) — เลยเวลาแล้วเปลี่ยนข้อความ (การส่งคิวต่อเป็น logic เดิมของ QueueService)
             SecondTicker(
-              builder: (_, now) => Text(
-                t.translate('ถ้าเริ่มตอนนี้ เสร็จประมาณ ${_atLabel(t, now.add(Duration(seconds: _totalSeconds)))}',
-                    'Start now, done ~${_atLabel(t, now.add(Duration(seconds: _totalSeconds)))}'),
-                textAlign: TextAlign.center,
-                style: sub.copyWith(fontSize: 13),
+              builder: (_, now) => HeroNote(
+                icon: Icons.schedule_rounded,
+                text: now.isBefore(exp)
+                    ? t.translate('เริ่มก่อน ${_atLabel(t, exp)} ไม่งั้นคิวจะส่งต่อให้คนถัดไป', 'Start before ${_atLabel(t, exp)} or your turn passes on')
+                    : t.translate('หมดเวลาเริ่มซักแล้ว คิวอาจส่งต่อให้คนถัดไป', 'Start time is up — your turn may pass on'),
               ),
             ),
-          ],
         ],
       ),
       bottom: BottomCta(children: [
@@ -653,10 +646,18 @@ class _WashScreenState extends State<WashScreen> {
             final balance = raw is num ? raw : num.tryParse(raw?.toString() ?? '');
             if (balance == null) return const SizedBox.shrink();
             final after = balance - widget.price;
-            return Text(
-              t.translate('คงเหลือหลังหัก ฿${after.toStringAsFixed(2)}', 'Balance after ฿${after.toStringAsFixed(2)}'),
+            return Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                  text: t.translate('ยอดเงิน ฿${balance.toStringAsFixed(2)} · คงเหลือหลังหัก ', 'Balance ฿${balance.toStringAsFixed(2)} · after payment '),
+                ),
+                TextSpan(
+                  text: '฿${after.toStringAsFixed(2)}',
+                  style: TextStyle(fontWeight: FontWeight.w700, color: after < 0 ? AppConstants.errorColor : tk.ink),
+                ),
+              ]),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: after < 0 ? AppConstants.errorColor : tk.text2),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: tk.text2, fontFeatures: AppText.tabular),
             );
           },
         ),
@@ -667,11 +668,11 @@ class _WashScreenState extends State<WashScreen> {
       ]),
       children: [
         _fadeIn(
+          // 14/14b: ราคา · ความจุ · ตำแหน่ง (เวลาซักอยู่บน Hero แล้ว)
           StatGrid(items: [
             StatItem(t.translate('ราคา', 'Price'), '฿${widget.price}'),
-            StatItem(t.translate('เวลาซัก', 'Duration'), _minutesLabel(t)),
             StatItem(t.translate('ความจุ', 'Capacity'), _capacityLabel(t)),
-            StatItem(t.translate('ยี่ห้อ', 'Brand'), _brand),
+            StatItem(t.translate('ตำแหน่ง', 'Location'), widget.location.isEmpty ? '-' : widget.location),
           ]),
           0,
         ),
@@ -920,7 +921,7 @@ class _WashScreenState extends State<WashScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            CardTitle(t.translate('ลำดับเหตุการณ์ (ถ้าเริ่มตอนนี้)', 'Timeline (if you start now)')),
+            CardTitle(t.translate('ถ้าเริ่มตอนนี้', 'If you start now')),
             const SizedBox(height: 14),
             _TimelineRow(
               state: _StepState.current,
@@ -938,7 +939,7 @@ class _WashScreenState extends State<WashScreen> {
               state: _StepState.warm,
               time: hm.format(pickupBy),
               label: t.translate('เอาผ้าออกภายใน $graceLabel', 'Take laundry out within $graceLabel'),
-              sub: t.translate('หลังจากนั้นคิวถัดไปจะเริ่มนับเวลา', "After that the next person's turn starts"),
+              sub: t.translate('หลังจากนั้นคนต่อไปใช้เครื่องได้', 'After that the next person can use the machine'),
               last: true,
             ),
           ],
