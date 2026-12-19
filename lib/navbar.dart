@@ -9,6 +9,7 @@ import 'scan_screen.dart';
 import 'app_provider.dart';
 import 'app_tokens.dart';
 import 'animations.dart';
+import 'sak_art.dart';
 
 /// แถบล่าง 5 ช่อง + ปุ่มสแกนกลาง (CenterScanNavBar ตาม mockup 05)
 /// คงชื่อคลาสเดิม — หน้าที่เรียก `CustomNavbar(selectedIndex: …)` ไม่ต้องแก้
@@ -33,18 +34,19 @@ class CustomNavbar extends StatelessWidget {
         height: 62,
         child: Row(
         children: [
-          _item(context, 0, Icons.home_outlined, Icons.home_rounded, t.translate('หน้าแรก', 'Home')),
-          _item(context, 1, Icons.map_outlined, Icons.map_rounded, t.translate('แผนที่', 'Map')),
+          _item(context, 0, SakIconName.home, t.translate('หน้าแรก', 'Home')),
+          _item(context, 1, SakIconName.map, t.translate('แผนที่', 'Map')),
           Expanded(child: Center(child: _scanButton(context, t))),
-          _item(context, 2, Icons.schedule_outlined, Icons.schedule_rounded, t.translate('ประวัติ', 'History')),
-          _item(context, 4, Icons.person_outline_rounded, Icons.person_rounded, t.translate('โปรไฟล์', 'Profile')),
+          _item(context, 2, SakIconName.history, t.translate('ประวัติ', 'History')),
+          _item(context, 4, SakIconName.user, t.translate('โปรไฟล์', 'Profile')),
         ],
       ),
       ),
     );
   }
 
-  Widget _item(BuildContext context, int index, IconData icon, IconData selectedIcon, String label) {
+  /// แท็บ: ไอคอน duotone (เลือก = เส้น primary พื้นฟ้า · ไม่เลือก = เส้นเทา) + พื้น soft 60×32 เมื่อเลือก
+  Widget _item(BuildContext context, int index, SakIconName icon, String label) {
     final tk = context.sak;
     final selected = selectedIndex == index;
     final color = selected ? tk.primaryText : tk.text2;
@@ -78,7 +80,8 @@ class CustomNavbar extends StatelessWidget {
                     color: selected ? tk.soft : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(selected ? selectedIcon : icon, size: 22, color: color),
+                  alignment: Alignment.center,
+                  child: SakIcon(icon, size: 24, variant: selected ? DuoIconVariant.active : DuoIconVariant.inactive),
                 ),
                 const SizedBox(height: 4),
                 Text(label,
@@ -113,7 +116,8 @@ class CustomNavbar extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               boxShadow: tk.isDark ? null : [BoxShadow(color: AppColors.primary.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
             ),
-            child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 26),
+            alignment: Alignment.center,
+            child: SakIcon.scanOnPrimary(size: 28),
           ),
         ),
       ),

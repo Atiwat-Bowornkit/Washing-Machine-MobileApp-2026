@@ -312,18 +312,15 @@ class StatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // style guide (รอบ 2): ป้ายมุมเต็ม · padding 4/12 · 12/700 · ไม่มีจุดนำหน้า — สีเป็นตัวช่วย ข้อความบอกสถานะเสมอ
     final c = context.sak.tone(tone);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(color: c.background, borderRadius: BorderRadius.circular(AppRadius.chip)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: c.foreground, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.foreground)),
-        ],
-      ),
+      child: Text(text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.foreground, fontFeatures: AppText.tabular)),
     );
   }
 }
@@ -627,6 +624,87 @@ class CountdownBig extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, height: 1.05, color: color, fontFeatures: AppText.tabular, letterSpacing: -1),
       );
+}
+
+/// เวลาที่ใช้ซักตัวใหญ่ (หน้า 14/14b): "ใช้เวลาซัก" + **45** (72/700 warm) + "นาที" (26) + บรรทัดเวลาเสร็จ
+/// น้อยกว่า 1 นาที (demoMode) แสดงเป็นวินาที ไม่งั้นจะขึ้น "0 นาที"
+class BigDuration extends StatelessWidget {
+  final int seconds;
+  final String label;
+  final String? caption;
+  const BigDuration({super.key, required this.seconds, required this.label, this.caption});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Provider.of<AppProvider>(context);
+    final s = seconds < 0 ? 0 : seconds;
+    final underMinute = s < 60;
+    final value = underMinute ? s : (s / 60).round();
+    final unit = underMinute ? t.translate('วินาที', 'sec') : t.translate('นาที', 'min');
+    const sub = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.onPrimaryMuted);
+    return Semantics(
+      container: true,
+      label: '$label $value $unit${caption == null ? '' : ' · $caption'}',
+      child: ExcludeSemantics(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, textAlign: TextAlign.center, style: sub),
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '$value', style: const TextStyle(fontSize: 72, letterSpacing: -1)),
+                TextSpan(text: ' $unit', style: const TextStyle(fontSize: 26)),
+              ]),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700, height: 1.05, color: AppColors.warm, fontFeatures: AppText.tabular),
+            ),
+            if (caption != null) Text(caption!, textAlign: TextAlign.center, style: sub),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// ป้ายใต้ตัวเลขบน Hero (หน้า 14/14b) · padding 8/14 · มุม 14 · ไอคอน 16 · 13/600
+enum HeroNoteTone {
+  /// พื้น highlight ตัวอักษร onHighlight — "เริ่มก่อน HH:MM น. ไม่งั้นคิวจะส่งต่อ…"
+  highlight,
+
+  /// พื้นขาว 14% ตัวอักษรขาว — "ไม่ต้องจองคิว ใส่ผ้า ปิดฝา…"
+  glass,
+}
+
+class HeroNote extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final HeroNoteTone tone;
+  const HeroNote({super.key, required this.icon, required this.text, this.tone = HeroNoteTone.highlight});
+
+  @override
+  Widget build(BuildContext context) {
+    final hl = tone == HeroNoteTone.highlight;
+    final fg = hl ? AppColors.onHighlight : Colors.white;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: hl ? AppColors.highlight : Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(child: Icon(icon, size: 16, color: fg)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(text,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg, fontFeatures: AppText.tabular)),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// วงแหวนเวลาซัก 230 · เส้น 12 · ราง ขาว 16% · แถบ warm หัวมน

@@ -95,6 +95,38 @@ class _AppState extends State<_App> {
                 ]),
               ),
               const SizedBox(height: 14),
+              // ไอคอน duotone (รอบ 2) — 4 แบบ: ปกติ · แท็บที่เลือก · แท็บที่ไม่เลือก · อ่านแล้ว
+              SoftCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const CardTitle('ไอคอน SakIcon'),
+                  const SizedBox(height: 12),
+                  for (final v in DuoIconVariant.values) ...[
+                    Text(v.name, style: TextStyle(fontSize: 12, color: context.sak.text2)),
+                    const SizedBox(height: 4),
+                    Wrap(spacing: 10, runSpacing: 8, children: [for (final n in SakIconName.values) SakIcon(n, size: 28, variant: v)]),
+                    const SizedBox(height: 10),
+                  ],
+                ]),
+              ),
+              const SizedBox(height: 14),
+              // BigDuration + HeroNote (หน้า 14/14b) บนพื้น Hero
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+                decoration: BoxDecoration(color: heroColorOf(context), borderRadius: BorderRadius.circular(24)),
+                child: Column(children: [
+                  const BigDuration(seconds: 45 * 60, label: 'ใช้เวลาซัก', caption: 'ถ้าเริ่มตอนนี้ เสร็จประมาณ 15:07 น.'),
+                  const SizedBox(height: 12),
+                  const HeroNote(icon: Icons.schedule_rounded, text: 'เริ่มก่อน 15:30 น. ไม่งั้นคิวจะส่งต่อให้คนถัดไป'),
+                  const SizedBox(height: 16),
+                  const BigDuration(seconds: 15, label: 'ใช้เวลาซัก (demoMode)'),
+                  const SizedBox(height: 12),
+                  const HeroNote(icon: Icons.check_rounded, text: 'ไม่ต้องจองคิว ใส่ผ้า ปิดฝา แล้วกดเริ่มได้เลย', tone: HeroNoteTone.glass),
+                  const SizedBox(height: 16),
+                  SakIcon.scanOnPrimary(size: 28),
+                ]),
+              ),
+              const SizedBox(height: 14),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 20),
                 padding: const EdgeInsets.all(20),
@@ -112,7 +144,9 @@ class _AppState extends State<_App> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [
-                  StatusPill('ว่าง', tone: StatusTone.free),
+                  StatusPill('ว่าง 2/4', tone: StatusTone.free),
+                  StatusPill('เต็ม 0/2', tone: StatusTone.warn),
+                  StatusPill('ปิด', tone: StatusTone.maint),
                   StatusPill('กำลังซัก', tone: StatusTone.washing),
                   StatusPill('รอเอาผ้าออก', tone: StatusTone.warn),
                   StatusPill('ปิดปรับปรุง', tone: StatusTone.maint),
