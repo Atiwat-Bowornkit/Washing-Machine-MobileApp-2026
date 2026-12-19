@@ -308,20 +308,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// ไอคอนเครื่องในการ์ด "กำลังซัก" (หน้า 05 ใช้ชุด duotone ทั้งหมด · ไม่ใส่กล่อง) — offline = สีจาง
   Widget _buildWasherIcon(bool isOffline) {
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(
-        isOffline ? Icons.cloud_off_rounded : Icons.local_laundry_service_outlined,
-        color: Colors.white,
-        size: 22,
-      ),
-    );
+    return SakIcon(SakIconName.washer, size: 36, variant: isOffline ? DuoIconVariant.inactive : DuoIconVariant.normal);
   }
 
   Widget _buildTimerBadge(Timestamp? finishTimestamp, AppProvider appProvider, String washerId, String washerName, String? userId) {
@@ -553,7 +542,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.add_rounded, size: 18, color: AppColors.ink),
+                                  const SakIcon(SakIconName.plus, size: 18, brightness: Brightness.light), // ปุ่มพื้นขาวเสมอ
                                   const SizedBox(width: 6),
                                   Text(appProvider.translate('เติมเงิน', 'Top up'),
                                       style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.ink)),

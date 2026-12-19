@@ -259,7 +259,10 @@ class SakIcon extends StatelessWidget {
   /// ใส่เมื่อไอคอนสื่อความหมายเอง (ไม่มีข้อความข้าง ๆ) · ไม่ใส่ = ภาพตกแต่ง
   final String? semanticLabel;
 
-  const SakIcon(this.name, {super.key, this.size = 24, this.variant = DuoIconVariant.normal, this.semanticLabel});
+  /// บังคับใช้สีของ light/dark (เช่น ไอคอนบนปุ่มที่พื้นขาวเสมอ → Brightness.light) · null = ตามธีม
+  final Brightness? brightness;
+
+  const SakIcon(this.name, {super.key, this.size = 24, this.variant = DuoIconVariant.normal, this.semanticLabel, this.brightness});
 
   /// ไอคอนสแกนบนปุ่มสีฟ้า (เส้นขาว + เส้นสแกนเหลือง) — ไม่เปลี่ยนสี
   static Widget scanOnPrimary({double size = 26, String? semanticLabel}) {
@@ -273,7 +276,7 @@ class SakIcon extends StatelessWidget {
       '${SakArt._dir}/icon_${name.name}.svg',
       width: size,
       height: size,
-      colorMapper: _DuoColorMapper(context.sak.duoIcon(variant)),
+      colorMapper: _DuoColorMapper((brightness == null ? context.sak : SakTokens.of(brightness!)).duoIcon(variant)),
     );
     return semanticLabel == null ? ExcludeSemantics(child: pic) : Semantics(label: semanticLabel, image: true, child: pic);
   }

@@ -77,3 +77,6 @@
   - 14b: Hero 366 · ไม่มี StepBar4 · ชิป "พร้อมใช้งาน · ไม่มีคิว" (จุดเขียว) · `HeroNote` glass "ไม่ต้องจองคิว …"
   - เอานับถอยหลัง mm:ss ตัวใหญ่ออก · StatGrid 3 ช่อง ราคา/ความจุ/ตำแหน่ง (เลิกแสดงยี่ห้อ → ไม่อ่าน WASHER_BRAND แล้ว) · การ์ด "ถ้าเริ่มตอนนี้" · บรรทัดล่าง "ยอดเงิน ฿x · คงเหลือหลังหัก ฿y"
   - หน้า 13 · 15 · 16 · 18 · 28 · 29 ภาพไม่เปลี่ยนจากรอบแรก → ไม่แก้
+- Phase 4 ชุด E (25) `notification_list_screen.dart`: ไอคอนรายการเป็น `SakIcon` 34 ไม่มีกล่อง/ป้าย — ถึงคิว washer · `wash_soon` timer · `topup` coin · ซักเสร็จ shirt · เริ่มซัก washer · `queue`/`queue_soon` ticket · `clothes_left` washer · อื่น ๆ bell · อ่านแล้ว = variant read · เลิกใช้ `_WasherNumberArt` (ไม่อ่าน WASHER เพื่อหาเลขเครื่องแล้ว)
+- หน้า 05 เพิ่มเติม: การ์ด "กำลังซัก" ใช้ `SakIcon` washer แทนไอคอนเส้นในกล่อง · ปุ่ม "+ เติมเงิน" ใช้ `SakIcon` plus (บังคับสี light เพราะปุ่มพื้นขาวเสมอ — `SakIcon.brightness`)
+- ชุด A (01–04) · D (20–22) ภาพไม่เปลี่ยน → ไม่แก้

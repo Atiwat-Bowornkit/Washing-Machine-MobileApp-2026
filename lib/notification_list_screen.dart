@@ -203,36 +203,22 @@ class NotificationListScreen extends StatelessWidget {
     );
   }
 
-  /// ภาพวาดนำรายการตามชนิดการแจ้งเตือน (ไม่ใช้ไอคอนในกล่องสี)
-  Widget _buildArt(BuildContext context, String type, Map<String, dynamic> data, AppProvider appProvider) {
-    final washerId = (data['Washer_ID'] as String?) ?? '';
+  /// ไอคอนนำรายการ: ชุด duotone ขนาด 34 ไม่มีกล่อง/ป้าย (mockup 25)
+  /// ถึงคิว = washer · ใกล้เสร็จ = timer · เติมเงิน = coin · ซักเสร็จ = shirt · จองคิว/คิวอื่น = ticket
+  /// อ่านแล้ว = สีจาง (variant read)
+  Widget _buildArt(String type, Map<String, dynamic> data, bool isUnread) {
     final title = (data['title'] ?? '').toString();
-    final aheadMin = AppConstants.notifyAhead.inMinutes;
-    switch (type) {
-      case 'queue':
-        // "ถึงคิวของคุณแล้ว" = เครื่อง + เลขเครื่อง · อื่น ๆ (ยกเลิก / เครื่องพัก) = ตั๋วคิว
-        return title.contains('ถึงคิว') ? _WasherNumberArt(washerId: washerId) : SakArt.ticket(size: 40);
-      case 'wash_soon':
-        return SakArt.washer(
-          water: true,
-          badge: aheadMin > 0 ? appProvider.translate('$aheadMinน.', '${aheadMin}m') : '!',
-          badgeColor: AppColors.primary,
-          badgeTextColor: Colors.white,
-        );
-      case 'wash':
-        // "การซักผ้าเสร็จสิ้น" = ป้ายเขียว "เสร็จ" · "เริ่มการซักผ้า" = เครื่องมีน้ำ
-        return title.contains('เสร็จ')
-            ? SakArt.washer(badge: appProvider.translate('เสร็จ', 'Done'), badgeColor: AppColors.success, badgeTextColor: Colors.white)
-            : SakArt.washer(water: true);
-      case 'clothes_left':
-        return SakArt.washerClothes(hasClothes: true, size: 40);
-      case 'queue_soon':
-        return SakArt.ticket(size: 40);
-      case 'topup':
-        return SakArt.coin(size: 40);
-      default:
-        return Icon(Icons.campaign_outlined, size: 28, color: context.sak.primaryText);
-    }
+    final SakIconName name = switch (type) {
+      'queue' => title.contains('ถึงคิว') ? SakIconName.washer : SakIconName.ticket,
+      'queue_soon' => SakIconName.ticket,
+      'wash_soon' => SakIconName.timer,
+      // "การซักผ้าเสร็จสิ้น" = เสื้อ · "เริ่มการซักผ้า" = เครื่องซัก
+      'wash' => title.contains('เสร็จ') ? SakIconName.shirt : SakIconName.washer,
+      'clothes_left' => SakIconName.washer,
+      'topup' => SakIconName.coin,
+      _ => SakIconName.bell,
+    };
+    return SakIcon(name, size: 34, variant: isUnread ? DuoIconVariant.normal : DuoIconVariant.read);
   }
 
   Widget _buildItem(BuildContext context, QueryDocumentSnapshot doc, AppProvider appProvider) {
@@ -267,7 +253,7 @@ class NotificationListScreen extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(width: 46, child: Padding(padding: const EdgeInsets.only(top: 2), child: Center(child: _buildArt(context, type, data, appProvider)))),
+              SizedBox(width: 46, child: Padding(padding: const EdgeInsets.only(top: 2), child: Center(child: _buildArt(type, data, isUnread)))),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -297,38 +283,6 @@ class NotificationListScreen extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// เครื่องซักผ้า + ป้ายเหลืองเลขเครื่อง (อ่าน Washer_number / เลขท้าย Washer_name — 1 ครั้งต่อเครื่อง แล้วเก็บไว้)
-class _WasherNumberArt extends StatelessWidget {
-  final String washerId;
-  const _WasherNumberArt({required this.washerId});
-
-  static final Map<String, Future<String?>> _cache = {};
-
-  static Future<String?> _number(String id) => _cache.putIfAbsent(id, () async {
-        try {
-          final d = await FirebaseFirestore.instance.collection(AppConstants.colWasher).doc(id).get();
-          final data = d.data() ?? const {};
-          final raw = (data['Washer_number'] ?? '').toString().trim();
-          if (raw.isNotEmpty) return raw.length == 1 ? '0$raw' : raw;
-          final m = RegExp(r'(\d+)\s*$').firstMatch((data['Washer_name'] ?? '').toString());
-          final n = m?.group(1);
-          if (n == null) return null;
-          return n.length == 1 ? '0$n' : n;
-        } catch (_) {
-          return null;
-        }
-      });
-
-  @override
-  Widget build(BuildContext context) {
-    if (washerId.isEmpty) return SakArt.washer(badge: '!');
-    return FutureBuilder<String?>(
-      future: _number(washerId),
-      builder: (context, snap) => SakArt.washer(badge: snap.data ?? '!'),
     );
   }
 }
