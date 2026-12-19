@@ -60,9 +60,13 @@ class HeroHeader extends StatelessWidget {
             children: [
               const Positioned(left: -90, bottom: -130, child: _Bubble(size: 280, alpha: 0.09)),
               Positioned(right: -70, top: 50 + top, child: const _Bubble(size: 200, alpha: 0.07)),
-              Padding(
-                padding: padding.add(EdgeInsets.only(top: top)),
-                child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: child),
+              // กว้างเต็ม Hero — ไม่งั้น Stack ให้ constraint หลวม แล้ว Column หดเท่าลูกที่กว้างสุดและชิดซ้าย (ไอคอนไม่อยู่กลาง)
+              SizedBox(
+                width: double.infinity,
+                child: Padding(
+                  padding: padding.add(EdgeInsets.only(top: top)),
+                  child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: child),
+                ),
               ),
             ],
           ),
@@ -119,6 +123,7 @@ class HeroPage extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     Widget scroll = SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Stack(
         children: [
           HeroHeader(height: heroHeight, padding: heroPadding, child: hero),
@@ -130,10 +135,12 @@ class HeroPage extends StatelessWidget {
       ),
     );
     if (onRefresh != null) scroll = RefreshIndicator(onRefresh: onRefresh!, edgeOffset: top, child: scroll);
+    // ซ่อนปุ่มล่าง (BottomCta) ตอนแป้นพิมพ์เปิด ไม่ให้ลอยตามแป้นพิมพ์มาบังช่องกรอก — ปัดลงเพื่อปิดแป้นพิมพ์แล้วปุ่มกลับมา
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: context.sak.background,
       body: scroll,
-      bottomNavigationBar: bottom ?? bottomNavigationBar,
+      bottomNavigationBar: (bottom != null && keyboardOpen) ? null : (bottom ?? bottomNavigationBar),
     );
   }
 }

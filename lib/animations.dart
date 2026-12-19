@@ -54,24 +54,10 @@ class _PressableScaleState extends State<PressableScale> {
   }
 }
 
-/// Route แบบ fade + เลื่อนขึ้นเล็กน้อย ใช้ร่วมกับ Hero ได้
-Route<T> smoothRoute<T>(Widget page) {
-  return PageRouteBuilder<T>(
-    transitionDuration: const Duration(milliseconds: 450),
-    reverseTransitionDuration: const Duration(milliseconds: 350),
-    pageBuilder: (context, animation, secondaryAnimation) => page,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(curved),
-          child: child,
-        ),
-      );
-    },
-  );
-}
+/// Route เปลี่ยนหน้าหลักของแอป — ใช้ transition จาก theme (เลื่อนเข้าจากขวา · app_theme.dart pageTransitionsTheme)
+/// เหมือน MaterialPageRoute ทุกที่ในแอป · iOS ปัดขอบซ้ายย้อนกลับได้
+/// (เดิมเป็น fade + เลื่อนขึ้น ซึ่งเห็นหน้าเก่าซ้อนทะลุระหว่างเปลี่ยน)
+Route<T> smoothRoute<T>(Widget page) => MaterialPageRoute<T>(builder: (_) => page);
 
 /// Route แบบ fade สั้นๆ สำหรับสลับแท็บใน navbar
 Route<T> fadeRoute<T>(Widget page) {

@@ -32,6 +32,11 @@ ThemeData buildAppTheme(Brightness brightness) {
     cardColor: surface,
     dividerColor: border,
     splashFactory: InkSparkle.splashFactory,
+    // เปลี่ยนหน้าแบบเดียวกันทั้งแอป: หน้าใหม่เลื่อนเข้าจากขวา หน้าเก่าเลื่อนตามเล็กน้อย (ไม่ซ้อนทะลุ)
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+    }),
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
